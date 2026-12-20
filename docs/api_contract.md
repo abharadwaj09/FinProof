@@ -167,3 +167,92 @@ a query that lacked evidence.
 ```json
 {"period":"FY24","currency":"USD","rows":[{"document_id":"d1","fact_id":"f1","value":"42100"},{"document_id":"d2","fact_id":"f2","value":"35800"}]}
 ```
+
+## Phase 2A — implemented documents API
+
+These operations supersede the Phase 1 proposals for upload and listing.
+Use `/pdf` to read a stored file. The earlier `/file` proposal and the
+fact and query routes are still proposals. The live specification is at
+`/openapi.json` and interactive documentation at `/docs`.
+
+Send `X-Session-Id` with every document request. Generate a random UUID
+with `crypto.randomUUID()` and keep it in browser session storage. The
+header accepts 1–128 letters, digits, underscores or hyphens. Treat it as
+a bearer credential. Anyone with the identifier can access its documents.
+The shared `demo` session is for public examples only.
+
+### POST /documents
+
+Send multipart field `file` and optionally `company` (up to 200 characters).
+The default limit is 25 MiB per file (MAX_UPLOAD_BYTES=26214400). Enforce
+a total request limit at the reverse proxy too, since multipart parsing
+can spool temporary files before application validation. UPLOAD_DIR
+defaults to ./uploads relative to the backend working directory.
+
+```sh
+curl -H "X-Session-Id: $session" -F file=@datasets/reports/apple-10k.pdf \
+  -F 'company=Apple Inc.' http://localhost:8000/documents
+```
+
+202 example
+
+```json
+{"document_id":"d1","filename":"apple-10k.pdf","company":"Apple Inc.","page_count":123,"status":"queued"}
+```
+
+Each stored file has a generated UUID filename. The display name is
+sanitized. A database index enforces uniqueness by session and SHA-256
+of the original bytes. Blank documents are empty. Documents averaging
+fewer than ten extractable alphanumeric characters per page are treated
+as scans. There is no OCR fallback.
+
+Errors have a stable code and a human-readable message. For example
+
+```json
+{"code":"scanned","message":"scanned PDFs are not supported yet"}
+```
+
+| HTTP | Code | Action |
+| --- | --- | --- |
+| 415 | not_pdf | Choose a file starting with the PDF signature. |
+| 413 | too_large | Reduce the file size. |
+| 422 | corrupted | Re-export the document as a valid PDF. |
+| 422 | password_protected | Remove the password before uploading. |
+| 422 | empty | Select a file with page content. |
+| 422 | scanned | Supply a text-based PDF. |
+| 422 | invalid_request | Check the session header and form fields. |
+| 409 | duplicate | Use the existing document in this session. |
+| 404 | not_found | Check the document ID and session. |
+
+### GET /documents/d1/status
+
+200 example
+
+```json
+{"stage":"processing","progress":1,"error":null}
+```
+
+Poll until ready or failed. Queued starts at 0. Processing runs in the
+API process after the response and records progress every ten pages.
+Ready means the page text is indexed at 100%. Fact extraction comes later.
+Failed includes a message and the last progress value. If shutdown
+interrupts a job, delete and upload it again.
+
+### GET /documents
+
+200 example for the same session after indexing
+
+```json
+[{"document_id":"d1","filename":"apple-10k.pdf","company":"Apple Inc.","page_count":123,"status":"ready"}]
+```
+
+### GET /documents/d1/pdf
+
+200 with inline application/pdf bytes. A request with `Range: bytes=0-4`
+returns 206 and the bytes `%PDF-`. Unknown and other-session IDs both
+return 404 for PDF, status and delete requests.
+
+### DELETE /documents/d1
+
+204 with no body. Removes the stored PDF, indexed text, facts, related
+fact links and associated query traces. The same bytes can be uploaded again.
