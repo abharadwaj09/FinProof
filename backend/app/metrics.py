@@ -9,6 +9,12 @@ def normalize(text: str) -> str:
 
 
 taxonomy = json.loads(Path(__file__).with_name("metrics.v2.json").read_text())
+# V3 extends the frozen v2 taxonomy used in the human review.
+for statement, additions in json.loads(
+    Path(__file__).with_name("metrics.v3.json").read_text()
+).items():
+    taxonomy[statement].update(additions)
+
 aliases = {
     (statement, normalize(label)): metric
     for statement, metrics in taxonomy.items()
@@ -18,6 +24,13 @@ aliases = {
 
 
 def lookup(statement: str, section: str, label: str) -> str | None:
+    # Par value and share counts qualify the equity line, not the monetary cells.
+    if statement == "balance":
+        heading, separator, details = label.partition(",")
+        if separator and re.search(r"\bpar value\b", details, re.IGNORECASE):
+            combined = aliases.get((statement, normalize(heading)))
+            if combined == "common_stock_and_additional_paid_in_capital":
+                return combined
     return aliases.get((statement, normalize(section + " " + label))) or aliases.get(
         (statement, normalize(label))
     )

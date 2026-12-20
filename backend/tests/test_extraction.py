@@ -151,7 +151,19 @@ def test_apple(client, tmp_path, monkeypatch):
             "balance": 14,
             "cash_flow": 21,
         }
-        assert sum(not r["metric_normalized"] for r in sample) >= 10
+        # The improved taxonomy leaves only nine unmapped facts in this filing.
+        unmapped = {r["fact_id"] for r in population if not r["metric_normalized"]}
+        assert len(unmapped) == 9
+        assert unmapped == {r["fact_id"] for r in sample if not r["metric_normalized"]}
+        equity = [
+            r
+            for r in population
+            if r["metric_normalized"] == "common_stock_and_additional_paid_in_capital"
+        ]
+        assert {(r["period"], r["value"], r["scale"]) for r in equity} == {
+            ("FY2026", "104815", "1000000"),
+            ("FY2025", "93568", "1000000"),
+        }
         assert [r["fact_id"] for r in sample] == [
             r["fact_id"] for r in stratified(population)
         ]
@@ -246,3 +258,22 @@ def test_missing_metric_vs_absent_year():
     assert report["FY2024"]["cells"]["gross_profit"] == "missing"
     assert report["FY2025"]["cells"]["total_assets"] == "missing"
     assert report["FY2024"]["cells"]["capex"] == "missing"
+
+
+def test_original_apple_sample_quota():
+    kit = REPORT.parents[2] / "evaluation/extraction_audit/apple"
+    sample = read(kit / "audit.csv")
+    population = read(kit / "facts.csv")
+    assert sum(not r["metric_normalized"] for r in sample) >= 10
+    assert [r["fact_id"] for r in sample] == [
+        r["fact_id"] for r in stratified(population)
+    ]
+    assert all(not r["human_verdict"] for r in sample)
+
+
+def test_combined_equity_label():
+    label = "Common stock and additional paid-in capital, $0.01 par value: 3,000 shares"
+    assert lookup("balance", "", label) == "common_stock_and_additional_paid_in_capital"
+    assert lookup("cash_flow", "", label) is None
+    assert lookup("balance", "", "Common stock, $0.01 par value") is None
+    assert lookup("balance", "", "Additional paid-in capital") is None
