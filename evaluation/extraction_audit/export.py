@@ -5,7 +5,7 @@ import csv
 import json
 import random
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
 
@@ -19,6 +19,8 @@ from app.metrics import DASHES, parse_value
 from app.models import Document, Fact
 from app.pipeline import pdf_path, session_key
 from app.seed import REPORT
+from evaluation.extraction_audit.review import review
+from evaluation.extraction_audit.score import coverage
 
 SEED = 202602
 CHECKS = (
@@ -44,7 +46,14 @@ def expected_scale(text, kind):
 
 
 def metric_key(f):
-    return (f.metric_normalized or f.metric_raw, f.period, f.scope)
+    activity = f.section if f.statement == "cash_flow" else None
+    return (
+        f.statement,
+        activity,
+        f.metric_normalized or f.metric_raw,
+        f.period,
+        f.scope,
+    )
 
 
 def check(f, page, values):
@@ -71,11 +80,39 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+def stratified(rows, size=50, minimum=10):
+    """Largest-remainder quotas, then reserve unmapped slots before filling."""
+    rng = random.Random(SEED)
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["statement"]].append(row)
+    size = min(size, len(rows))
+    quotas = {key: size * len(group) // len(rows) for key, group in groups.items()}
+    order = sorted(groups, key=lambda k: -(size * len(groups[k]) % len(rows)))
+    for key in order[: size - sum(quotas.values())]:
+        quotas[key] += 1
+    # Reserve only as many per group as fit that statement's quota.
+    candidates = []
+    for key, group in groups.items():
+        unmapped = [r for r in group if not r["metric_normalized"]]
+        candidates.extend(rng.sample(unmapped, min(quotas[key], len(unmapped))))
+    selected = rng.sample(candidates, min(minimum, len(candidates)))
+    used = {r["fact_id"] for r in selected}
+    reserved = Counter(r["statement"] for r in selected)
+    for key, group in groups.items():
+        remaining = [r for r in group if r["fact_id"] not in used]
+        selected.extend(rng.sample(remaining, quotas[key] - reserved[key]))
+    rng.shuffle(selected)
+    return selected
+
+
 def export(pdf, doc, facts, out):
     if not facts:
         raise ValueError(
             "No facts extracted. Inspect statement locations and table geometry."
         )
+    if doc.statements is None or any(not f.statement for f in facts):
+        raise ValueError("Reindex legacy facts with --reindex before auditing.")
     out.mkdir(parents=True, exist_ok=False)
     (out / "crops").mkdir()
     values = defaultdict(set)
@@ -89,7 +126,7 @@ def export(pdf, doc, facts, out):
         rows.append(row)
     write_csv(out / "facts.csv", rows)
     sample = []
-    for n, row in enumerate(random.Random(SEED).sample(rows, min(50, len(rows))), 1):
+    for n, row in enumerate(stratified(rows), 1):
         file = f"crops/{n:02}.png"
         page = pdf[row["pdf_page_index"]]
         page.get_pixmap(clip=pymupdf.Rect(row["bbox"]), dpi=288).save(out / file)
@@ -109,7 +146,15 @@ def export(pdf, doc, facts, out):
         "sha256": doc.sha256,
         "facts": len(rows),
         "statements": [
-            {k: s[k] for k in ("statement", "pdf_page_index", "printed_page_number")}
+            {
+                k: s[k]
+                for k in (
+                    "statement",
+                    "pdf_page_index",
+                    "printed_page_number",
+                    "periods",
+                )
+            }
             for s in doc.statements
         ],
         "automated_pass_counts": {k: sum(row[k] for row in rows) for k in CHECKS},
@@ -117,12 +162,20 @@ def export(pdf, doc, facts, out):
         "unmapped": sorted(
             {f.metric_raw for f in facts if f.metric_normalized is None}
         ),
+        "key_metric_coverage": coverage(rows, doc.statements),
+        "facts_by_statement": Counter(r["statement"] for r in rows),
+        "sample_by_statement": Counter(r["statement"] for r in sample),
+        "unmapped_count": sum(not r["metric_normalized"] for r in rows),
+        "sample_unmapped": sum(not r["metric_normalized"] for r in sample),
         "seed": SEED,
         "sample": len(sample),
         "human_precision": "pending reviewer",
     }
     report = json.dumps(summary, ensure_ascii=False, indent=2)
     (out / "summary.json").write_text(report + "\n")
+    (out / "README.md").write_text(
+        review(summary, sample, ranked[:10]), encoding="utf-8"
+    )
     print(report)
 
 
