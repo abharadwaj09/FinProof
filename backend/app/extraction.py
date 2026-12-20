@@ -1,0 +1,220 @@
+"""Statement geometry and deterministic fact construction. Caller owns the PDF."""
+
+import itertools
+import re
+from datetime import datetime
+from uuid import NAMESPACE_URL, uuid5
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .metrics import DASHES, lookup, parse_value, units
+from .models import Document, Fact
+
+TITLES = {
+    "income": r"income statements?|statements? of (?:operations|income|earnings|profit and loss)",
+    "balance": r"balance sheets?|statements? of financial position",
+    "cash_flow": r"cash flow statements?|statements? of cash flows?",
+}
+METHOD = "pymupdf.tables.v1"
+
+
+def locate(text: str):
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    for line in lines[:8]:
+        for name, pattern in TITLES.items():
+            if re.fullmatch(
+                r"(?:(?:condensed|consolidated) )*(?:" + pattern + r")",
+                line,
+                re.IGNORECASE,
+            ):
+                return name
+    return None
+
+
+def footer(page):
+    for block in reversed(page.get_text("blocks", sort=True)):
+        if block[1] < page.rect.height * 0.68:
+            continue
+        match = re.search(
+            r"(?:^|\||\bpage\s+)\s*(\d{1,4})\s*$", block[4], re.IGNORECASE
+        )
+        if match:
+            return int(match[1])
+    return None
+
+
+def periods(page):
+    words = page.get_text("words", sort=True)
+    candidates = [
+        w
+        for w in words
+        if re.fullmatch(r"(?:FY)?(?:19|20)\d\d", w[4], re.IGNORECASE)
+        and w[1] < 0.42 * page.rect.height
+    ]
+    if not candidates:
+        return []
+    # Select the widest header band, excluding isolated years in preceding titles.
+    band = max(
+        ([w for w in candidates if abs(w[1] - anchor[1]) < 4] for anchor in candidates),
+        key=len,
+    )
+    result = []
+    for w in sorted(band):
+        year = w[4][-4:]
+        center = (w[0] + w[2]) / 2
+        context = [
+            v
+            for v in words
+            if w[1] - 20 <= v[1] <= w[1] + 2 and center - 85 < v[0] < center + 26
+        ]
+        end = None
+        for month, day in itertools.pairwise(context):
+            if not day[4].rstrip(",").isdigit():
+                continue
+            try:
+                end = datetime.strptime(
+                    f"{month[4]} {day[4].rstrip(',')} {year}", "%B %d %Y"
+                ).date()
+            except ValueError:
+                continue
+        result.append((center, w[3], "FY" + year, end))
+    return result
+
+
+def grids(page, header_bottom):
+    tables = page.find_tables().tables
+    if not tables:
+        return page.find_tables(strategy="text").tables
+    first = min(tables, key=lambda t: t.bbox[1])
+    left, top, right, _ = first.bbox
+    if top - header_bottom > 6:
+        # Alternating row shading may leave the first row outside the grid.
+        edges = {cell[i] for cell in first.cells for i in (0, 2)}
+        lines = [((left, header_bottom), (right, header_bottom))]
+        lines.extend(((x, header_bottom), (x, top)) for x in edges)
+        return page.find_tables(add_lines=lines).tables
+    return tables
+
+
+def extract(page, text, statement, doc):
+    columns = periods(page)
+    caption = " ".join(text.splitlines()[:6])
+    printed = footer(page)
+    record = {
+        "statement": statement,
+        "pdf_page_index": page.number,
+        "printed_page_number": printed,
+        "caption": caption,
+        "cells": [],
+    }
+    facts = []
+    bottom = max((col[1] for col in columns), default=0)
+    section = ""
+    for number, table in enumerate(grids(page, bottom)):
+        table_id = f"{statement}:{page.number}:{number}"
+        for row, items in enumerate(table.extract()):
+            label = " ".join((items[0] or "").split())
+            if label.endswith(":"):
+                section = label
+            for col, raw in enumerate(items):
+                box = table.rows[row].cells[col]
+                if box is None:
+                    continue
+                cell = {
+                    "table_id": table_id,
+                    "row": row,
+                    "col": col,
+                    "bbox": list(box),
+                    "raw_text": raw or "",
+                }
+                record["cells"].append(cell)
+                if (
+                    not columns
+                    or not col
+                    or not label
+                    or box[1] < bottom - 2
+                    or not raw
+                ):
+                    continue
+                value = parse_value(raw)
+                if value is None:
+                    continue
+                metric = lookup(statement, section, label)
+                kind, scale = units(caption, metric, raw)
+                center = (box[0] + box[2]) / 2
+                _, _, period, end = min(columns, key=lambda h: abs(h[0] - center))
+                confidence = (
+                    100
+                    - 20 * (metric is None)
+                    - 10 * (end is None)
+                    - 10 * (raw.strip() in DASHES)
+                )
+                if kind == "monetary" and not re.search(
+                    "millions|thousands|billions", caption, re.IGNORECASE
+                ):
+                    confidence -= 10
+                identity = f"{doc.document_id}/{table_id}/{row}/{col}"
+                facts.append(
+                    Fact(
+                        **cell,
+                        fact_id=str(uuid5(NAMESPACE_URL, identity)),
+                        document_id=doc.document_id,
+                        company=doc.company or text.splitlines()[0],
+                        metric_raw=label,
+                        metric_normalized=metric,
+                        value=value,
+                        scale=scale,
+                        currency="USD"
+                        if "$" in text and kind in ("monetary", "per_share")
+                        else None,
+                        fact_type=kind,
+                        period=period,
+                        period_end_date=end,
+                        period_type="instant" if statement == "balance" else "duration",
+                        scope="consolidated"
+                        if "consolidated" in caption.lower()
+                        else "company",
+                        reporting_basis="unspecified",
+                        pdf_page_index=page.number,
+                        printed_page_number=printed,
+                        extraction_method=METHOD,
+                        extraction_confidence=confidence / 100,
+                    )
+                )
+    return record, facts
+
+
+def index_statements(engine, document_id, pdf, pages):
+    with Session(engine) as db:
+        doc = db.get(Document, document_id)
+        if doc is None:
+            return
+        records = []
+        facts = []
+        for index, text in enumerate(pages):
+            statement = locate(text)
+            if statement:
+                record, rows = extract(pdf[index], text, statement, doc)
+                records.append(record)
+                facts.extend(rows)
+        # Retain stable primary keys for relations and citations on a repeat run.
+        existing = {
+            f.fact_id: f
+            for f in db.scalars(
+                select(Fact).filter_by(
+                    document_id=document_id, extraction_method=METHOD
+                )
+            )
+        }
+        for fact in facts:
+            if fact.fact_id in existing:
+                db.merge(fact)
+            else:
+                db.add(fact)
+        doc.statements = records
+        doc.page_text = pages
+        doc.status = "ready"
+        doc.progress = 100
+        doc.error = None
+        db.commit()

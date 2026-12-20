@@ -24,7 +24,7 @@ class Problem(BaseModel):
 
 
 class Status(BaseModel):
-    stage: Literal["queued", "processing", "ready", "failed"] = Field(
+    stage: Literal["queued", "processing", "extracting", "ready", "failed"] = Field(
         validation_alias="status"
     )
     progress: int = Field(ge=0, le=100)
@@ -36,7 +36,7 @@ class Summary(BaseModel):
     filename: str
     company: str
     page_count: int
-    status: Literal["queued", "processing", "ready", "failed"]
+    status: Literal["queued", "processing", "extracting", "ready", "failed"]
 
 
 def upload_error(request: Request, exc: UploadError):
