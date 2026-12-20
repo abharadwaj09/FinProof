@@ -10,14 +10,15 @@ from decimal import Decimal
 from pathlib import Path
 
 import pymupdf
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.config import make_engine
 from app.extraction import index_statements
 from app.metrics import DASHES, parse_value
 from app.models import Document, Fact
 from app.pipeline import pdf_path, session_key
 from app.seed import REPORT
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 SEED = 202602
 CHECKS = (
