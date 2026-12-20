@@ -20,3 +20,14 @@ def make_engine():
             connection.execute("PRAGMA foreign_keys=ON")
 
     return engine
+
+
+def upload_dir() -> Path:
+    return Path(os.getenv("UPLOAD_DIR", "./uploads")).resolve()
+
+
+def max_upload_bytes() -> int:
+    limit = int(os.getenv("MAX_UPLOAD_BYTES", "26214400"))
+    if limit <= 0:
+        raise ValueError("MAX_UPLOAD_BYTES must be positive")
+    return limit

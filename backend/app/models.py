@@ -32,6 +32,16 @@ def primary_key():
 class Document(Base):
     __tablename__ = "documents"
     document_id: Mapped[str] = primary_key()
+    __table_args__ = (
+        sa.Index("uq_session_pdf", "session_hash", "sha256", unique=True),
+    )
+    session_hash: Mapped[str | None]
+    sha256: Mapped[str | None]
+    status: Mapped[str] = mapped_column(server_default="queued")
+    progress: Mapped[int] = mapped_column(server_default="0")
+    error: Mapped[str | None]
+    page_count: Mapped[int | None]
+    page_text: Mapped[list[str] | None] = mapped_column(sa.JSON, deferred=True)
     filename: Mapped[str]
     company: Mapped[str]
 
@@ -97,5 +107,6 @@ class FactRelation(Base):
 class QueryTrace(Base):
     __tablename__ = "query_traces"
     trace_id: Mapped[str] = primary_key()
+    document_id: Mapped[str | None] = mapped_column(index=True)
     question: Mapped[str]
     result: Mapped[dict] = mapped_column(sa.JSON)
