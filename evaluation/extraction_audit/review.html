@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apple filing review · FinProof</title>
+<style>
+:root{--ink:#0B1F33;--green:#12A67A;--paper:#F7F9FA;--slate:#5B6B7A}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--ink);color:var(--paper)}
+.wrap{width:min(100% - 36px,1000px);margin:auto;padding:22px 0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,strong{font:normal 2rem/1.2 Newsreader,Georgia,serif;margin:0;overflow-wrap:anywhere}
+h1{font-size:1.6rem} h2{margin:12px 0 18px}
+button,input{font:inherit}
+button{border:1px solid var(--slate);color:var(--ink);background:var(--paper);padding:10px 14px;cursor:pointer;border-radius:4px}
+button:enabled:hover,a:hover{text-decoration:underline}
+button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],#download:enabled{background:var(--green);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+header :focus-visible{outline-color:var(--paper)}
+a{color:inherit}
+p{max-width:68ch}
+small,dt,#saved{color:var(--slate);font-size:.88rem}
+progress{width:100%;height:9px;accent-color:var(--green);margin:12px 0 20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(275px,1fr);gap:40px}
+figure{background:white;margin:0;border-left:4px solid var(--green);padding:16px}
+img{max-width:100%;display:block;margin:12px 0}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+dd{margin:0;overflow-wrap:anywhere;font-weight:550}
+.wide{grid-column:1/-1}
+#choices{display:grid;gap:7px}
+#choices button{text-align:left}
+#choices button[aria-pressed=true]::after{content:" ✓"}
+kbd{border-right:1px solid var(--slate);padding-right:12px;margin-right:12px}
+nav{border-top:1px solid var(--slate);padding-top:18px;margin-top:18px}
+[role=alert]:not(:empty){border-left:4px solid #D64545;padding:10px}
+@media(max-width:740px){.grid{grid-template-columns:minmax(0,1fr);gap:12px}h2{font-size:1.6rem}}
+</style>
+<header><div class="wrap bar"><h1>FinProof · Apple filing review</h1>
+<button id="download" disabled>Export completed CSV</button></div></header>
+<main class="wrap">
+<div id="start">
+<h2>Open the review sample</h2>
+<p>Choose <b>apple/audit.csv</b> beside this page. Keep the crops folder next to the CSV. Your decisions stay in this browser.</p>
+<input id="file" type="file" accept=".csv" aria-label="Choose audit CSV">
+</div>
+<p role="alert" id="warning"></p>
+<section hidden id="work">
+<div class="bar"><b id="position" aria-live="polite"></b><span id="count"></span></div>
+<progress id="progress" aria-label="Review progress"></progress>
+<div class="grid">
+<div>
+<small id="context"></small>
+<h2 id="label"></h2>
+<figure>
+<div class="bar"><small id="page"></small><a id="source" target="_blank" rel="noopener">Open source page ↗</a></div>
+<img id="crop" alt="Original PDF cell">
+<figcaption id="location"></figcaption>
+</figure>
+<dl id="details"></dl>
+</div>
+<div>
+<b>Choose a verdict</b>
+<p><small>Check the column year, scale and metric in the filing. A balance and a cash-flow change are different. Accept an unmapped label only if no standard metric fits.</small></p>
+<div id="choices"></div>
+<p><small>Press 1–7 to select and advance. Use ← and → to review or change a decision.</small></p>
+</div>
+</div>
+<nav class="bar"><button id="back">← Back</button><span id="saved" role="status"></span><button id="next">Next →</button><button id="pending">Next unreviewed</button></nav>
+</section>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const options = ["correct","wrong_value","wrong_period","wrong_scale","wrong_metric","wrong_page","wrong_bbox"];
+const captions = ["Correct","Wrong value","Wrong period","Wrong scale","Wrong metric","Wrong page","Wrong bounding box"];
+let header, rows, index, cacheKey, ready=false;
+function parse(text) {
+  const records=[];
+  let row=[], field="", quoted=false;
+  text=text.replace(/^\uFEFF/,"");
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(ch==='"'){
+      if(quoted && text[i+1]==='"'){field+='"';i++}
+      else quoted=!quoted;
+    } else if(!quoted && (ch==="," || ch==="\n" || ch==="\r")){
+      row.push(field); field="";
+      if(ch!==","){
+        records.push(row); row=[];
+        if(ch==="\r" && text[i+1]==="\n") i++;
+      }
+    } else field+=ch;
+  }
+  if(quoted) throw Error("Unclosed CSV field.");
+  if(row.length || field) records.push([...row,field]);
+  return records;
+}
+
+async function load(text){
+  const [columns,...records]=parse(text);
+  const required=["fact_id","metric_raw","metric_normalized","statement","period","raw_text","value","scale","printed_page_number","pdf_page_index","crop","human_verdict"];
+  if(!columns || !required.every(c=>columns.includes(c)) || new Set(columns).size!==columns.length || records.length!==50)
+    throw Error("Choose the original 50-row Apple audit.csv.");
+  const data=records.map((fields,i)=>{
+    const r=Object.fromEntries(columns.map((k,j)=>[k,fields[j]]));
+    if(fields.length!==columns.length || !r.fact_id || !/^\d+$/.test(r.pdf_page_index) ||
+       r.crop!=="crops/"+String(i+1).padStart(2,"0")+".png" ||
+       (r.human_verdict && !options.includes(r.human_verdict))) throw Error("Check the fields in sample row "+(i+1)+".");
+    return r;
+  });
+  if(new Set(data.map(r=>r.fact_id)).size!==data.length) throw Error("Duplicate fact ID.");
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+  cacheKey="finproof-review:"+Array.from(new Uint8Array(digest)).join("-");
+  header=columns; rows=data; index=0;
+  try{
+    const state=JSON.parse(localStorage.getItem(cacheKey));
+    if(state && rows[state.index] && state.votes.length===rows.length &&
+       state.votes.every(v=>v==="" || options.includes(v))){
+      index=state.index;
+      rows.forEach((r,i)=>r.human_verdict=state.votes[i]);
+    }
+  }catch{el("saved").textContent="Browser storage unavailable."}
+  el("start").hidden=true; el("work").hidden=false;
+  show(index);
+}
+
+function show(i){
+  if(!rows[i]) return;
+  index=i; ready=false;
+  const r=rows[i], done=rows.filter(x=>x.human_verdict).length;
+  el("position").textContent="Fact "+(i+1)+" of "+rows.length;
+  el("count").textContent=done+" reviewed · "+(rows.length-done)+" remaining";
+  el("progress").max=rows.length; el("progress").value=done;
+  el("context").textContent=[{income:"Income statement",balance:"Balance sheet",cash_flow:"Cash flow"}[r.statement],r.section].filter(Boolean).join(" · ");
+  el("label").textContent=r.metric_raw;
+  el("page").textContent="Printed page "+(r.printed_page_number || "unknown")+" · PDF page "+(+r.pdf_page_index+1);
+  el("source").href="../../datasets/reports/apple-10k.pdf#page="+(+r.pdf_page_index+1);
+  el("location").textContent="Row "+r.row+" · Column "+r.col+" (zero-based)";
+  el("details").replaceChildren();
+  for(const [name,value] of [["Metric",r.metric_normalized || "Unmapped"],["Fiscal period",r.period],["Scale",r.scale],["Value",r.value],["Raw text",r.raw_text],["Unit",[r.currency,r.fact_type].filter(Boolean).join(" ")],["Period end",r.period_end_date || "Unknown"]]){
+    const item=document.createElement("div");
+    if(name==="Metric") item.className="wide";
+    const dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent=name; dd.textContent=value;
+    item.append(dt,dd); el("details").append(item);
+  }
+  el("back").disabled=i===0; el("next").disabled=i===rows.length-1;
+  el("download").disabled=done!==rows.length; el("pending").disabled=done===rows.length;
+  const buttons=Array.from(el("choices").children);
+  buttons.forEach((button,j)=>{
+    button.setAttribute("aria-pressed",String(r.human_verdict===options[j]));
+    button.disabled=true;
+  });
+  el("warning").textContent="";
+  const img=el("crop");
+  img.onload=()=>{ready=true;buttons.forEach(b=>b.disabled=false)};
+  img.onerror=()=>{el("warning").textContent="Missing crop. Restore apple/"+r.crop+" and reload."};
+  img.src="apple/"+r.crop;
+  try{
+    localStorage.setItem(cacheKey,JSON.stringify({index,votes:rows.map(x=>x.human_verdict)}));
+    el("saved").textContent=done===rows.length?"Complete. Export your reviewed CSV.":"Saved in this browser";
+  }catch{el("saved").textContent="Storage unavailable. Keep this tab open until export."}
+}
+function vote(j){
+  if(!ready) return;
+  rows[index].human_verdict=options[j];
+  show(Math.min(index+1,rows.length-1));
+  window.scrollTo(0,0);
+}
+captions.forEach((caption,i)=>{
+  const b=document.createElement("button"),key=document.createElement("kbd");
+  key.textContent=i+1; b.append(key,caption);
+  b.onclick=()=>vote(i); el("choices").append(b);
+});
+el("back").onclick=()=>show(index-1);
+el("next").onclick=()=>show(index+1);
+el("pending").onclick=()=>{
+  const gap=rows.findIndex((r,i)=>i>index && !r.human_verdict);
+  show(gap<0?rows.findIndex(r=>!r.human_verdict):gap);
+};
+document.addEventListener("keydown",event=>{
+  if(!rows || event.altKey || event.metaKey || event.ctrlKey || event.repeat) return;
+  if(/^[1-7]$/.test(event.key)) vote(Number(event.key)-1);
+  if(event.key==="ArrowLeft" || event.key==="ArrowRight"){
+    event.preventDefault(); show(index+(event.key==="ArrowLeft"?-1:1));
+  }
+});
+el("download").onclick=()=>{
+  if(rows.some(r=>!r.human_verdict)) return;
+  const line=fields=>fields.map(s=>'"'+s.replaceAll('"','""')+'"').join(",");
+  const csv=[line(header),...rows.map(r=>line(header.map(k=>r[k])))].join("\r\n")+"\r\n";
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  link.download="reviewed.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+function warn(error){el("warning").textContent=error.message}
+el("file").onchange=event=>event.target.files[0]?.text().then(load).catch(warn);
+if(location.protocol!=="file:"){
+  fetch("apple/audit.csv",{cache:"no-store"}).then(res=>{
+    if(!res.ok) throw Error("Select apple/audit.csv to begin.");
+    return res.text();
+  }).then(load).catch(warn);
+}
+</script>
+</html>

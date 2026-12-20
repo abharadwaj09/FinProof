@@ -119,6 +119,42 @@ then confidence ascending, then dashes first, with source order for ties.
 An in-bounds box may still point at the wrong cell. Re-parsing with the
 same parser cannot detect all interpretation errors.
 
+## Local Apple reviewer
+
+Download or check out the full p2b-extraction branch. Keep review.html,
+apple/audit.csv, apple/crops and the original filing in their repository
+locations. No dependency installation, build or API process is required.
+
+Open [review.html](../evaluation/extraction_audit/review.html) in a browser
+from the local checkout. Choose the original apple/audit.csv when prompted.
+Some browsers restrict file access or storage on local pages. For automatic
+loading and more reliable resume, serve static files from the repository root.
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:8765/evaluation/extraction_audit/review.html and
+keep the terminal open. Stop the server with Ctrl+C after export.
+Use the same browser profile, address and original CSV to resume. Progress
+is stored locally by CSV fingerprint. Clearing site data or ending a private
+session can discard progress.
+
+Select a verdict or press 1–7 in the order below to advance. Back and Next
+or the arrow keys let you revisit a decision. Next unreviewed finds gaps.
+Use Open source page to verify headers, row context and the printed page.
+Check for wrong_metric especially when distinguishing a balance from a
+cash-flow change. An unmapped row is correct only if no standard metric fits.
+Use the more serious error when two apply. The CSV has no notes column.
+
+Once all 50 decisions are recorded, choose Export completed CSV and
+save reviewed.csv alongside the original apple/audit.csv. Keep the original
+sample unchanged. From the repository root run
+
+```sh
+python3 evaluation/extraction_audit/score.py evaluation/extraction_audit/apple/reviewed.csv
+```
+
 ## Human review
 
 The sample uses Python random.Random with seed 202602. Sort facts by
@@ -155,9 +191,33 @@ every verdict is filled in. Run from the repository root.
 python evaluation/extraction_audit/score.py /tmp/apple-review/reviewed.csv
 ```
 
-Overall precision is the fraction marked correct. For each primary
+Sample precision is the fraction marked correct. For each primary
 error type the script reports count, fraction and its complement
 (dimension precision). Only one primary error is recorded per row.
+
+### Population estimate
+
+The Apple population contains 197 facts. Human precision is pending reviewer.
+The sample deliberately includes 10 of 11 unmapped facts. This can bias
+the plain sample result in either direction. Report weighted_precision
+as the population estimate and sample_precision as the sample result.
+
+| Statement | Mapped sample / population | Unmapped sample / population |
+| --- | ---: | ---: |
+| Income | 15 / 57 | 0 / 0 |
+| Balance sheet | 12 / 54 | 2 / 2 |
+| Cash flow | 13 / 75 | 8 / 9 |
+
+Within each nonempty statement and mapping group, multiply the reviewed
+correct fraction by the population size of the group. Sum those products
+and divide by the full population size. The same calculation within mapped
+and unmapped groups gives their separate estimates. The scorer uses the
+original facts for weights and error details. Each estimate includes the
+review count n and population. An unsampled nonempty group prevents an
+estimate for the population that contains it. Error counts are observed
+sample counts with their own denominator. Small groups can have high
+uncertainty even when the overall sample contains 50 reviews.
+
 Coverage counts distinct key metrics present among all facts per fiscal
 year in their designated statements. Keep summary.json beside facts.csv
 so scoring uses statement header years as well as populated facts.
