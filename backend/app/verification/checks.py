@@ -1,0 +1,261 @@
+"""Verify units, periods and source evidence independently of the interpreter."""
+
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+
+import pymupdf
+
+from app.calculation_engine.parser import Call
+from app.metrics import parse_value
+from app.models import Fact
+from app.pipeline import _pdf_lock
+
+from .recompute import recompute
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    passed: bool
+    detail: str
+
+
+def source_check(path: Path, rows: list[Fact]):
+    captions = {}
+    try:
+        with _pdf_lock, pymupdf.open(path) as pdf:
+            for f in rows:
+                if not 0 <= f.pdf_page_index < pdf.page_count:
+                    return Check(
+                        "source_text", False, "PDF page unavailable."
+                    ), captions
+                page = pdf[f.pdf_page_index]
+                box = pymupdf.Rect(f.bbox)
+                if box.is_empty or not page.rect.contains(box):
+                    return Check("source_text", False, "Invalid source box."), captions
+                words = page.get_text("words", clip=box, sort=True)
+                text = " ".join(w[4] for w in words)
+                if not text or text != " ".join(f.raw_text.split()):
+                    return Check(
+                        "source_text", False, f"Source mismatch for {f.fact_id}."
+                    ), captions
+                if f.pdf_page_index not in captions:
+                    captions[f.pdf_page_index] = " ".join(
+                        page.get_text().splitlines()[:6]
+                    ).lower()
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, AssertionError):
+        return Check("source_text", False, "PDF or page could not be read."), captions
+    return Check("source_text", True, f"Matched {len(rows)} PDF cells."), captions
+
+
+def valid_unit(f, caption):
+    if not f.value.is_finite() or parse_value(f.raw_text) != f.value or f.scale <= 0:
+        return False
+    if f.fact_type in {"monetary", "per_share"} and not re.fullmatch(
+        "[A-Z]{3}", f.currency or ""
+    ):
+        return False
+    if f.fact_type in {"percent", "ratio", "per_share"}:
+        return f.scale == 1
+    if f.fact_type == "count" and "shares" in caption:
+        caption = caption.partition("shares")[2]
+    match = re.search(r"\bin\s+(thousands|millions|billions)\b", caption)
+    return (
+        not match
+        or f.scale
+        == {"thousands": 1000, "millions": 1000000, "billions": 1000000000}[match[1]]
+    )
+
+
+def same_period(rows):
+    return (
+        len({f.period for f in rows}) == 1
+        and len({f.period_end_date for f in rows}) == 1
+        and len({f.period_start_date for f in rows if f.period_start_date}) <= 1
+    )
+
+
+def valid_period(op, rows):
+    if any(
+        not f.period
+        or (
+            f.period_start_date
+            and f.period_end_date
+            and f.period_start_date > f.period_end_date
+        )
+        for f in rows
+    ):
+        return False
+    if op in {"percent_change", "cagr"}:
+        a, b = rows
+        if (
+            not a.metric_normalized
+            or a.metric_normalized != b.metric_normalized
+            or a.period == b.period
+            or a.period_type != b.period_type
+        ):
+            return False
+        if op == "percent_change":
+            return not (
+                a.period_end_date
+                and b.period_end_date
+                and a.period_end_date == b.period_end_date
+            )
+        return bool(
+            a.period_end_date
+            and b.period_end_date
+            and a.period_end_date.year < b.period_end_date.year
+        )
+    if op in {"ratio", "margin"}:
+        return same_period(rows)
+    return same_period(rows) or (
+        op in {"average", "subtract", "divide"}
+        and bool(rows[0].metric_normalized)
+        and len({f.metric_normalized for f in rows}) == 1
+        and len({f.period_type for f in rows}) == 1
+    )
+
+
+def valid_scope(op, rows):
+    if (
+        len(
+            {
+                (f.document_id, f.company, f.scope, f.reporting_basis, f.restated)
+                for f in rows
+            }
+        )
+        != 1
+    ):
+        return False
+    if any(not f.scope or not f.statement for f in rows):
+        return False
+    if len({(f.statement, f.section) for f in rows}) == 1:
+        return True
+    return (
+        op in {"margin", "ratio"}
+        and len(rows) == 2
+        and same_period(rows)
+        and all(f.fact_type == "monetary" for f in rows)
+    )
+
+
+def dimension(op, children):
+    if None in children:
+        return None
+    a, b = children[:2]
+    if op == "multiply":
+        if a[0] == "ratio":
+            return b
+        if b[0] == "ratio":
+            return a
+        if {a[0], b[0]} == {"per_share", "count"}:
+            return ("monetary", a[1] if a[0] == "per_share" else b[1])
+        return None
+    if len(set(children)) != 1:
+        return None
+    if op in {"ratio", "margin"} and a[0] != "monetary":
+        return None
+    if op in {"divide", "ratio"}:
+        return ("ratio", None)
+    if op in {"percent_change", "margin", "cagr"}:
+        return ("percent", None)
+    return a
+
+
+def verify(
+    tree: Call, facts: dict[str, Fact], path: Path, result: Decimal | None
+) -> list[Check]:
+    keys = list(dict.fromkeys(tree.references()))
+    missing = [key for key in keys if key not in facts]
+    checks = [
+        Check(
+            "operand_exists",
+            not missing,
+            "Missing operand." if missing else f"Found {len(keys)} operands.",
+        )
+    ]
+    if missing:
+        return checks + [
+            Check(name, False, "Unavailable operand.")
+            for name in (
+                "source_text",
+                "units",
+                "period",
+                "scope",
+                "recomputation",
+                "plausibility",
+            )
+        ]
+    rows = [facts[k] for k in keys]
+    source, captions = source_check(path, rows)
+    checks.append(source)
+    periods = True
+    scopes = True
+
+    def inspect(node):
+        nonlocal periods, scopes
+        if isinstance(node, str):
+            f = facts[node]
+            return f.fact_type, f.currency
+        inputs = [facts[key] for key in node.references()]
+        periods &= valid_period(node.op, inputs)
+        scopes &= valid_scope(node.op, inputs)
+        return dimension(node.op, [inspect(child) for child in node.args])
+
+    output = inspect(tree)
+    units = output is not None and all(
+        valid_unit(f, captions.get(f.pdf_page_index, "")) for f in rows
+    )
+    calculated, warnings = recompute(tree, facts)
+    exact = calculated is not None and calculated == result
+    checks.extend(
+        [
+            Check(
+                "units",
+                units,
+                "Compatible units and scales."
+                if units
+                else "Check types, raw values, currency and scale.",
+            ),
+            Check(
+                "period",
+                periods,
+                "Compatible periods."
+                if periods
+                else "Invalid periods or growth metrics.",
+            ),
+            Check(
+                "scope",
+                scopes,
+                "Compatible scope and statements."
+                if scopes
+                else "Scope, statement or section mismatch.",
+            ),
+            Check(
+                "recomputation",
+                exact,
+                "Exact match."
+                if exact
+                else "Independent result unavailable or different.",
+            ),
+            Check(
+                "plausibility",
+                not warnings and calculated is not None,
+                " ".join(warnings)
+                or (
+                    "Within thresholds."
+                    if calculated is not None
+                    else "No result to assess."
+                ),
+            ),
+        ]
+    )
+    return checks
+
+
+def status(checks: list[Check]) -> str:
+    if not all(check.passed for check in checks[:-1]):
+        return "insufficient_evidence"
+    return "verified" if checks[-1].passed else "verified_with_caveats"
