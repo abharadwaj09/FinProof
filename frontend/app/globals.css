@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8f9f6;
+  --foreground: #162e35;
+  --sidebar: #112e35;
+  --primary: #096454;
+  --accent: #a2e4c6;
+  --border: #d9e1de;
+  --muted: #edf2ee;
+  --muted-foreground: #53666a;
+  --verified: #08604b;
+  --caveats: #874600;
+  --insufficient: #8e3442;
+}
+@theme inline {
+  --font-sans: var(--inter);
+  --font-serif: var(--newsreader);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-primary: var(--primary);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-verified: var(--verified);
+  --color-caveats: var(--caveats);
+  --color-insufficient: var(--insufficient);
+}
+body {
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: 3px solid #1682e6;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
