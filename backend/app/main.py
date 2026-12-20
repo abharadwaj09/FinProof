@@ -5,6 +5,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
+from .calculate import router as calculations
 from .config import make_engine
 from .documents import router, upload_error
 from .pipeline import UploadError
@@ -22,10 +23,14 @@ def create_app() -> FastAPI:
     app = FastAPI(title="FinProof", lifespan=lifespan)
     app.add_exception_handler(UploadError, upload_error)
     app.include_router(router)
+    app.include_router(calculations)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
-        if request.url.path.startswith("/documents"):
+        if (
+            request.url.path.startswith("/documents")
+            or request.url.path == "/calculate"
+        ):
             field = exc.errors()[0]["loc"][-1]
             return upload_error(
                 request,
