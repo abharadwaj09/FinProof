@@ -256,3 +256,11 @@ return 404 for PDF, status and delete requests.
 
 204 with no body. Removes the stored PDF, indexed text, facts, related
 fact links and associated query traces. The same bytes can be uploaded again.
+
+## Phase 2B — statement extraction
+
+Status can now be `extracting` after `processing` and before `ready`.
+A ready document has finished the statement scan. This may yield no
+facts when statements or fiscal headers are absent. Unmapped rows have
+a null metric_normalized. A year-only header has a null period_end_date.
+See [extraction and audit instructions](extraction.md).

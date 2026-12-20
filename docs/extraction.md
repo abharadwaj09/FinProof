@@ -1,0 +1,140 @@
+# Financial statement extraction
+
+The [Apple review kit](../evaluation/extraction_audit/apple/README.md)
+contains the measured results and sample for the bundled filing.
+Human precision is **pending reviewer**.
+
+## Run locally
+
+From the repository root, install dependencies with `./scripts/setup.sh`.
+Use a local database and the same UPLOAD_DIR as the API. The audit CLI is
+an offline operator tool with direct database access. Use it only for
+documents you are authorized to review. Keep private exports outside Git.
+
+```sh
+source .venv/bin/activate
+make seed-demo
+cd backend
+PYTHONPATH=.:.. python -m evaluation.extraction_audit.export /tmp/apple-review --reindex
+cd ..
+python evaluation/extraction_audit/score.py /tmp/apple-review/audit.csv
+```
+
+Choose a new output directory on each run to protect completed reviews.
+Without --reindex the exporter reads stored facts. Use --reindex for
+documents indexed before Phase 2B. Add --document-id followed by a ready
+document ID to select a different PDF. The default is the seeded filing.
+The export writes facts.csv, audit.csv, suspicious.csv, summary.json and
+crops/. The checked-in README is a visual index for this particular run.
+
+## Source and provenance
+
+Processing indexes page text, then enters the extracting stage at 80%.
+The transaction that stores the statement grids and facts marks the
+document ready. A ready PDF can have zero matching financial statements.
+Upload validation is unchanged.
+
+The locator checks the first eight nonempty lines for English statement
+titles. It distinguishes comprehensive income from the income statement.
+Footer numbers come from a standalone number, a Page label or a trailing
+pipe-delimited number in the bottom portion of the page. They stay null
+when absent. PDF indexes, rows and columns start at zero.
+
+PyMuPDF page.find_tables() detects ruled grids. When shading omits the
+opening row, we extend the grid to the fiscal header. Text-based table
+detection provides a fallback for unruled pages. Document.statements
+stores every detected physical cell including labels and blanks, with
+raw text, table ID, row, column and [left, top, right, bottom] in PDF
+points from the top left. Merged cells have one physical box.
+
+The widest aligned year band near the top supplies fiscal periods.
+A cell uses the nearest year by horizontal center. Full month and day
+headers supply end dates. A year alone leaves the date null. Start dates
+are unknown. Balance sheet periods are instants. Other periods are
+durations. Annual English-language statements with row labels in the
+first column are the target. Missing headers, unusual layouts or
+non-numeric cells can leave grid entries without facts. Check coverage
+against the filing before drawing conclusions.
+
+The first six lines supply the caption. Monetary values use its scale
+and default to one if unmarked. Share counts use a separate share unit
+when specified. Per-share amounts and percentages have scale one.
+Dollar signs on these US statements imply USD. Parentheses indicate
+negative values and a standalone dash maps to zero. Each parsed number
+uses Decimal and persists as a string alongside the unmodified cell text.
+
+The [v1 taxonomy](../backend/app/metrics.v1.json) checks statement and
+section before matching the label alone. Unmapped numeric rows retain
+their source labels with a null normalized metric. Stable fact IDs use
+the document, table, row and column. Rerunning on the same geometry
+updates those facts in place. Changed table geometry across parser
+versions can leave older coordinates, so use a fresh document for
+comparisons. The checked-in export used PyMuPDF 1.28.2.
+
+Before downgrading the migration, export any needed facts. The previous
+schema requires both a normalized metric and an end date. Downgrade
+removes incompatible derived rows and their edges, and drops the grids.
+
+## Confidence and automated checks
+
+Confidence is a heuristic, not a calibrated probability. Start at 100,
+subtract the following penalties and divide by 100.
+
+| Condition | Points deducted |
+|---|---:|
+| No taxonomy match | 20 |
+| Fiscal end date unavailable | 10 |
+| Standalone dash | 10 |
+| Monetary caption lacks a recognized scale | 10 |
+
+Each exported fact has six automated flags.
+
+- Raw text occurs on the page after whitespace normalization.
+- The bounding rectangle has area and lies within the page.
+- Parsing the raw text again produces the stored Decimal.
+- The sign agrees with accounting parentheses or a leading minus.
+- The scale agrees with an independent caption check and unit exceptions.
+- No conflicting scaled value shares the metric, period and scope in this document.
+
+Conflicts use the row label when the normalized metric is null. This
+deliberately flags ambiguous labels across sections and statements.
+In the Apple run, vendor receivable balances and changes share a label,
+as do several unrelated rows called Other. The flags require review.
+The ten highest-priority rows sort by failed check count descending,
+then confidence ascending, then dashes first, with source order for ties.
+An in-bounds box may still point at the wrong cell. Re-parsing with the
+same parser cannot detect all interpretation errors.
+
+## Human review
+
+The sample uses Python random.Random(202602).sample without replacement
+on facts sorted by page, table, row, column and fact ID. It selects 50
+facts or the whole population if smaller. The PNGs are 288 dpi clips of
+the exact boxes. A new upload can have new IDs even for the same PDF.
+
+Copy audit.csv to reviewed.csv beside facts.csv. Import CSV columns as
+text to preserve raw strings and avoid spreadsheet formula evaluation.
+Compare each crop with the original PDF, including the row label,
+column date, scale caption and page. Use the PDF index plus one for
+a one-based viewer. Enter one primary verdict in human_verdict.
+
+- correct
+- wrong_value
+- wrong_period
+- wrong_scale
+- wrong_metric
+- wrong_page
+- wrong_bbox
+
+Leave uncertain entries blank. No human precision is reported until
+every verdict is filled in. Run from the repository root.
+
+```sh
+python evaluation/extraction_audit/score.py /tmp/apple-review/reviewed.csv
+```
+
+Overall precision is the fraction marked correct. For each primary
+error type the script reports count, fraction and its complement
+(dimension precision). Only one primary error is recorded per row.
+Coverage counts distinct key metrics present among all facts per fiscal
+year, using the 12 names in score.py. Coverage measures presence only.
