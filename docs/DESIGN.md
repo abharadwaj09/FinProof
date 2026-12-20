@@ -1,17 +1,37 @@
-# Phase 1 design defaults
+# FinProof AI design direction
 
-The original brief contained no tokens. These provisional values live in
-`frontend/app/globals.css` and map to Tailwind utilities via `@theme inline`.
+## The one memorable element: the evidence trail
+Every number in an answer is a clickable chip. Clicking it opens the PDF at the exact page with the figure highlighted, and shows that figure's verification checks beside it. Everything else stays quiet so this stands out.
 
-| Role | CSS value |
-| --- | --- |
-| background / foreground | #f8f9f6 / #162e35 |
-| sidebar / accent | #112e35 / #a2e4c6 |
-| primary / border | #096454 / #d9e1de |
-| muted / muted foreground | #edf2ee / #53666a |
-| verified / caveats / insufficient | #08604b / #874600 / #8e3442 |
+## Colors
+- Ink navy #0B1F33 (primary surfaces, text on light)
+- Emerald #12A67A (verified, primary actions)
+- Paper #F7F9FA (page background)
+- Slate #5B6B7A (secondary text, borders)
+- Evidence amber #F5C542 (PDF highlight only)
+- Error red #D64545 (failed checks, insufficient evidence)
 
-Use Newsreader for headings and Inter for navigation, body copy and tabular
-figures. Pair status colors with icons and text. Keep keyboard focus visible.
-Below 48rem the rail becomes a two-column navigation grid. See /design for
-interactive examples.
+## Type
+- Newsreader for headings and answers.
+- Inter for the interface.
+- Tabular numerals for every figure.
+- Sentence case everywhere. No all-caps labels. Lines under 80 characters.
+
+## Layout
+- Left rail navigation: Library, Analyst, Statements, Benchmark.
+- Analyst page: resizable split, chat on the left, PDF viewer and tabs (Evidence, Calculation, Verification) on the right.
+- Left-aligned content. Dense but readable.
+
+## Avoid
+- Identical rounded cards everywhere, gradient washes, heavy shadows.
+- Entrance animations on every section, hover effects on every card.
+- Numbered section markers unless the content is a real sequence.
+
+## Motion
+Only in response to an action: a highlight appearing on the PDF, a check turning green, a panel opening. Respect reduced motion.
+
+## Copy
+Plain verbs, active voice. Errors say what went wrong and how to fix it, without apologizing. Empty screens invite an action, for example "Upload an annual report to start asking questions."
+
+## Quality floor
+Responsive to mobile, visible keyboard focus, WCAG AA contrast, loading and error states on every screen.
