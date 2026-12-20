@@ -1,0 +1,101 @@
+from datetime import date
+from decimal import Decimal
+from uuid import uuid4
+
+import sqlalchemy as sa
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class DecimalString(sa.TypeDecorator):
+    impl = sa.String
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if not isinstance(value, Decimal) or not value.is_finite():
+            raise ValueError("Expected a finite Decimal")
+        return format(value, "f")
+
+    def process_result_value(self, value, dialect):
+        return Decimal(value) if value is not None else None
+
+
+def primary_key():
+    return mapped_column(sa.String, primary_key=True, default=lambda: str(uuid4()))
+
+
+class Document(Base):
+    __tablename__ = "documents"
+    document_id: Mapped[str] = primary_key()
+    filename: Mapped[str]
+    company: Mapped[str]
+
+
+class Fact(Base):
+    __tablename__ = "facts"
+    __table_args__ = (
+        sa.CheckConstraint("pdf_page_index >= 0"),
+        sa.CheckConstraint("extraction_confidence BETWEEN 0 AND 1"),
+    )
+    fact_id: Mapped[str] = primary_key()
+    document_id: Mapped[str] = mapped_column(
+        sa.ForeignKey("documents.document_id"), index=True
+    )
+    company: Mapped[str]
+    metric_raw: Mapped[str]
+    metric_normalized: Mapped[str]
+    value: Mapped[Decimal] = mapped_column(DecimalString)
+    raw_text: Mapped[str]
+    scale: Mapped[int] = mapped_column(sa.BigInteger)
+    currency: Mapped[str | None]
+    fact_type: Mapped[str] = mapped_column(
+        sa.Enum(
+            "monetary",
+            "percent",
+            "ratio",
+            "per_share",
+            "count",
+            name="fact_type",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    period: Mapped[str]
+    period_start_date: Mapped[date | None]
+    period_end_date: Mapped[date]
+    period_type: Mapped[str]
+    scope: Mapped[str]
+    reporting_basis: Mapped[str]
+    restated: Mapped[bool] = mapped_column(default=False)
+    pdf_page_index: Mapped[int]
+    printed_page_number: Mapped[int | None]
+    table_id: Mapped[str | None]
+    row: Mapped[int | None]
+    col: Mapped[int | None]
+    bbox: Mapped[list[float]] = mapped_column(sa.JSON)
+    extraction_method: Mapped[str]
+    extraction_confidence: Mapped[float]
+
+
+class FactRelation(Base):
+    __tablename__ = "fact_relations"
+    source_id: Mapped[str] = mapped_column(
+        sa.ForeignKey("facts.fact_id"), primary_key=True
+    )
+    target_id: Mapped[str] = mapped_column(
+        sa.ForeignKey("facts.fact_id"), primary_key=True
+    )
+    relation: Mapped[str] = mapped_column(primary_key=True)
+
+
+class QueryTrace(Base):
+    __tablename__ = "query_traces"
+    trace_id: Mapped[str] = primary_key()
+    question: Mapped[str]
+    result: Mapped[dict] = mapped_column(sa.JSON)

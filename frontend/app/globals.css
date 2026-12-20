@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #0B1F33;
+  --emerald: #12A67A;
+  --paper: #F7F9FA;
+  --slate: #5B6B7A;
+  --evidence-amber: #F5C542;
+  --error-red: #D64545;
+}
+
+@theme inline {
+  --font-sans: var(--inter);
+  --font-serif: var(--newsreader);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-sidebar: var(--ink);
+  --color-primary: var(--emerald);
+  --color-border: var(--slate);
+  --color-muted-foreground: var(--slate);
+  --color-verified: var(--emerald);
+  --color-caveats: var(--slate);
+  --color-insufficient: var(--error-red);
+  --color-pdf-highlight: var(--evidence-amber);
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+p {
+  max-inline-size: 68ch;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+aside :focus-visible {
+  outline-color: var(--paper);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
