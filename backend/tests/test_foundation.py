@@ -2,25 +2,11 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.main import create_app
 from app.models import Document, Fact, FactRelation, QueryTrace
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
-    config = Config("alembic.ini")
-    command.upgrade(config, "head")
-    with TestClient(create_app()) as client:
-        yield client
-    command.downgrade(config, "base")
 
 
 def test_health(client):

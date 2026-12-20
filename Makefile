@@ -15,3 +15,8 @@ test:
 lint:
 	cd backend && ruff check . && ruff format --check .
 	cd frontend && npm run lint
+
+.PHONY: seed-demo
+seed-demo:
+	cd backend && alembic upgrade head
+	cd backend && python -m app.seed
