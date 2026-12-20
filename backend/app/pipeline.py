@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import max_upload_bytes, upload_dir
+from .extraction import index_statements
 from .models import Document
 
 # MuPDF does not support concurrent calls from multiple threads.
@@ -141,19 +142,22 @@ def process(engine: Engine, document_id: str) -> None:
     if not advance("queued", status="processing", progress=1):
         return
     try:
+        stage = "processing"
         pages = []
         with _pdf_lock, pymupdf.open(pdf_path(document_id)) as pdf:
             for page in pdf:
                 pages.append(page.get_text())
                 if len(pages) % 10 == 0 and not advance(
-                    "processing", progress=max(1, 99 * len(pages) // pdf.page_count)
+                    "processing", progress=max(1, 75 * len(pages) // pdf.page_count)
                 ):
                     return
-        advance("processing", status="ready", progress=100, page_text=pages)
+            if advance("processing", status="extracting", progress=80):
+                stage = "extracting"
+                index_statements(engine, document_id, pdf, pages)
     except Exception:
         logger.exception("Indexing failed for %s", document_id)
         advance(
-            "processing",
+            stage,
             status="failed",
             error="Could not read all pages. Delete this document and upload a fresh copy.",
         )

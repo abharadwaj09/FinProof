@@ -1,0 +1,133 @@
+{
+  "document": "apple-10k.pdf",
+  "sha256": "44f722a4508a2c162104187fb8c83b47678acf1628ebe8606520c4659be6ad2d",
+  "facts": 197,
+  "statements": [
+    {
+      "statement": "income",
+      "pdf_page_index": 34,
+      "printed_page_number": 32,
+      "periods": [
+        "FY2026",
+        "FY2025",
+        "FY2024"
+      ]
+    },
+    {
+      "statement": "balance",
+      "pdf_page_index": 36,
+      "printed_page_number": 34,
+      "periods": [
+        "FY2026",
+        "FY2025"
+      ]
+    },
+    {
+      "statement": "cash_flow",
+      "pdf_page_index": 38,
+      "printed_page_number": 36,
+      "periods": [
+        "FY2026",
+        "FY2025",
+        "FY2024"
+      ]
+    }
+  ],
+  "automated_pass_counts": {
+    "raw_present": 197,
+    "bbox_inside": 197,
+    "value_matches": 197,
+    "sign_matches": 197,
+    "scale_matches": 197,
+    "no_conflict": 197
+  },
+  "automated_all_pass": 197,
+  "unmapped": [
+    "Common stock and additional paid-in capital, $0.00001 par value: 50,400,000 shares authorized; 14,532,259 and 14,773,260 shares issued and outstanding, respectively",
+    "Other"
+  ],
+  "key_metric_coverage": {
+    "FY2024": {
+      "present": 9,
+      "total": 9,
+      "fraction": 1.0,
+      "missing": [],
+      "not_applicable": [
+        "equity",
+        "total_assets",
+        "total_liabilities"
+      ],
+      "cells": {
+        "cost_of_revenue": "present",
+        "eps_basic": "present",
+        "eps_diluted": "present",
+        "gross_profit": "present",
+        "net_income": "present",
+        "operating_income": "present",
+        "revenue": "present",
+        "equity": "not_applicable",
+        "total_assets": "not_applicable",
+        "total_liabilities": "not_applicable",
+        "capex": "present",
+        "operating_cash_flow": "present"
+      }
+    },
+    "FY2025": {
+      "present": 12,
+      "total": 12,
+      "fraction": 1.0,
+      "missing": [],
+      "not_applicable": [],
+      "cells": {
+        "cost_of_revenue": "present",
+        "eps_basic": "present",
+        "eps_diluted": "present",
+        "gross_profit": "present",
+        "net_income": "present",
+        "operating_income": "present",
+        "revenue": "present",
+        "equity": "present",
+        "total_assets": "present",
+        "total_liabilities": "present",
+        "capex": "present",
+        "operating_cash_flow": "present"
+      }
+    },
+    "FY2026": {
+      "present": 12,
+      "total": 12,
+      "fraction": 1.0,
+      "missing": [],
+      "not_applicable": [],
+      "cells": {
+        "cost_of_revenue": "present",
+        "eps_basic": "present",
+        "eps_diluted": "present",
+        "gross_profit": "present",
+        "net_income": "present",
+        "operating_income": "present",
+        "revenue": "present",
+        "equity": "present",
+        "total_assets": "present",
+        "total_liabilities": "present",
+        "capex": "present",
+        "operating_cash_flow": "present"
+      }
+    }
+  },
+  "facts_by_statement": {
+    "income": 57,
+    "balance": 56,
+    "cash_flow": 84
+  },
+  "sample_by_statement": {
+    "cash_flow": 21,
+    "income": 15,
+    "balance": 14
+  },
+  "unmapped_count": 11,
+  "sample_unmapped": 10,
+  "seed": 202602,
+  "sample": 50,
+  "human_precision": "pending reviewer"
+}

@@ -42,6 +42,7 @@ class Document(Base):
     error: Mapped[str | None]
     page_count: Mapped[int | None]
     page_text: Mapped[list[str] | None] = mapped_column(sa.JSON, deferred=True)
+    statements: Mapped[list[dict] | None] = mapped_column(sa.JSON, deferred=True)
     filename: Mapped[str]
     company: Mapped[str]
 
@@ -57,8 +58,10 @@ class Fact(Base):
         sa.ForeignKey("documents.document_id"), index=True
     )
     company: Mapped[str]
+    statement: Mapped[str | None]
+    section: Mapped[str | None]
     metric_raw: Mapped[str]
-    metric_normalized: Mapped[str]
+    metric_normalized: Mapped[str | None]
     value: Mapped[Decimal] = mapped_column(DecimalString)
     raw_text: Mapped[str]
     scale: Mapped[int] = mapped_column(sa.BigInteger)
@@ -78,7 +81,7 @@ class Fact(Base):
     )
     period: Mapped[str]
     period_start_date: Mapped[date | None]
-    period_end_date: Mapped[date]
+    period_end_date: Mapped[date | None]
     period_type: Mapped[str]
     scope: Mapped[str]
     reporting_basis: Mapped[str]

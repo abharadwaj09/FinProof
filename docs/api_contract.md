@@ -31,8 +31,10 @@ from the page's top left. Printed numbers are independent of PDF indexes.
     "fact_id": {"type":"string"},
     "document_id": {"type":"string"},
     "company": {"type":"string"},
+    "statement": {"type":["string","null"]},
+    "section": {"type":["string","null"]},
     "metric_raw": {"type":"string"},
-    "metric_normalized": {"type":"string"},
+    "metric_normalized": {"type":["string","null"]},
     "value": {"type":"string","pattern":"^-?[0-9]+([.][0-9]+)?$"},
     "raw_text": {"type":"string"},
     "scale": {"type":"integer","minimum":1},
@@ -40,7 +42,7 @@ from the page's top left. Printed numbers are independent of PDF indexes.
     "fact_type": {"enum":["monetary","percent","ratio","per_share","count"]},
     "period": {"type":"string"},
     "period_start_date": {"type":["string","null"],"format":"date"},
-    "period_end_date": {"type":"string","format":"date"},
+    "period_end_date": {"type":["string","null"],"format":"date"},
     "period_type": {"type":"string"},
     "scope": {"type":"string"},
     "reporting_basis": {"type":"string"},
@@ -256,3 +258,11 @@ return 404 for PDF, status and delete requests.
 
 204 with no body. Removes the stored PDF, indexed text, facts, related
 fact links and associated query traces. The same bytes can be uploaded again.
+
+## Phase 2B — statement extraction
+
+Status can now be `extracting` after `processing` and before `ready`.
+A ready document has finished the statement scan. This may yield no
+facts when statements or fiscal headers are absent. Unmapped rows have
+a null metric_normalized. A year-only header has a null period_end_date.
+See [extraction and audit instructions](extraction.md).
