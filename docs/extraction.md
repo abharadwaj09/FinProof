@@ -25,7 +25,7 @@ Without --reindex the exporter reads stored facts. Use --reindex for
 documents indexed before Phase 2B. Add --document-id followed by a ready
 document ID to select a different PDF. The default is the seeded filing.
 The export writes facts.csv, audit.csv, suspicious.csv, summary.json and
-crops/. The checked-in README is a visual index for this particular run.
+crops/. It generates README.md from that same sample and summary.
 
 ## Source and provenance
 
@@ -63,9 +63,20 @@ Dollar signs on these US statements imply USD. Parentheses indicate
 negative values and a standalone dash maps to zero. Each parsed number
 uses Decimal and persists as a string alongside the unmodified cell text.
 
-The [v1 taxonomy](../backend/app/metrics.v1.json) checks statement and
+The [v2 taxonomy](../backend/app/metrics.v2.json) checks statement and
 section before matching the label alone. Unmapped numeric rows retain
-their source labels with a null normalized metric. Stable fact IDs use
+their source labels with a null normalized metric. Cash-flow changes
+use separate names from balances. Each fact stores its statement and
+section. Activity subheadings inherit operating, investing or financing.
+Opening and closing cash and the net change have no activity. Reindex
+legacy documents after migrating to populate these fields.
+
+An unqualified Other retains its activity as the distinguishing context.
+The combined common stock and paid-in capital row embeds multiple share
+quantities. We leave it unmapped for review instead of assigning the
+combined amount to an individual equity component.
+
+Stable fact IDs use
 the document, table, row and column. Rerunning on the same geometry
 updates those facts in place. Changed table geometry across parser
 versions can leave older coordinates, so use a fresh document for
@@ -96,10 +107,13 @@ Each exported fact has six automated flags.
 - The scale agrees with an independent caption check and unit exceptions.
 - No conflicting scaled value shares the metric, period and scope in this document.
 
-Conflicts use the row label when the normalized metric is null. This
-deliberately flags ambiguous labels across sections and statements.
-In the Apple run, vendor receivable balances and changes share a label,
-as do several unrelated rows called Other. The flags require review.
+Compare within a statement, also including the activity for cash flows.
+Use the row label when the normalized metric is null. For example,
+operating Other and investing Other remain separate. Two operating
+Other rows with unequal scaled values for one year and scope still
+trigger a conflict. The original 13 Apple flags involved nine Other
+facts across three activities and four vendor receivable facts across
+two statements. None remained after reindexing.
 The ten highest-priority rows sort by failed check count descending,
 then confidence ascending, then dashes first, with source order for ties.
 An in-bounds box may still point at the wrong cell. Re-parsing with the
@@ -107,10 +121,18 @@ same parser cannot detect all interpretation errors.
 
 ## Human review
 
-The sample uses Python random.Random(202602).sample without replacement
-on facts sorted by page, table, row, column and fact ID. It selects 50
-facts or the whole population if smaller. The PNGs are 288 dpi clips of
-the exact boxes. A new upload can have new IDs even for the same PDF.
+The sample uses Python random.Random with seed 202602. Sort facts by
+page, table, row, column and fact ID. Allocate 50 slots (or the full
+population if smaller) proportionally by statement using largest
+remainders, resolving ties in source order. Randomly reserve 10
+unmapped facts without replacement, limited by availability and each
+statement's quota. Fill remaining slots randomly within each statement
+and shuffle. Check sample_unmapped in summary.json for any shortfall.
+The Apple sample includes 10 unmapped facts out of 50 compared with
+11 out of 197 overall. The unweighted precision describes the review
+sample and should not be advertised as population precision.
+The PNGs are 288 dpi clips of the exact boxes. A new upload can have
+new IDs even for the same PDF.
 
 Copy audit.csv to reviewed.csv beside facts.csv. Import CSV columns as
 text to preserve raw strings and avoid spreadsheet formula evaluation.
@@ -137,4 +159,10 @@ Overall precision is the fraction marked correct. For each primary
 error type the script reports count, fraction and its complement
 (dimension precision). Only one primary error is recorded per row.
 Coverage counts distinct key metrics present among all facts per fiscal
-year, using the 12 names in score.py. Coverage measures presence only.
+year in their designated statements. Keep summary.json beside facts.csv
+so scoring uses statement header years as well as populated facts.
+A year outside a statement's presented years is not_applicable and
+excluded from the denominator. A missing metric in a presented year
+counts as missing. An entirely undetected statement stays in the
+denominator to avoid hiding extraction failures. Coverage measures
+presence only.
