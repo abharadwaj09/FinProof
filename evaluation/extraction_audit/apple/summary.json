@@ -1,0 +1,62 @@
+{
+  "document": "apple-10k.pdf",
+  "sha256": "44f722a4508a2c162104187fb8c83b47678acf1628ebe8606520c4659be6ad2d",
+  "facts": 197,
+  "statements": [
+    {
+      "statement": "income",
+      "pdf_page_index": 34,
+      "printed_page_number": 32
+    },
+    {
+      "statement": "balance",
+      "pdf_page_index": 36,
+      "printed_page_number": 34
+    },
+    {
+      "statement": "cash_flow",
+      "pdf_page_index": 38,
+      "printed_page_number": 36
+    }
+  ],
+  "automated_pass_counts": {
+    "raw_present": 197,
+    "bbox_inside": 197,
+    "value_matches": 197,
+    "sign_matches": 197,
+    "scale_matches": 197,
+    "no_conflict": 184
+  },
+  "automated_all_pass": 184,
+  "unmapped": [
+    "Accounts payable",
+    "Accounts receivable, net",
+    "Accumulated other comprehensive loss",
+    "Cash, cash equivalents, and restricted cash and cash equivalents, beginning balances",
+    "Cash, cash equivalents, and restricted cash and cash equivalents, ending balances",
+    "Commercial paper",
+    "Common stock and additional paid-in capital, $0.00001 par value: 50,400,000 shares authorized; 14,532,259 and 14,773,260 shares issued and outstanding, respectively",
+    "Deferred revenue",
+    "Increase/(Decrease) in cash, cash equivalents, and restricted cash and cash equivalents",
+    "Intangible assets, net",
+    "Inventories",
+    "Other",
+    "Other current and non-current assets",
+    "Other current and non-current liabilities",
+    "Other current assets",
+    "Other current liabilities",
+    "Other non-current assets",
+    "Other non-current liabilities",
+    "Payments for taxes related to net share settlement of equity awards",
+    "Proceeds from issuance of term debt, net",
+    "Proceeds from maturities of marketable securities",
+    "Proceeds from sales of marketable securities",
+    "Proceeds from/(Repayments of) commercial paper, net",
+    "Purchases of marketable securities",
+    "Repayments of term debt",
+    "Vendor non-trade receivables"
+  ],
+  "seed": 202602,
+  "sample": 50,
+  "human_precision": "pending reviewer"
+}
