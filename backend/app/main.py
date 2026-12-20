@@ -4,6 +4,8 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from .config import make_engine
+from .documents import router, upload_error
+from .pipeline import UploadError
 
 
 def create_app() -> FastAPI:
@@ -16,6 +18,8 @@ def create_app() -> FastAPI:
             app.state.engine.dispose()
 
     app = FastAPI(title="FinProof", lifespan=lifespan)
+    app.add_exception_handler(UploadError, upload_error)
+    app.include_router(router)
 
     @app.get("/health")
     def health():
