@@ -1,0 +1,329 @@
+[
+  {
+    "request": {
+      "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+      "program": "margin(cb5a7324-68fe-571d-95b1-8af406a2fc4c,02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc)"
+    },
+    "response": {
+      "answer": "33.01% (percentage)",
+      "formula": "margin(cb5a7324-68fe-571d-95b1-8af406a2fc4c,02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc)",
+      "operands": [
+        {
+          "fact_id": "cb5a7324-68fe-571d-95b1-8af406a2fc4c",
+          "metric_raw": "Operating income",
+          "metric_normalized": "operating_income",
+          "period": "FY2026",
+          "value": "158063",
+          "raw_text": "158,063",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Operating expenses"
+        },
+        {
+          "fact_id": "02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc",
+          "metric_raw": "Total net sales",
+          "metric_normalized": "revenue",
+          "period": "FY2026",
+          "value": "478834",
+          "raw_text": "478,834",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Net sales"
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "cb5a7324-68fe-571d-95b1-8af406a2fc4c",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            361.79998779296875,
+            347.626953125,
+            434.861967163086,
+            360.451171875
+          ]
+        },
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            361.79998779296875,
+            180.75753348214286,
+            434.861967163086,
+            193.7265625
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "operand_exists",
+          "passed": true,
+          "detail": "Found 2 operands."
+        },
+        {
+          "name": "source_text",
+          "passed": true,
+          "detail": "Matched 2 PDF cells."
+        },
+        {
+          "name": "units",
+          "passed": true,
+          "detail": "Compatible units and scales."
+        },
+        {
+          "name": "period",
+          "passed": true,
+          "detail": "Compatible periods."
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "Compatible scope and statements."
+        },
+        {
+          "name": "recomputation",
+          "passed": true,
+          "detail": "Exact match."
+        },
+        {
+          "name": "plausibility",
+          "passed": true,
+          "detail": "Within thresholds."
+        }
+      ],
+      "status": "verified",
+      "result": {
+        "value": "33.00997840587761103012735102352799",
+        "result_type": "percent",
+        "unit": "%",
+        "representation": "percentage"
+      },
+      "error": null
+    }
+  },
+  {
+    "request": {
+      "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+      "program": "percent_change(02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc,6b0cada9-7b2a-5106-b964-bfb1443e0159)"
+    },
+    "response": {
+      "answer": "15.06% (percentage)",
+      "formula": "percent_change(02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc,6b0cada9-7b2a-5106-b964-bfb1443e0159)",
+      "operands": [
+        {
+          "fact_id": "02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc",
+          "metric_raw": "Total net sales",
+          "metric_normalized": "revenue",
+          "period": "FY2026",
+          "value": "478834",
+          "raw_text": "478,834",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Net sales"
+        },
+        {
+          "fact_id": "6b0cada9-7b2a-5106-b964-bfb1443e0159",
+          "metric_raw": "Total net sales",
+          "metric_normalized": "revenue",
+          "period": "FY2025",
+          "value": "416161",
+          "raw_text": "416,161",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Net sales"
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            361.79998779296875,
+            180.75753348214286,
+            434.861967163086,
+            193.7265625
+          ]
+        },
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "6b0cada9-7b2a-5106-b964-bfb1443e0159",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            440.77496337890625,
+            180.75753348214286,
+            513.8369616699218,
+            193.7265625
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "operand_exists",
+          "passed": true,
+          "detail": "Found 2 operands."
+        },
+        {
+          "name": "source_text",
+          "passed": true,
+          "detail": "Matched 2 PDF cells."
+        },
+        {
+          "name": "units",
+          "passed": true,
+          "detail": "Compatible units and scales."
+        },
+        {
+          "name": "period",
+          "passed": true,
+          "detail": "Compatible periods."
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "Compatible scope and statements."
+        },
+        {
+          "name": "recomputation",
+          "passed": true,
+          "detail": "Exact match."
+        },
+        {
+          "name": "plausibility",
+          "passed": true,
+          "detail": "Within thresholds."
+        }
+      ],
+      "status": "verified",
+      "result": {
+        "value": "15.05979656911627951682161471161401",
+        "result_type": "percent",
+        "unit": "%",
+        "representation": "percentage"
+      },
+      "error": null
+    }
+  },
+  {
+    "request": {
+      "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+      "program": "cagr(adf56233-3955-5840-8ceb-056c97b27c0f,02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc)"
+    },
+    "response": {
+      "answer": "10.66% (percentage)",
+      "formula": "cagr(adf56233-3955-5840-8ceb-056c97b27c0f,02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc)",
+      "operands": [
+        {
+          "fact_id": "adf56233-3955-5840-8ceb-056c97b27c0f",
+          "metric_raw": "Total net sales",
+          "metric_normalized": "revenue",
+          "period": "FY2024",
+          "value": "391035",
+          "raw_text": "391,035",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Net sales"
+        },
+        {
+          "fact_id": "02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc",
+          "metric_raw": "Total net sales",
+          "metric_normalized": "revenue",
+          "period": "FY2026",
+          "value": "478834",
+          "raw_text": "478,834",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Net sales"
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "adf56233-3955-5840-8ceb-056c97b27c0f",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            520.4249267578125,
+            180.75753348214286,
+            593.214749083227,
+            193.7265625
+          ]
+        },
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            361.79998779296875,
+            180.75753348214286,
+            434.861967163086,
+            193.7265625
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "operand_exists",
+          "passed": true,
+          "detail": "Found 2 operands."
+        },
+        {
+          "name": "source_text",
+          "passed": true,
+          "detail": "Matched 2 PDF cells."
+        },
+        {
+          "name": "units",
+          "passed": true,
+          "detail": "Compatible units and scales."
+        },
+        {
+          "name": "period",
+          "passed": true,
+          "detail": "Compatible periods."
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "Compatible scope and statements."
+        },
+        {
+          "name": "recomputation",
+          "passed": true,
+          "detail": "Exact match."
+        },
+        {
+          "name": "plausibility",
+          "passed": true,
+          "detail": "Within thresholds."
+        }
+      ],
+      "status": "verified",
+      "result": {
+        "value": "10.65847340125754027917762719730510",
+        "result_type": "percent",
+        "unit": "%",
+        "representation": "percentage"
+      },
+      "error": null
+    }
+  }
+]

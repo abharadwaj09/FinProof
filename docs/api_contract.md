@@ -266,3 +266,51 @@ A ready document has finished the statement scan. This may yield no
 facts when statements or fiscal headers are absent. Unmapped rows have
 a null metric_normalized. A year-only header has a null period_end_date.
 See [extraction and audit instructions](extraction.md).
+
+## POST /calculate
+
+Send the document owner's `X-Session-Id` header and a JSON body. For example,
+the following program ran against the seeded Apple document.
+
+```json
+{
+  "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+  "program": "margin(cb5a7324-68fe-571d-95b1-8af406a2fc4c,02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc)"
+}
+```
+
+Use IDs from your own extraction. See [three complete requests and
+responses](apple_calculations.json), including operands, citations and all
+seven checks. The first response includes these fields.
+
+```json
+{
+  "answer": "33.01% (percentage)",
+  "result": {
+    "value": "33.00997840587761103012735102352799",
+    "result_type": "percent",
+    "unit": "%",
+    "representation": "percentage"
+  },
+  "status": "verified",
+  "error": null
+}
+```
+
+The calculation response uses the answer fields above. Formula echoes
+the program. Operands and citations appear once per available fact in
+first-use order. Each operand also provides its raw value, metric labels,
+period, currency, fact type, statement and section. Citations include the
+nullable printed page. This endpoint uses the explicit statuses
+`verified`, `verified_with_caveats` and `insufficient_evidence`.
+The additional result has a decimal string, type, unit and representation.
+See [calculation rules](data_contract.md) for the grammar and units.
+
+A well-formed program returns HTTP 200 with checks even if verification
+fails. Hard failures set result to null. An interpreter failure also sets
+error, for example
+`{"code":"division_by_zero","message":"The denominator is zero."}`.
+Missing and out-of-document IDs both yield `unknown_fact`. A missing or
+foreign document returns 404, an unfinished document returns 409 and
+an invalid request or program returns 422. These HTTP errors use the
+existing code and message envelope. The live schema is at `/openapi.json`.
