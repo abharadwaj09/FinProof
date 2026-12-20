@@ -227,3 +227,24 @@ def test_verification_import_boundary():
                 assert "evaluator" not in name.split(".")
                 if "calculation_engine" in name.split("."):
                     assert name.startswith("app.calculation_engine.parser.")
+
+
+def test_annual_endpoints_only(evidence):
+    facts, path = evidence
+    earlier(facts["F2"])
+    facts["F2"].period = "Q3 FY2024"
+    tree = parse("cagr(F2,F1)")
+    assert evaluate(tree, facts).code == "invalid_cagr"
+    assert not verify(tree, facts, path, Decimal(100))[3].passed
+
+
+def test_wrong_result_unit(evidence):
+    facts, path = evidence
+    checks = verify(
+        parse("margin(F2,F1)"),
+        facts,
+        path,
+        Decimal(25),
+        result_units=("ratio", "ratio"),
+    )
+    assert not checks[2].passed and status(checks) == "insufficient_evidence"

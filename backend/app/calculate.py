@@ -90,6 +90,9 @@ def calculate(body: Program, session_id: SessionID, db: DB) -> Answer:
         facts,
         pdf_path(document.document_id),
         outcome.value if isinstance(outcome, evaluator.Result) else None,
+        result_units=(outcome.result_type, outcome.unit)
+        if isinstance(outcome, evaluator.Result)
+        else None,
     )
     verdict = status(checks)
     result = None

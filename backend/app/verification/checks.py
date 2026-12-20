@@ -106,6 +106,7 @@ def valid_period(op, rows):
         return bool(
             a.period_end_date
             and b.period_end_date
+            and all(re.fullmatch(r"FY[0-9]{4}", f.period) for f in rows)
             and a.period_end_date.year < b.period_end_date.year
         )
     if op in {"ratio", "margin"}:
@@ -164,8 +165,24 @@ def dimension(op, children):
     return a
 
 
+def expected_units(dimension):
+    kind, currency = dimension
+    return {
+        "monetary": ("currency", currency),
+        "per_share": ("currency", f"{currency}/share"),
+        "ratio": ("ratio", "ratio"),
+        "percent": ("percent", "%"),
+        "count": ("number", "count"),
+    }[kind]
+
+
 def verify(
-    tree: Call, facts: dict[str, Fact], path: Path, result: Decimal | None
+    tree: Call,
+    facts: dict[str, Fact],
+    path: Path,
+    result: Decimal | None,
+    *,
+    result_units: tuple[str, str] | None = None,
 ) -> list[Check]:
     keys = list(dict.fromkeys(tree.references()))
     missing = [key for key in keys if key not in facts]
@@ -208,6 +225,8 @@ def verify(
     units = output is not None and all(
         valid_unit(f, captions.get(f.pdf_page_index, "")) for f in rows
     )
+    if units and result_units is not None:
+        units = expected_units(output) == result_units
     calculated, warnings = recompute(tree, facts)
     exact = calculated is not None and calculated == result
     checks.extend(

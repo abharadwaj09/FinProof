@@ -1,5 +1,6 @@
 """Typed Decimal evaluation. No source checking or verification logic."""
 
+import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Context, Decimal, DecimalException, localcontext
 
@@ -63,7 +64,14 @@ def apply(node: Call, args: list[Result], facts: dict[str, Fact]) -> Result | Fa
         return Result(total, a.result_type, a.unit)
     if op == "cagr":
         start, end = (facts[k].period_end_date for k in node.args)
-        if not start or not end or end.year <= start.year or min(x, y) <= 0:
+        annual = all(re.fullmatch(r"FY[0-9]{4}", facts[k].period) for k in node.args)
+        if (
+            not annual
+            or not start
+            or not end
+            or end.year <= start.year
+            or min(x, y) <= 0
+        ):
             return Failure(
                 "invalid_cagr", "Use positive values and earlier year-end first."
             )
