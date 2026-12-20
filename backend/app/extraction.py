@@ -97,6 +97,24 @@ def grids(page, header_bottom):
     return tables
 
 
+def cash_section(previous, label):
+    # Subheadings such as changes in working capital belong to the parent activity.
+    match = re.fullmatch(
+        r"(?:cash flows? from )?(operating|investing|financing) activities:?",
+        label,
+        re.IGNORECASE,
+    )
+    if match:
+        return match[1].lower()
+    if re.match(
+        r"(?:increase/.*|net change in|cash, cash equivalents).*cash equivalents",
+        label,
+        re.IGNORECASE,
+    ):
+        return None
+    return previous
+
+
 def extract(page, text, statement, doc):
     columns = periods(page)
     caption = " ".join(text.splitlines()[:6])
@@ -106,15 +124,19 @@ def extract(page, text, statement, doc):
         "pdf_page_index": page.number,
         "printed_page_number": printed,
         "caption": caption,
+        "periods": [column[2] for column in columns],
         "cells": [],
     }
     facts = []
     bottom = max((col[1] for col in columns), default=0)
     section = ""
+    activity = None
     for number, table in enumerate(grids(page, bottom)):
         table_id = f"{statement}:{page.number}:{number}"
         for row, items in enumerate(table.extract()):
             label = " ".join((items[0] or "").split())
+            if statement == "cash_flow":
+                activity = cash_section(activity, label)
             if label.endswith(":"):
                 section = label
             for col, raw in enumerate(items):
@@ -161,6 +183,10 @@ def extract(page, text, statement, doc):
                         fact_id=str(uuid5(NAMESPACE_URL, identity)),
                         document_id=doc.document_id,
                         company=doc.company or text.splitlines()[0],
+                        statement=statement,
+                        section=activity
+                        if statement == "cash_flow"
+                        else (section.rstrip(":") or None),
                         metric_raw=label,
                         metric_normalized=metric,
                         value=value,

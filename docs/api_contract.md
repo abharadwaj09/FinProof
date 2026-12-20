@@ -31,6 +31,8 @@ from the page's top left. Printed numbers are independent of PDF indexes.
     "fact_id": {"type":"string"},
     "document_id": {"type":"string"},
     "company": {"type":"string"},
+    "statement": {"type":["string","null"]},
+    "section": {"type":["string","null"]},
     "metric_raw": {"type":"string"},
     "metric_normalized": {"type":["string","null"]},
     "value": {"type":"string","pattern":"^-?[0-9]+([.][0-9]+)?$"},

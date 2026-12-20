@@ -8,7 +8,7 @@ def normalize(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", text.casefold()))
 
 
-taxonomy = json.loads(Path(__file__).with_name("metrics.v1.json").read_text())
+taxonomy = json.loads(Path(__file__).with_name("metrics.v2.json").read_text())
 aliases = {
     (statement, normalize(label)): metric
     for statement, metrics in taxonomy.items()

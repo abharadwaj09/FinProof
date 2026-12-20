@@ -58,6 +58,8 @@ class Fact(Base):
         sa.ForeignKey("documents.document_id"), index=True
     )
     company: Mapped[str]
+    statement: Mapped[str | None]
+    section: Mapped[str | None]
     metric_raw: Mapped[str]
     metric_normalized: Mapped[str | None]
     value: Mapped[Decimal] = mapped_column(DecimalString)
