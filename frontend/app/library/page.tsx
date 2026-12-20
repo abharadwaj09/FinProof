@@ -6,7 +6,7 @@ export default function Library() {
       <PageTitle>Library</PageTitle>
       <EmptyState
         title="No reports yet"
-        description="Annual reports will appear here once document import is available."
+        description="Choose an annual report to upload when import is available."
       />
     </>
   );

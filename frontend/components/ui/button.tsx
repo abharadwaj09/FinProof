@@ -4,13 +4,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-md px-4 h-11 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors",
+  "inline-flex items-center justify-center gap-2 rounded-sm px-4 h-11 text-sm font-medium cursor-pointer disabled:text-muted-foreground disabled:border-dashed disabled:cursor-not-allowed transition-colors",
   {
     variants: {
       variant: {
-        default: "bg-primary text-white hover:brightness-110",
+        default: "bg-primary text-foreground hover:underline",
         outline:
-          "border border-border bg-white hover:bg-muted aria-pressed:bg-primary aria-pressed:text-white",
+          "border border-border bg-background enabled:hover:underline aria-pressed:bg-primary aria-pressed:text-foreground",
       },
     },
     defaultVariants: { variant: "default" },

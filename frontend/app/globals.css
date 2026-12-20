@@ -1,39 +1,41 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8f9f6;
-  --foreground: #162e35;
-  --sidebar: #112e35;
-  --primary: #096454;
-  --accent: #a2e4c6;
-  --border: #d9e1de;
-  --muted: #edf2ee;
-  --muted-foreground: #53666a;
-  --verified: #08604b;
-  --caveats: #874600;
-  --insufficient: #8e3442;
+  --ink: #0B1F33;
+  --emerald: #12A67A;
+  --paper: #F7F9FA;
+  --slate: #5B6B7A;
+  --evidence-amber: #F5C542;
+  --error-red: #D64545;
 }
+
 @theme inline {
   --font-sans: var(--inter);
   --font-serif: var(--newsreader);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-sidebar: var(--sidebar);
-  --color-primary: var(--primary);
-  --color-accent: var(--accent);
-  --color-border: var(--border);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-verified: var(--verified);
-  --color-caveats: var(--caveats);
-  --color-insufficient: var(--insufficient);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-sidebar: var(--ink);
+  --color-primary: var(--emerald);
+  --color-border: var(--slate);
+  --color-muted-foreground: var(--slate);
+  --color-verified: var(--emerald);
+  --color-caveats: var(--slate);
+  --color-insufficient: var(--error-red);
+  --color-pdf-highlight: var(--evidence-amber);
 }
+
 body {
   font-variant-numeric: tabular-nums;
 }
+p {
+  max-inline-size: 68ch;
+}
 :focus-visible {
-  outline: 3px solid #1682e6;
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
+}
+aside :focus-visible {
+  outline-color: var(--paper);
 }
 @media (prefers-reduced-motion: reduce) {
   *,

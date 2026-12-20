@@ -19,9 +19,9 @@ const pages = [
 export default function Rail() {
   const path = usePathname();
   return (
-    <aside className="shrink-0 bg-sidebar p-3 text-white md:w-56 md:p-5">
+    <aside className="shrink-0 bg-sidebar p-3 text-background md:w-56 md:p-5">
       <div className="flex items-center gap-3 px-3 py-4 font-serif text-3xl">
-        <BookOpenCheck className="text-accent" />
+        <BookOpenCheck className="text-primary" />
         FinProof
       </div>
       <nav
@@ -35,7 +35,7 @@ export default function Rail() {
               key={label}
               href={href}
               aria-current={path === href ? "page" : undefined}
-              className="flex items-center gap-2 rounded-md px-2 py-3 text-sm text-white/85 hover:bg-white/10 aria-[current]:bg-accent aria-[current]:text-sidebar md:gap-3 md:px-3"
+              className="flex items-center gap-2 rounded-sm px-2 py-3 text-sm text-background hover:underline aria-[current]:bg-primary aria-[current]:text-sidebar md:gap-3 md:px-3"
             >
               <Icon size={18} aria-hidden />
               {label}

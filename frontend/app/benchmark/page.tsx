@@ -6,7 +6,7 @@ export default function Benchmark() {
       <PageTitle>Benchmark</PageTitle>
       <EmptyState
         title="No comparisons yet"
-        description="Comparisons need at least two reports with matching periods."
+        description="Find two reports with matching periods to compare their figures."
         showLibrary
       />
     </>

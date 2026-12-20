@@ -3,9 +3,9 @@
 An AI financial analyst that answers questions about annual reports, computes reproducible calculations, and shows the exact page and figure behind every number.
 
 Status: Phase 1 foundation. The API serves a database health check.
-Library, Analyst, Statements and Benchmark are placeholders. See
+The workspace shows empty states until report import is available. See
 [the API contract](docs/api_contract.md) for proposed routes and
-[the design notes](docs/DESIGN.md) for provisional tokens.
+[the design notes](docs/DESIGN.md) for the approved palette and typography.
 
 ## Local setup
 

@@ -6,7 +6,7 @@ export default function Statements() {
       <PageTitle>Statements</PageTitle>
       <EmptyState
         title="No statements yet"
-        description="Financial statements will appear here after a report has been processed."
+        description="Open the library to find a report with financial statements."
         showLibrary
       />
     </>

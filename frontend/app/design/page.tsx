@@ -32,14 +32,14 @@ export default function Design() {
           </NumberChip>
           <NumberChip disabled>Unavailable</NumberChip>
         </div>
-        <p aria-live="polite">
+        <p className="font-serif text-xl" aria-live="polite">
           Example source ·{" "}
           {selected ? "Net sales, page 14" : "Operating margin, page 15"}
         </p>
         <h2 className="font-serif text-3xl">Empty states</h2>
         <EmptyState
           title="No reports yet"
-          description="Imported reports will appear here."
+          description="Upload an annual report to start asking questions."
         />
         <EmptyState
           title="No report selected"

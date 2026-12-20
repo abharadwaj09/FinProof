@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
 const badges = {
-  verified: ["Verified", CheckCircle2, "bg-emerald-50 text-verified"],
-  caveats: ["Caveats", TriangleAlert, "bg-amber-50 text-caveats"],
-  insufficient: ["Insufficient", CircleMinus, "bg-rose-50 text-insufficient"],
+  verified: ["Verified", CheckCircle2, "bg-verified"],
+  caveats: ["Caveats", TriangleAlert, "text-caveats"],
+  insufficient: ["Insufficient", CircleMinus, "[&>svg]:text-insufficient"],
 } as const;
 
 export function StatusBadge({ status }: { status: keyof typeof badges }) {
@@ -19,7 +19,7 @@ export function StatusBadge({ status }: { status: keyof typeof badges }) {
   return (
     <span
       className={
-        "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium " +
+        "inline-flex items-center gap-2 rounded-sm px-3 py-1.5 text-sm font-medium " +
         classes
       }
     >
@@ -37,7 +37,7 @@ export function NumberChip({
     <Button
       type="button"
       variant="outline"
-      className="tabular-nums text-primary"
+      className="tabular-nums text-foreground"
       {...props}
     >
       {children}
@@ -55,8 +55,8 @@ export function EmptyState({
   showLibrary?: boolean;
 }) {
   return (
-    <section className="flex flex-col items-center rounded-xl border border-border bg-white px-6 py-20 text-center">
-      <div className="mb-7 rotate-6 rounded-md border border-border bg-muted p-4 text-primary shadow-[-7px_5px_0_var(--accent)]">
+    <section className="border-l-2 border-border pl-5 py-2">
+      <div className="mb-4 text-muted-foreground">
         <FileChartColumn size={38} strokeWidth={1.3} aria-hidden />
       </div>
       <h2 className="font-serif text-3xl">{title}</h2>
@@ -77,7 +77,7 @@ export function EmptyState({
 export function PageTitle({ children }: { children: string }) {
   return (
     <header className="mb-8 border-b border-border pb-5">
-      <p className="mb-3 text-xs font-semibold uppercase tracking-[.18em] text-primary">
+      <p className="mb-3 text-sm font-medium text-muted-foreground">
         Workspace
       </p>
       <h1 className="font-serif text-5xl tracking-tight">{children}</h1>
