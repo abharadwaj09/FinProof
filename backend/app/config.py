@@ -31,3 +31,10 @@ def max_upload_bytes() -> int:
     if limit <= 0:
         raise ValueError("MAX_UPLOAD_BYTES must be positive")
     return limit
+
+
+def calculation_depth() -> int:
+    depth = int(os.getenv("CALCULATION_MAX_DEPTH", "12"))
+    if not 1 <= depth <= 64:
+        raise ValueError("CALCULATION_MAX_DEPTH must be between 1 and 64")
+    return depth
