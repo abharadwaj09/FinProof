@@ -2,7 +2,58 @@
 
 The [Apple review kit](../evaluation/extraction_audit/apple/README.md)
 contains the measured results and sample for the bundled filing.
-Human precision is **pending reviewer**.
+## Apple human review results
+
+A reviewer assessed 50 of 197 facts from one Apple filing, using the
+original v2 extraction at commit ee09728 and seed 202602. The
+[submitted verdicts](../evaluation/extraction_audit/apple/reviewed.csv)
+match every original sample field other than human_verdict.
+
+**Estimated population precision was 98.98% (50 reviewed, 197 total).**
+Observed sample precision was 96.00% (48/50). These results describe
+this filing before the taxonomy correction. They do not measure recall
+or performance on other issuers.
+
+| Original group | Correct / reviewed | Sample precision | Population | Weighted precision |
+| --- | ---: | ---: | ---: | ---: |
+| Mapped | 40/40 | 100.00% | 186 | 100.00% |
+| Unmapped | 8/10 | 80.00% | 11 | 81.82% |
+| All | 48/50 | 96.00% | 197 | 98.98% |
+
+The two unmapped balance-sheet observations were both wrong. Eight
+of nine unmapped cash-flow observations were sampled and all eight
+were correct. Weighting those groups by their population sizes gives
+(2 × 0/2 + 9 × 8/8) / 11 for unmapped facts. All three mapped groups
+had perfect sample scores, so the overall estimate is (186 + 9) / 197.
+The numerator is an estimate, not a count of individually checked facts.
+
+There were two wrong_metric verdicts (2/50). Each other category had
+0/50 errors, covering value, period, scale, page and bounding box.
+
+| Sample row | Printed page | Period | Row label | USD millions |
+| ---: | ---: | --- | --- | ---: |
+| 8 | 34 | FY2026 | Common stock and additional paid-in capital | 104,815 |
+| 46 | 34 | FY2025 | Common stock and additional paid-in capital | 93,568 |
+
+### Post-review re-extraction
+
+The [v3 extension](../backend/app/metrics.v3.json) maps the combined
+equity balance to common_stock_and_additional_paid_in_capital. Comparing
+[the same 50 IDs](../evaluation/extraction_audit/apple/post_fix_comparison.csv)
+shows 40/50 mapped before and 42/50 after. Across the full population
+186/197 became 188/197 mapped, leaving nine Other facts unmapped.
+Only the two reviewed labels and their confidence scores changed.
+All six automated checks passed for 197/197 both times.
+
+The reviewer has not assessed the revised labels. Post-fix human
+precision is pending. Do not substitute the automated pass rate.
+Keep the original facts.csv, audit.csv and summary.json together as
+the frozen pre-review export. Its pending status dates from generation.
+Reproduce the original score from the repository root with
+
+```sh
+python3 evaluation/extraction_audit/score.py evaluation/extraction_audit/apple/reviewed.csv
+```
 
 ## Run locally
 
@@ -73,8 +124,9 @@ legacy documents after migrating to populate these fields.
 
 An unqualified Other retains its activity as the distinguishing context.
 The combined common stock and paid-in capital row embeds multiple share
-quantities. We leave it unmapped for review instead of assigning the
-combined amount to an individual equity component.
+quantities. The v3 lookup separates the par-value disclosure from the
+combined monetary heading. It never splits the balance into individual
+components.
 
 Stable fact IDs use
 the document, table, row and column. Rerunning on the same geometry
@@ -197,7 +249,7 @@ error type the script reports count, fraction and its complement
 
 ### Population estimate
 
-The Apple population contains 197 facts. Human precision is pending reviewer.
+The original Apple population contains 197 facts.
 The sample deliberately includes 10 of 11 unmapped facts. This can bias
 the plain sample result in either direction. Report weighted_precision
 as the population estimate and sample_precision as the sample result.

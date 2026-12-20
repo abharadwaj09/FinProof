@@ -1,6 +1,11 @@
 # Review of apple-10k.pdf
 
-Human precision is **pending reviewer**. Copy [audit.csv](audit.csv) and edit only human_verdict. Use the original filing to verify the period, caption and row. PDF indexes start at zero.
+[Human review results](../../../docs/extraction.md#apple-human-review-results)
+are available for this original sample. Weighted precision was estimated
+at 98.98% (50 of 197 reviewed), with 48/50 correct in the sample.
+The two revised mappings await independent review.
+
+For a separate review, copy [audit.csv](audit.csv) and edit only human_verdict. Use the original filing to verify the period, caption and row. PDF indexes start at zero.
 
 Seed 202602. Sampled 50 of 197 facts using proportional statement quotas. The sample includes 10 unmapped facts. The raw review score describes this sample, which deliberately oversamples unmapped rows.
 
