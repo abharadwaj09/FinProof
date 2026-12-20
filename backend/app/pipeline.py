@@ -77,7 +77,7 @@ def validate_pdf(path: Path) -> int:
             for page in pdf:
                 characters += sum(c.isalnum() for c in page.get_text())
                 has_content |= bool(page.get_contents())
-                if characters >= 10:
+                if characters >= 10 * pdf.page_count:
                     return pdf.page_count
             if not has_content:
                 raise UploadError(
@@ -119,6 +119,9 @@ def register(
                         409, "duplicate", "This PDF is already in your library."
                     ) from exc
                 raise
+    except FileExistsError:
+        # Exclusive creation failed, so the existing file is not ours.
+        raise
     except Exception:
         path.unlink(missing_ok=True)
         raise

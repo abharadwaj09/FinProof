@@ -15,10 +15,15 @@ B = {"X-Session-Id": "beta"}
 def fixture_pdf(kind="text"):
     with pymupdf.open() as pdf:
         page = pdf.new_page()
-        if kind == "image":
+        if kind in ("image", "numbered_scan"):
             image = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 20, 20), False)
             image.clear_with(100)
             page.insert_image(page.rect, pixmap=image)
+            if kind == "numbered_scan":
+                for number in range(1, 6):
+                    page = pdf.new_page()
+                    page.insert_image(page.rect, pixmap=image)
+                    page.insert_text((20, 30), f"Page {number}")
         elif kind != "blank":
             page.insert_text(
                 (20, 30),
@@ -51,6 +56,7 @@ def upload(client, data, headers=A, name="report.pdf"):
         ("broken", 422, "corrupted"),
         ("encrypted", 422, "password_protected"),
         ("image", 422, "scanned"),
+        ("numbered_scan", 422, "scanned"),
         ("short", 422, "scanned"),
     ],
 )
@@ -198,3 +204,29 @@ def test_delete_related_records(client):
             assert db.query(model).count() == 0
         assert db.query(QueryTrace).one().question == "Keep"
     assert upload(client, data).status_code == 202
+
+
+def test_openapi(client):
+    spec = client.get("/openapi.json").json()
+    routes = spec["paths"]
+    post = routes["/documents"]["post"]
+    assert "multipart/form-data" in post["requestBody"]["content"]
+    assert {"202", "409", "413", "415", "422"} <= set(post["responses"])
+    for path, methods in routes.items():
+        if path.startswith("/documents"):
+            for operation in methods.values():
+                assert any(
+                    param["in"] == "header"
+                    and param["name"] == "X-Session-Id"
+                    and param["required"]
+                    for param in operation["parameters"]
+                )
+    assert (
+        "application/pdf"
+        in routes["/documents/{document_id}/pdf"]["get"]["responses"]["200"]["content"]
+    )
+    assert set(spec["components"]["schemas"]["Status"]["properties"]) == {
+        "stage",
+        "progress",
+        "error",
+    }

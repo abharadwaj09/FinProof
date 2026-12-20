@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
 from .config import make_engine
@@ -20,6 +22,18 @@ def create_app() -> FastAPI:
     app = FastAPI(title="FinProof", lifespan=lifespan)
     app.add_exception_handler(UploadError, upload_error)
     app.include_router(router)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        if request.url.path.startswith("/documents"):
+            field = exc.errors()[0]["loc"][-1]
+            return upload_error(
+                request,
+                UploadError(
+                    422, "invalid_request", f"Check the required format for {field}."
+                ),
+            )
+        return await request_validation_exception_handler(request, exc)
 
     @app.get("/health")
     def health():

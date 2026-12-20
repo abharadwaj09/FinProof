@@ -54,7 +54,11 @@ DB = Annotated[Session, Depends(database)]
 SessionID = Annotated[
     str, Header(alias="X-Session-Id", pattern=r"^[a-zA-Z0-9_-]{1,128}$")
 ]
-router = APIRouter(prefix="/documents", tags=["Documents"])
+router = APIRouter(
+    prefix="/documents",
+    tags=["Documents"],
+    responses={422: {"model": Problem, "description": "Invalid request"}},
+)
 
 
 def owned(document_id: str, session_id: SessionID, db: DB) -> Document:
