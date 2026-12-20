@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import date
 from decimal import Decimal
 
@@ -10,7 +11,7 @@ from app.extraction import index_statements
 from app.metrics import lookup, parse_value, taxonomy
 from app.models import Document, Fact
 from app.seed import REPORT
-from evaluation.extraction_audit.export import check, export, metric_key
+from evaluation.extraction_audit.export import check, export, metric_key, stratified
 from evaluation.extraction_audit.score import read, score
 
 
@@ -140,6 +141,24 @@ def test_apple(client, tmp_path, monkeypatch):
         sample = read(out / "audit.csv")
         population = read(out / "facts.csv")
         assert len(population) == len(ids)
+        assert {r["section"] for r in population if r["metric_raw"] == "Other"} == {
+            "operating",
+            "investing",
+            "financing",
+        }
+        assert Counter(r["statement"] for r in sample) == {
+            "income": 15,
+            "balance": 14,
+            "cash_flow": 21,
+        }
+        assert sum(not r["metric_normalized"] for r in sample) >= 10
+        assert [r["fact_id"] for r in sample] == [
+            r["fact_id"] for r in stratified(population)
+        ]
+        assert (out / "README.md").is_file()
+        assert score(population, sample)["key_metric_coverage"]["FY2024"][
+            "not_applicable"
+        ] == ["equity", "total_assets", "total_liabilities"]
         assert len(sample) == len({r["fact_id"] for r in sample}) == 50
         assert all(
             not r["human_verdict"] and (out / r["crop"]).is_file() for r in sample
@@ -169,3 +188,61 @@ def test_score():
     assert report["key_metric_coverage"]["FY2025"]["present"] == 1
     with pytest.raises(ValueError):
         score(population, sample[:1])
+
+
+@pytest.mark.parametrize(
+    ("label", "balance", "movement"),
+    [
+        (
+            "Vendor non-trade receivables",
+            "vendor_non_trade_receivables",
+            "change_in_vendor_non_trade_receivables",
+        ),
+        ("Accounts payable", "payables", "change_in_accounts_payable"),
+        ("Accounts receivable, net", "receivables", "change_in_accounts_receivable"),
+        ("Inventories", "inventory", "change_in_inventories"),
+    ],
+)
+def test_balance_vs_movement(label, balance, movement):
+    assert lookup("balance", "", label) == balance
+    assert lookup("cash_flow", "operating", label) == movement
+
+
+def test_conflicts_preserve_same_section_disagreements():
+    def other(statement, section):
+        return Fact(
+            statement=statement,
+            section=section,
+            metric_raw="Other",
+            period="FY2025",
+            scope="consolidated",
+            bbox=[1, 1, 12, 12],
+            value=Decimal(1),
+            raw_text="1",
+            fact_type="monetary",
+            scale=1000,
+        )
+
+    f = other("cash_flow", "operating")
+    key = metric_key(f)
+    assert key != metric_key(other("cash_flow", "investing"))
+    assert key != metric_key(other("cash_flow", "financing"))
+    assert key != metric_key(other("balance", "operating"))
+    assert key == metric_key(other("cash_flow", "operating"))
+    with pymupdf.open(stream=fixture(), filetype="pdf") as pdf:
+        assert not check(f, pdf[0], {key: {1000, 2000}})["no_conflict"]
+        assert check(f, pdf[0], {key: {1000}})["no_conflict"]
+
+
+def test_missing_metric_vs_absent_year():
+    from evaluation.extraction_audit.score import coverage
+
+    facts = [
+        {"statement": "income", "period": "FY2024", "metric_normalized": "revenue"}
+    ]
+    report = coverage(facts, [{"statement": "balance", "periods": ["FY2025"]}])
+    assert report["FY2024"]["cells"]["total_assets"] == "not_applicable"
+    assert report["FY2024"]["total"] == 9
+    assert report["FY2024"]["cells"]["gross_profit"] == "missing"
+    assert report["FY2025"]["cells"]["total_assets"] == "missing"
+    assert report["FY2024"]["cells"]["capex"] == "missing"
