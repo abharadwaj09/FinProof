@@ -4,12 +4,32 @@ import re
 from collections import Counter
 from math import log
 from statistics import mean
+
 import pymupdf
+
 from .check import PDF
 
 NUMBER = r"\(?-?\d[\d,]*(?:\.\d+)?\)?"
-ROW = re.compile(rf"^(.+?)\s+((?:{NUMBER}\s*){{2,3}})$")
-STOP = set("what were was the is in a as for from of to give and i who fy".split())
+ROW = re.compile(rf"^(.+?)\s+({NUMBER}(?:\s+{NUMBER}){{1,2}})$")
+STOP = {
+    "what",
+    "were",
+    "was",
+    "the",
+    "is",
+    "in",
+    "a",
+    "as",
+    "for",
+    "from",
+    "of",
+    "to",
+    "give",
+    "and",
+    "i",
+    "who",
+    "fy",
+}
 
 
 def tokens(text):
@@ -46,11 +66,11 @@ def chunks(table):
             words = list(re.finditer(r"\S+", text))
             for start in range(0, len(words), 450):
                 end = min(len(words), start + 500)
-                yield dict(
-                    page=printed,
-                    index=page.number,
-                    text=text[words[start].start() : words[end - 1].end()],
-                )
+                yield {
+                    "page": printed,
+                    "index": page.number,
+                    "text": text[words[start].start() : words[end - 1].end()],
+                }
                 if end == len(words):
                     break
 
@@ -99,7 +119,7 @@ def extract(question, docs):
     query = set(tokens(question))
     years = re.findall(r"20\d\d", question)
     best = 0
-    result = dict(answer="No matching row in top chunk.", refused=True)
+    result = {"answer": "No matching row in top chunk.", "refused": True}
     for line in doc["text"].splitlines():
         tagged = re.findall(rf"FY(20\d\d): ({NUMBER})", line)
         row = ROW.fullmatch(line)
@@ -116,12 +136,12 @@ def extract(question, docs):
         if value and score > best:
             best = score
             unit = "USD per share" if "." in value else "USD millions"
-            result = dict(
-                answer=f"{value} {unit}",
-                number=value,
-                unit=unit,
-                refused=False,
-                pages=[doc["page"]],
-                source=line,
-            )
+            result = {
+                "answer": f"{value} {unit}",
+                "number": value,
+                "unit": unit,
+                "refused": False,
+                "pages": [doc["page"]],
+                "source": line,
+            }
     return result
