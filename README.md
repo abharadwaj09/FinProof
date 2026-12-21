@@ -2,7 +2,8 @@
 
 An AI financial analyst that answers questions about annual reports, computes reproducible calculations, and shows the exact page and figure behind every number.
 
-Phase 6 connects Library, Analyst and Statements to the extraction, question and
+Phase 7 adds the [Benchmark Lab](docs/benchmark.md) to the Apple demo.
+FinProof connects Library, Analyst and Statements to the extraction, question and
 verification APIs. Parsing is rule-based by default. Provider adapters
 have been tested with mocks. See
 [the API contract](docs/api_contract.md) for implemented and proposed routes and

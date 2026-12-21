@@ -35,6 +35,12 @@ for (const width of [1280, 375]) {
     const row = (metric: string) => page.locator(`tr[data-metric="${metric}"]`);
     const cell = (metric: string, year: string) =>
       row(metric).locator(`td[data-year="${year}"]`);
+    await expect(
+      page.getByText(
+        "USD millions, except per-share amounts and shares (in thousands)",
+        { exact: true },
+      ),
+    ).toBeVisible();
     await expect(cell("revenue", "FY2026")).toHaveText("478,834");
     await expect(cell("net_income", "FY2026")).toHaveText("132,175");
     await expect(row("revenue").locator(".change")).toHaveText("15.06%");

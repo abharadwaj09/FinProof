@@ -169,3 +169,15 @@ export async function statements(
   }
   return { data, results };
 }
+export type BenchmarkRun = Schemas["SummaryRun"];
+export async function benchmark(run = false): Promise<BenchmarkRun[]> {
+  if (mock) return (await import("../../docs/apple_benchmark.json")).default;
+  const response = run
+    ? await request("/benchmark/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      })
+    : await request("/benchmark/results");
+  return response.json();
+}
