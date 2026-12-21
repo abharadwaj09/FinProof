@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calculate/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch */
+        post: operations["batch_calculate_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/facts/{fact_id}": {
         parameters: {
             query?: never;
@@ -118,6 +135,23 @@ export interface paths {
         put?: never;
         /** Ask */
         post: operations["ask_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{document_id}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facts */
+        get: operations["facts_documents__document_id__facts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -165,6 +199,13 @@ export interface components {
             result: components["schemas"]["Number"] | null;
             error: components["schemas"]["Problem"] | null;
         };
+        /** Batch */
+        Batch: {
+            /** Document Id */
+            document_id: string;
+            /** Programs */
+            programs: string[];
+        };
         /** Body_upload_documents_post */
         Body_upload_documents_post: {
             /**
@@ -177,6 +218,47 @@ export interface components {
              * @default
              */
             company: string;
+        };
+        /** Cell */
+        Cell: {
+            /** Document Id */
+            document_id: string;
+            /** Fact Id */
+            fact_id: string;
+            /** Pdf Page Index */
+            pdf_page_index: number;
+            /** Printed Page Number */
+            printed_page_number: number | null;
+            /** Bbox */
+            bbox: number[];
+            /** Metric Raw */
+            metric_raw: string;
+            /** Metric Normalized */
+            metric_normalized: string | null;
+            /** Period */
+            period: string;
+            /** Value */
+            value: string;
+            /** Raw Text */
+            raw_text: string;
+            /** Scale */
+            scale: number;
+            /** Currency */
+            currency: string | null;
+            /** Fact Type */
+            fact_type: string;
+            /** Statement */
+            statement: string | null;
+            /** Section */
+            section: string | null;
+            /** Display */
+            display: string;
+            /** Checks */
+            checks: components["schemas"]["Check"][];
+            /** Verified */
+            verified: boolean;
+            /** Usd Millions */
+            usd_millions: string | null;
         };
         /** Check */
         Check: {
@@ -256,6 +338,21 @@ export interface components {
             extraction_method: string;
             /** Extraction Confidence */
             extraction_confidence: number;
+        };
+        /** Line */
+        Line: {
+            /** Row */
+            row: number | null;
+            /** Label */
+            label: string;
+            /** Metric */
+            metric: string | null;
+            /** Cells */
+            cells: components["schemas"]["Cell"][];
+            /** Change Program */
+            change_program: string | null;
+            /** Unavailable */
+            unavailable: ("Not presented" | "n/a" | "Insufficient evidence") | null;
         };
         /** Number */
         Number: {
@@ -369,6 +466,31 @@ export interface components {
             clarification?: string | null;
             /** Cache Hit */
             cache_hit: boolean;
+        };
+        /** Section */
+        Section: {
+            /** Name */
+            name: string | null;
+            /** Rows */
+            rows: components["schemas"]["Line"][];
+        };
+        /** Statement */
+        Statement: {
+            /** Statement */
+            statement: string | null;
+            /** Sections */
+            sections: components["schemas"]["Section"][];
+        };
+        /** Statements */
+        Statements: {
+            /** Periods */
+            periods: string[];
+            /** Statements */
+            statements: components["schemas"]["Statement"][];
+            /** Margins */
+            margins: {
+                [key: string]: string;
+            };
         };
         /** Status */
         Status: {
@@ -677,6 +799,59 @@ export interface operations {
             };
         };
     };
+    batch_calculate_batch_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Session-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Batch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     detail_facts__fact_id__get: {
         parameters: {
             query?: never;
@@ -741,6 +916,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    facts_documents__document_id__facts_get: {
+        parameters: {
+            query?: {
+                statement?: ("income" | "balance" | "cash_flow") | null;
+                metric?: string | null;
+                period?: string | null;
+                mapped_only?: boolean;
+            };
+            header: {
+                "X-Session-Id": string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Statements"];
                 };
             };
             /** @description Not Found */
