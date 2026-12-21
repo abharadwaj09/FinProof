@@ -23,10 +23,11 @@ from .pipeline import UploadError, pdf_path, session_key
 from .question_parser.llm import LLMParser, configuration
 from .question_parser.rules import LATEST, Catalog, Parsed
 from .resolution import resolve
-from .verification.checks import verify_lookup
+from .verification.checks import Check, verify_lookup
+from .verification.question import question_check
 
 TAXONOMY_VERSION = "v3"
-PARSER_VERSION = "ask-v1"
+PARSER_VERSION = "ask-v2"
 KNOWN = set().union(*taxonomy.values())
 router = APIRouter(
     tags=["Questions"], responses={404: {"model": Problem}, 422: {"model": Problem}}
@@ -251,13 +252,21 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         )
     )
     parsed, plan, trace = request.app.state.plan_cache.get_plan(doc, question, rows)
-    if plan.clarification:
+    match = (
+        None
+        if plan.clarification
+        else question_check(question, doc.company, rows, plan.ids, plan.formula)
+    )
+    refusal = plan.clarification or (
+        match.detail if match and not match.passed else None
+    )
+    if refusal:
         data = {
-            "answer": plan.clarification,
+            "answer": refusal,
             "formula": None,
             "operands": [],
             "citations": [],
-            "checks": [],
+            "checks": [match] if match else [],
             "result": None,
             "error": None,
             "status": "insufficient_evidence",
@@ -268,13 +277,22 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         ).model_dump()
     else:
         data = lookup(next(f for f in rows if f.fact_id == plan.ids[0]))
+    if match and match.passed:
+        # Preserve the existing check contract and the source/statement checks.
+        for i, check in enumerate(data["checks"]):
+            if isinstance(check, dict):
+                check = Check(**check)
+            if check.name == "scope" and check.passed:
+                data["checks"][i] = Check(
+                    "scope", True, f"{check.detail} {match.detail}"
+                )
     if data["result"]:
         data["answer"] = sentence(parsed, data, question)
     response = Response(
         **data,
         parsed=parsed,
         trace_id=str(uuid4()),
-        clarification=plan.clarification,
+        clarification=refusal,
         cache_hit=trace["cache_hit"],
     )
     trace.update(
