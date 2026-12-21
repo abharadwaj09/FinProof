@@ -2,7 +2,11 @@ import { connection } from "next/server";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { mock, type BenchmarkRun } from "@/lib/api";
-import Lab from "./lab";
+import {
+  archivedMetrics,
+  benchmarkRate as rate,
+} from "@/lib/benchmark-metrics";
+import Lab, { type LabRun } from "./lab";
 
 type SavedRun = Omit<
   BenchmarkRun,
@@ -14,15 +18,17 @@ type SavedRun = Omit<
     over_refusal: string;
     categories: Record<string, string>;
   };
-  rows: (BenchmarkRun["misses"][number] & { correct: boolean })[];
+  rows: (BenchmarkRun["misses"][number] & {
+    category: string;
+    correct: boolean;
+    refused: boolean;
+    citation_correct: boolean;
+    latency_ms: number;
+    error?: string | null;
+  })[];
 };
-function rate(fraction: string) {
-  const [hits, total] = fraction.split("/").map(Number);
-  if (!total) return "n/a";
-  return `${hits} of ${total} (${((hits / total) * 100).toFixed(1)}%)`;
-}
-async function saved(version: string): Promise<BenchmarkRun[]> {
-  const runs: BenchmarkRun[] = [];
+async function saved(version: string): Promise<LabRun[]> {
+  const runs: LabRun[] = [];
   for (const system of ["C", "D"]) {
     try {
       const path = join(
@@ -43,6 +49,7 @@ async function saved(version: string): Promise<BenchmarkRun[]> {
           "Overall accuracy": rate(counts.overall),
           "Over-refusal": rate(counts.over_refusal),
         },
+        additionalMetrics: archivedMetrics(rows, counts.categories.calculation),
         categories: Object.fromEntries(
           Object.entries(counts.categories).map(([key, value]) => [
             key,

@@ -1,5 +1,11 @@
 "use client";
-import { useState, useEffect } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/evidence";
@@ -14,6 +20,119 @@ const systems: Record<string, string> = {
   C: "Unverified engine",
   D: "Full FinProof",
 };
+export type LabRun = BenchmarkRun & {
+  additionalMetrics?: Record<string, string>;
+};
+
+const narrowQuery = "(width < 640px)";
+function subscribeWidth(onChange: () => void) {
+  const media = window.matchMedia(narrowQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+const narrowSnapshot = () => window.matchMedia(narrowQuery).matches;
+const desktopSnapshot = () => false;
+
+function ScrollTable({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const scroll = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const region = scroll.current;
+    if (!region) return;
+    const measure = () => setOverflows(region.scrollWidth > region.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(region);
+    const table = region.querySelector("table");
+    if (table) observer.observe(table);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <>
+      {overflows && <p className="labCue">Scroll for more columns →</p>}
+      <div
+        className="labScroll"
+        role="region"
+        aria-label={title}
+        tabIndex={overflows ? 0 : undefined}
+        ref={scroll}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
+const mobileMeasures = [
+  ["Numerical accuracy", "Numerical accuracy"],
+  ["Calculation correctness", "Calculation correctness"],
+  ["Refusal precision", "Refusal precision"],
+  ["Refusal recall", "Refusal recall"],
+  ["Answer coverage", "Coverage"],
+  ["Citation accuracy", "Citation accuracy"],
+  ["Median latency", "Median latency"],
+] as const;
+
+function SystemBlocks({ runs }: { runs: LabRun[] }) {
+  const ordered: [string, string][] = mobileMeasures.map(([label, key]) => [
+    label,
+    key,
+  ]);
+  const extras = [...new Set(runs.flatMap((run) => Object.keys(run.metrics)))];
+  const measures = [
+    ...ordered,
+    ...extras
+      .filter(
+        (key) =>
+          !ordered.some(([label, source]) => label === key || source === key),
+      )
+      .map((key): [string, string] => [key, key]),
+  ];
+  return (
+    <div className="labBlocks">
+      {Object.entries(systems).map(([id, label]) => {
+        const run = runs.find((r) => r.system === id);
+        const status = id.endsWith("-extractive")
+          ? run
+            ? "Extractive"
+            : "Extractive · Not yet run"
+          : run
+            ? (run.model ?? "No LLM")
+            : id === "A" || id === "B"
+              ? "BLOCKED"
+              : "Not yet run";
+        return (
+          <section className="labSystem" key={id}>
+            <h3>
+              {id.split("-")[0]} · {label} <span>{status}</span>
+            </h3>
+            <dl>
+              {measures.map(([name, key]) => {
+                const value =
+                  run?.metrics[key] ?? run?.additionalMetrics?.[key];
+                return (
+                  <div key={key} className="labMetric">
+                    <dt>{name}</dt>
+                    <dd data-testid={run ? id + "-" + key : undefined}>
+                      {value ?? (run ? "Not reported" : "Not run")}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function Comparison({
   runs,
   group,
@@ -23,10 +142,41 @@ function Comparison({
   group: "metrics" | "categories";
   title: string;
 }) {
+  const narrow = useSyncExternalStore(
+    subscribeWidth,
+    narrowSnapshot,
+    desktopSnapshot,
+  );
+  if (narrow)
+    return (
+      <section>
+        <h2>{title}</h2>
+        <div className="labBlocks">
+          {Object.keys(runs[0][group]).map((k) => (
+            <section className="labSystem" key={k}>
+              <h3>
+                {k[0].toUpperCase()}
+                {k.slice(1)}
+              </h3>
+              <dl>
+                {runs.map((r) => (
+                  <div className="labMetric" key={r.system}>
+                    <dt>
+                      {r.system.split("-")[0]} · {systems[r.system]}
+                    </dt>
+                    <dd data-testid={r.system + "-" + k}>{r[group][k]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      </section>
+    );
   return (
     <section>
       <h2>{title}</h2>
-      <div className="labScroll" role="region" aria-label={title} tabIndex={0}>
+      <ScrollTable title={title}>
         <table aria-label={title}>
           <thead>
             <tr>
@@ -57,21 +207,28 @@ function Comparison({
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollTable>
     </section>
   );
 }
-function Systems({ runs }: { runs: BenchmarkRun[] }) {
+function Systems({ runs }: { runs: LabRun[] }) {
+  const narrow = useSyncExternalStore(
+    subscribeWidth,
+    narrowSnapshot,
+    desktopSnapshot,
+  );
+  if (narrow)
+    return (
+      <section>
+        <h2>System comparison</h2>
+        <SystemBlocks runs={runs} />
+      </section>
+    );
   const measures = Object.keys(runs[0].metrics);
   return (
     <section>
       <h2>System comparison</h2>
-      <div
-        className="labScroll"
-        role="region"
-        aria-label="System comparison"
-        tabIndex={0}
-      >
+      <ScrollTable title="System comparison">
         <table aria-label="System comparison">
           <thead>
             <tr>
@@ -114,7 +271,7 @@ function Systems({ runs }: { runs: BenchmarkRun[] }) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollTable>
     </section>
   );
 }
@@ -123,8 +280,8 @@ export default function Benchmark({
   v1,
   recorded,
 }: {
-  v2: BenchmarkRun[];
-  v1: BenchmarkRun[];
+  v2: LabRun[];
+  v1: LabRun[];
   recorded: BenchmarkRun[] | null;
 }) {
   const [version, setVersion] = useState("v2");

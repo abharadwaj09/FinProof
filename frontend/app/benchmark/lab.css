@@ -75,17 +75,6 @@
   padding-left: 1rem;
   margin-top: 1.4rem;
 }
-@media (max-width: 600px) {
-  .lab th,
-  .lab td {
-    padding: 0.6rem;
-    font-size: 0.825rem;
-  }
-  .lab th:first-child {
-    white-space: normal;
-    min-width: 7rem;
-  }
-}
 .lab select {
   font-weight: 600;
   padding: 8px;
@@ -118,15 +107,69 @@
   white-space: normal;
   color: var(--slate);
 }
-@media (max-width: 600px) {
-  .lab th:first-child {
-    width: 36vw;
-    min-width: 32vw;
+
+.labScroll {
+  max-width: 100%;
+}
+.lab thead th:first-child {
+  z-index: 2;
+}
+.lab tbody th:first-child {
+  z-index: 1;
+}
+.lab th:first-child {
+  box-shadow: 1px 0 var(--hairline);
+}
+.lab .labCue {
+  margin-bottom: 0.5rem;
+}
+.lab .labSystem {
+  margin-top: 0;
+  border-top: 1px solid var(--hairline);
+  padding: 0.85rem 0 1rem;
+}
+.lab .labSystem h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  font-weight: 650;
+  margin-bottom: 0.45rem;
+  overflow-wrap: anywhere;
+}
+.lab .labSystem h3 span {
+  font-size: 0.8rem;
+  color: var(--slate);
+  font-weight: 600;
+}
+.lab .labSystem dl {
+  margin: 0;
+}
+.labMetric {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 0.65rem;
+  padding-block: 0.25rem;
+}
+.labMetric dt,
+.labMetric dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.labMetric dt {
+  color: var(--slate);
+}
+.labMetric dd {
+  text-align: right;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (width < 640px) {
+  .lab select {
+    max-width: calc(100% - 8px);
   }
-  .lab td[colspan] {
-    max-width: 48vw;
-  }
-  .lab header {
-    margin-bottom: 12px;
+  .lab summary,
+  .lab article {
+    overflow-wrap: anywhere;
   }
 }
