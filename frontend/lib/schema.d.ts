@@ -158,6 +158,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/benchmark/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Results */
+        get: operations["results_benchmark_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/benchmark/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run */
+        post: operations["run_benchmark_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -282,6 +316,8 @@ export interface components {
             /** Bbox */
             bbox: number[];
         };
+        /** Demo */
+        Demo: Record<string, never>;
         /** Detail */
         Detail: {
             /** Document Id */
@@ -339,6 +375,11 @@ export interface components {
             /** Extraction Confidence */
             extraction_confidence: number;
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** Line */
         Line: {
             /** Row */
@@ -353,6 +394,23 @@ export interface components {
             change_program: string | null;
             /** Unavailable */
             unavailable: ("Not presented" | "n/a" | "Insufficient evidence") | null;
+        };
+        /** Miss */
+        Miss: {
+            /** Id */
+            id: string;
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Expected Value */
+            expected_value: string | null;
+            /** Expected Unit */
+            expected_unit: string | null;
+            /** Note */
+            note: string;
+            /** Reason */
+            reason: string;
         };
         /** Number */
         Number: {
@@ -519,6 +577,48 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "processing" | "extracting" | "ready" | "failed";
+        };
+        /** SummaryRun */
+        SummaryRun: {
+            /** System */
+            system: string;
+            /** Parser */
+            parser: string;
+            /** Model */
+            model: string | null;
+            /** Retrieval */
+            retrieval: string | null;
+            /** Timestamp */
+            timestamp: string;
+            /** Git Commit */
+            git_commit: string;
+            /** Key Hash */
+            key_hash: string;
+            /** Pdf Hash */
+            pdf_hash: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: string;
+            };
+            /** Categories */
+            categories: {
+                [key: string]: string;
+            };
+            /** Misses */
+            misses: components["schemas"]["Miss"][];
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -999,6 +1099,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    results_benchmark_results_get: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Session-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryRun"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_benchmark_run_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Session-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Demo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryRun"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

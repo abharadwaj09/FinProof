@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from .ask import PlanCache
 from .ask import router as questions
+from .benchmark import router as benchmark
 from .calculate import router as calculations
 from .config import make_engine
 from .documents import router, upload_error
@@ -42,6 +43,7 @@ def create_app() -> FastAPI:
     app.state.plan_cache = PlanCache()
     app.include_router(questions)
     app.include_router(statements)
+    app.include_router(benchmark)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
