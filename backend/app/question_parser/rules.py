@@ -76,7 +76,18 @@ class RuleParser:
     def parse(self, question: str, catalog: Catalog) -> Parsed:
         text = normalize(question)
         periods = requested_periods(text, catalog)
-        metrics = list(dict.fromkeys(NAMES[m[0]] for m in PHRASE.finditer(text)))
+        metrics = list(
+            dict.fromkeys(
+                NAMES[m[0]]
+                for m in PHRASE.finditer(
+                    re.sub(
+                        r"\b(cash flow statement|statement of cash flows|income statement|balance sheet)\b",
+                        " ",
+                        text,
+                    )
+                )
+            )
+        )
         op = "lookup"
         for candidate, words in [
             ("cagr", "cagr|compound annual growth(?: rate)?"),

@@ -9,7 +9,7 @@ from .calculation_engine import evaluator
 from .calculation_engine.parser import ProgramError, parse
 from .config import calculation_depth
 from .documents import DB, Problem, SessionID, owned
-from .models import Fact
+from .models import Document, Fact
 from .pipeline import UploadError, pdf_path
 from .verification.checks import Check, status, verify
 
@@ -69,6 +69,10 @@ def calculate(body: Program, session_id: SessionID, db: DB) -> Answer:
     document = owned(body.document_id, session_id, db)
     if document.status != "ready":
         raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+    return run_program(body, document, db)
+
+
+def run_program(body: Program, document: Document, db: DB) -> Answer:
     try:
         tree = parse(body.program, calculation_depth())
     except ProgramError as exc:

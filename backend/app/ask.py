@@ -1,0 +1,295 @@
+"""Session-scoped question answering. Cache plans, never answers or evidence."""
+
+import re
+import unicodedata
+from collections import OrderedDict
+from datetime import date
+from decimal import Decimal
+from hashlib import sha256
+from threading import Lock
+from time import monotonic
+from uuid import uuid4
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+from sqlalchemy import select
+
+from .calculate import Answer, Citation, Number, Operand, Program, run_program
+from .calculation_engine.evaluator import Failure, operand
+from .documents import DB, Problem, SessionID, owned
+from .metrics import normalize, taxonomy
+from .models import Document, Fact, QueryTrace
+from .pipeline import UploadError, pdf_path, session_key
+from .question_parser.llm import LLMParser, configuration
+from .question_parser.rules import LATEST, Catalog, Parsed
+from .resolution import resolve
+from .verification.checks import verify_lookup
+
+TAXONOMY_VERSION = "v3"
+PARSER_VERSION = "ask-v1"
+KNOWN = set().union(*taxonomy.values())
+router = APIRouter(
+    tags=["Questions"], responses={404: {"model": Problem}, 422: {"model": Problem}}
+)
+
+
+class Question(BaseModel):
+    document_id: str
+    question: str
+
+
+class Response(Answer):
+    formula: str | None
+    parsed: Parsed
+    trace_id: str
+    clarification: str | None = None
+    cache_hit: bool
+
+
+class Detail(Operand, Citation):
+    company: str
+    scope: str
+    period_type: str
+    period_start_date: date | None
+    period_end_date: date | None
+    reporting_basis: str
+    restated: bool
+    table_id: str | None
+    row: int | None
+    col: int | None
+    extraction_method: str
+    extraction_confidence: float
+
+
+@router.get("/facts/{fact_id}")
+def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
+    fact = db.scalar(
+        select(Fact)
+        .join(Document)
+        .where(
+            Document.session_hash == session_key(session_id), Fact.fact_id == fact_id
+        )
+    )
+    if not fact:
+        raise UploadError(404, "not_found", "Fact not found.")
+    return Detail.model_validate({**vars(fact), "value": str(fact.value)})
+
+
+class PlanCache:
+    def __init__(self):
+        self.entries = OrderedDict()
+        self.lock = Lock()
+
+    def get_plan(self, doc, question, rows):
+        # Include the resolution metadata to invalidate after re-extraction.
+        index = tuple(
+            (f.fact_id, f.metric_normalized, f.period, f.statement, f.scope)
+            for f in rows
+        )
+        key = (
+            doc.session_hash,
+            doc.document_id,
+            doc.sha256,
+            TAXONOMY_VERSION,
+            PARSER_VERSION,
+            configuration(),
+            question.casefold(),
+            doc.company,
+            sha256(repr(index).encode()).digest(),
+        )
+        with self.lock:
+            if key in self.entries:
+                self.entries.move_to_end(key)
+                parsed, plan, info = self.entries[key]
+                return (
+                    parsed,
+                    plan,
+                    {
+                        **info,
+                        "cache_hit": True,
+                        "parser_ms": 0,
+                        "tokens_in": 0,
+                        "tokens_out": 0,
+                    },
+                )
+        catalog = Catalog(
+            tuple(
+                sorted(
+                    {f.metric_normalized for f in rows if f.metric_normalized in KNOWN}
+                )
+            ),
+            tuple(
+                sorted(
+                    {f.period for f in rows if re.fullmatch(r"FY[0-9]{4}", f.period)},
+                    reverse=True,
+                )
+            ),
+        )
+        parser = LLMParser()
+        parsed = parser.parse(question, catalog)
+        plan = resolve(question, parsed, rows, doc.company)
+        with self.lock:
+            self.entries[key] = (parsed, plan, parser.trace)
+            if len(self.entries) > 256:
+                self.entries.popitem(last=False)
+        return parsed, plan, {**parser.trace, "cache_hit": False}
+
+
+def lookup(fact):
+    checks = verify_lookup(fact, pdf_path(fact.document_id))
+    value = operand(fact)
+    verified = all(c.passed for c in checks) and not isinstance(value, Failure)
+    result = None
+    answer = "Insufficient evidence. Review the cited cell and source PDF."
+    if verified:
+        result = Number(
+            value=str(value.value),
+            result_type=value.result_type,
+            unit=value.unit,
+            representation={
+                "currency": "base_units",
+                "percent": "percentage",
+                "ratio": "fraction",
+                "number": "number",
+            }[value.result_type],
+        )
+        scale = {1000: "thousand", 1000000: "million", 1000000000: "billion"}.get(
+            fact.scale
+        )
+        if scale and fact.fact_type in {"monetary", "count"}:
+            answer = f"{fact.currency or ''} {fact.value:,f} {scale}".strip()
+        elif fact.fact_type == "per_share":
+            answer = f"{fact.currency} {fact.value:,f} per share"
+        elif fact.fact_type == "percent":
+            answer = f"{value.value}% (percentage)"
+        else:
+            answer = f"{value.value:,f} {value.unit}"
+    return {
+        "answer": answer,
+        "result": result,
+        "checks": checks,
+        "status": "verified" if verified else "insufficient_evidence",
+        "formula": None,
+        "error": None,
+        "operands": [Operand.model_validate({**vars(fact), "value": str(fact.value)})],
+        "citations": [Citation.model_validate(fact, from_attributes=True)],
+    }
+
+
+def sentence(parsed, data, question):
+    years = [x["period"] if isinstance(x, dict) else x.period for x in data["operands"]]
+    periods = " and ".join(dict.fromkeys(years))
+    names = {"eps_diluted": "diluted EPS", "eps_basic": "basic EPS"}
+    labels = [names.get(m, m.replace("_", " ")) for m in parsed.metrics]
+    label = labels[0]
+    value = data["answer"]
+    if parsed.operation == "margin":
+        label = f"margin of {labels[0]} over {labels[1]}"
+        if parsed.metrics[1] == "revenue":
+            label = {
+                "operating_income": "operating margin",
+                "net_income": "net margin",
+                "gross_profit": "gross margin",
+            }.get(parsed.metrics[0], label)
+    elif parsed.operation == "ratio":
+        label = f"the ratio of {labels[0]} to {labels[1]}"
+        value = data["result"]["value"]
+    elif parsed.operation == "difference":
+        label = (
+            "the difference in " + labels[0]
+            if len(labels) == 1
+            else f"{labels[0]} minus {labels[1]}"
+        )
+        value = f"{Decimal(data['result']['value']):,f} {data['result']['unit']}"
+    elif parsed.operation == "percent_change":
+        label += " growth"
+    elif parsed.operation == "cagr":
+        label += " CAGR"
+    prefix = (
+        f"Using {max(years)}, the latest period in this filing, "
+        if LATEST.search(normalize(question))
+        else ""
+    )
+    if not prefix:
+        label = label[0].upper() + label[1:]
+    verb = (
+        "were"
+        if parsed.operation == "lookup"
+        and label.endswith(("assets", "liabilities", "expenses"))
+        else "was"
+    )
+    period_text = "" if prefix and len(years) == 1 else f" for {periods}"
+    return f"{prefix}{label}{period_text} {verb} {value}."
+
+
+def clean(text):
+    if len(text) > 500:
+        raise UploadError(422, "question_too_long", "Use at most 500 characters.")
+    text = "".join(
+        " " if c.isspace() else c
+        for c in text
+        if c.isspace() or unicodedata.category(c) not in {"Cc", "Cf", "Cs"}
+    )
+    text = " ".join(text.split())
+    if not text:
+        raise UploadError(422, "empty_question", "Enter a question.")
+    return text
+
+
+@router.post("/ask", responses={409: {"model": Problem}})
+def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Response:
+    start = monotonic()
+    doc = owned(body.document_id, session_id, db)
+    question = clean(body.question)
+    if doc.status != "ready":
+        raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+    rows = list(
+        db.scalars(
+            select(Fact)
+            .where(Fact.document_id == doc.document_id)
+            .order_by(Fact.fact_id)
+        )
+    )
+    parsed, plan, trace = request.app.state.plan_cache.get_plan(doc, question, rows)
+    if plan.clarification:
+        data = {
+            "answer": plan.clarification,
+            "formula": None,
+            "operands": [],
+            "citations": [],
+            "checks": [],
+            "result": None,
+            "error": None,
+            "status": "insufficient_evidence",
+        }
+    elif plan.formula:
+        data = run_program(
+            Program(document_id=doc.document_id, program=plan.formula), doc, db
+        ).model_dump()
+    else:
+        data = lookup(next(f for f in rows if f.fact_id == plan.ids[0]))
+    if data["result"]:
+        data["answer"] = sentence(parsed, data, question)
+    response = Response(
+        **data,
+        parsed=parsed,
+        trace_id=str(uuid4()),
+        clarification=plan.clarification,
+        cache_hit=trace["cache_hit"],
+    )
+    trace.update(
+        parsed=parsed.model_dump(),
+        program=response.formula,
+        status=response.status,
+        latency_ms=int((monotonic() - start) * 1000),
+    )
+    db.add(
+        QueryTrace(
+            trace_id=response.trace_id,
+            document_id=doc.document_id,
+            question=question,
+            result=trace,
+        )
+    )
+    db.commit()
+    return response
