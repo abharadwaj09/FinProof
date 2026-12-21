@@ -9,7 +9,7 @@
         "predev": "node scripts/assets.mjs",
         "prebuild": "node scripts/assets.mjs",
         "generate": "cd ../backend && ../.venv/bin/python -c 'import json; from app.main import create_app; print(json.dumps(create_app().openapi()))' | ../frontend/node_modules/.bin/openapi-typescript -o ../frontend/lib/schema.d.ts",
-        "test": "node --test tests/*.test.mjs",
+        "test": "node --import tsx --test tests/*.test.mjs",
         "e2e": "playwright test"
     },
     "dependencies": {
@@ -23,6 +23,7 @@
         "pdfjs-dist": "^5.4.624",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
+        "recharts": "^3.11.3",
         "tailwind-merge": "^3.7.3"
     },
     "devDependencies": {
@@ -36,6 +37,7 @@
         "openapi-typescript": "^7.13.0",
         "prettier": "^3.10.3",
         "tailwindcss": "^4.3.5",
+        "tsx": "^4.23.16",
         "typescript": "^5.9.3"
     }
 }

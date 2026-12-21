@@ -13,6 +13,7 @@ from .calculate import router as calculations
 from .config import make_engine
 from .documents import router, upload_error
 from .pipeline import UploadError
+from .statements import router as statements
 
 
 def create_app() -> FastAPI:
@@ -40,12 +41,13 @@ def create_app() -> FastAPI:
     app.include_router(calculations)
     app.state.plan_cache = PlanCache()
     app.include_router(questions)
+    app.include_router(statements)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
         if (
             request.url.path.startswith("/documents")
-            or request.url.path in {"/calculate", "/ask"}
+            or request.url.path in {"/calculate", "/calculate/batch", "/ask"}
             or request.url.path.startswith("/facts/")
         ):
             field = exc.errors()[0]["loc"][-1]
