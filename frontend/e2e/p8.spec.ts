@@ -26,7 +26,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       const capture = async (label: string) => {
         await page.evaluate(() => document.fonts.ready);
         const path = `../docs/screenshots/p8/${label}-${width}-${colorScheme}.png`;
-        if (!mock) await page.screenshot({ path, animations: "disabled" });
+        if (!mock) {
+          await page.screenshot({
+            path,
+            animations: "disabled",
+            fullPage: label === "benchmark" && width === 375,
+          });
+        }
         for (const w of [320, 375, 768, 1280, 1440, width]) {
           await resize(w);
           expect(

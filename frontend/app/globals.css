@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  --mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-tab-height: 64px;
+  --mobile-tab-border: 1px;
   color-scheme: light;
   --ink: #0b1f3a;
   --paper: #f7f5ef;
@@ -145,7 +148,10 @@ a {
 }
 @media (max-width: 700px) {
   body {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: calc(
+      var(--mobile-tab-height) + var(--mobile-tab-border) +
+        var(--mobile-safe-bottom)
+    );
   }
   .mast {
     height: 64px;
@@ -156,9 +162,9 @@ a {
     inset-inline: 0;
     z-index: 20;
     background: var(--surface);
-    border-top: 1px solid var(--hairline);
+    border-top: var(--mobile-tab-border) solid var(--hairline);
     height: auto;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--mobile-safe-bottom);
     gap: 0;
   }
   .mast nav a {
@@ -166,7 +172,7 @@ a {
     flex-direction: column;
     font-size: 12px;
     gap: 4px;
-    height: 64px;
+    height: var(--mobile-tab-height);
     border-bottom: 0;
     border-top: 3px solid transparent;
     padding: 0;

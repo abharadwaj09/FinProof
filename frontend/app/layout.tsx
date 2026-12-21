@@ -17,6 +17,7 @@ const sourceSerif = localFont({
 });
 
 export const metadata = { title: "FinProof AI" };
+export const viewport = { viewportFit: "cover" } as const;
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
