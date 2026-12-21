@@ -137,6 +137,7 @@ export default function Viewer({
       onKeyDown={(e) => {
         if (e.key === "Escape" && wide) {
           e.stopPropagation();
+          e.preventDefault();
           setWide(false);
         }
       }}

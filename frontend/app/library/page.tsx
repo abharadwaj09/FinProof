@@ -130,7 +130,7 @@ export default function Library() {
                     href="/analyst"
                     onClick={() => select(id)}
                   >
-                    Open in Analyst <ArrowRight size={15} />
+                    Open in Ask <ArrowRight size={15} />
                   </Link>
                 </>
               ) : (

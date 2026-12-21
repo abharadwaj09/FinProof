@@ -20,9 +20,9 @@ import {
   type Results,
 } from "./figures";
 
-const navy = "#0B1F33",
-  green = "#12A67A",
-  slate = "#5B6B7A";
+const navy = "var(--ink)",
+  green = "var(--emerald)",
+  slate = "var(--slate)";
 const groups = [
   ["current_assets", "Current assets", navy, "Assets"],
   ["noncurrent_assets", "Non-current assets", green, "Assets"],
@@ -186,7 +186,7 @@ export function Charts({
                 accessibilityLayer={false}
                 barCategoryGap="22%"
               >
-                <CartesianGrid vertical={false} stroke="#dbe1e6" />
+                <CartesianGrid vertical={false} stroke="var(--hairline)" />
                 <XAxis
                   dataKey="year"
                   tickLine={false}
@@ -229,7 +229,7 @@ export function Charts({
                 accessibilityLayer={false}
                 margin={{ right: 24 }}
               >
-                <CartesianGrid vertical={false} stroke="#dbe1e6" />
+                <CartesianGrid vertical={false} stroke="var(--hairline)" />
                 <XAxis
                   dataKey="year"
                   tickLine={false}

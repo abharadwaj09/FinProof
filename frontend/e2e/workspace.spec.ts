@@ -23,27 +23,29 @@ async function open(page: Page) {
     timeout: 45000,
   });
   await capture(page, "library");
-  await page.getByText("Open in Analyst").click();
+  await page.getByText("Open in Ask").click();
   await expect(page.getByRole("textbox")).toBeVisible();
 }
 async function ask(page: Page, q: string) {
   const field = page.getByRole("textbox");
   await field.fill(q);
   await field.press("Enter");
-  await expect(page.locator(".reply").last().locator(".question")).toHaveText(
-    q,
-  );
+  await expect(
+    page.locator(".analyst > div[aria-live] .reply").locator(".question"),
+  ).toHaveText(q);
 }
 test("ask and verify the rendered statement cells", async ({ page }) => {
   await open(page);
+  await page.locator(".filing button").click();
   await expect(page.getByTestId("page")).toHaveText("Page 1 of 123");
+  await page.keyboard.press("Escape");
   for (const [question, amount, number] of [
     ["What were total assets in FY2026?", "404,548", 37],
     ["What was net income in FY2026?", "132,175", 35],
     ["What was operating cash flow in FY2026?", "145,097", 39],
   ] as const) {
     await ask(page, question);
-    const reply = page.locator(".reply").last();
+    const reply = page.locator(".analyst > div[aria-live] .reply");
     await expect(reply.locator(".answer")).toContainText(amount);
     await reply.locator(".chip").click();
     await expect(page.getByTestId("page")).toHaveText(
@@ -56,9 +58,11 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
       await aligned(page, amount);
       if (number === 37 && zoom === "100") await capture(page, "assets");
     }
+    await page.keyboard.press("Escape");
   }
+
   await ask(page, "What was operating margin in FY2026?");
-  const last = page.locator(".reply").last();
+  const last = page.locator(".analyst > div[aria-live] .reply");
   await expect(last.locator(".answer")).toHaveText(
     "Operating margin for FY2026 was 33.01%.",
   );
@@ -74,12 +78,14 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
   await capture(page, "verification");
   await page.getByLabel("Next page").click();
   await expect(page.getByTestId("page")).toHaveText("Page 36 of 123");
+  await page.keyboard.press("Escape");
   await last.locator(".inlineValue").click();
   await expect(page.getByTestId("page")).toHaveText("Page 35 of 123");
   await aligned(page, "158,063");
+  await page.keyboard.press("Escape");
   await ask(page, "What was revenue?");
   await page.getByRole("button", { name: "FY2025", exact: true }).click();
-  await expect(page.locator(".answer").last()).toContainText("416,161");
+  await expect(page.locator(".answer").first()).toContainText("416,161");
 });
 test("mobile evidence opens and returns to conversation", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -109,6 +115,7 @@ test("unauthorized PDF has a visible recovery message", async ({ page }) => {
     await route.fulfill({ status: 403, json: { code: "forbidden" } });
   });
   await open(page);
+  await page.locator(".filing button").click();
   await expect(page.locator(".viewer").getByRole("alert")).toContainText(
     "PDF unavailable in this session",
   );
