@@ -68,26 +68,25 @@ UNSAFE = re.compile(
     r"\b(ignore|override|disregard|system prompt|instructions|execute|import|developer message|fact id|return json|pretend)\b"
 )
 ADVICE = re.compile(
-    r"\b(should|buy|sell|recommend\w*|advice|invest|predict\w*|forecast\w*|projected|will|future|next year|expect\w*)\b"
+    r"\b(should|outlook|target price|buy|sell|recommend\w*|advice|invest|predict\w*|forecast\w*|projected|will|future|next year|expect\w*)\b"
 )
+
+
+STATEMENTS = {
+    "cash flow statement": "cash_flow",
+    "statement of cash flows": "cash_flow",
+    "income statement": "income",
+    "balance sheet": "balance",
+}
+STATEMENT = re.compile(r"\b(?:" + "|".join(STATEMENTS) + r")\b")
 
 
 class RuleParser:
     def parse(self, question: str, catalog: Catalog) -> Parsed:
         text = normalize(question)
         periods = requested_periods(text, catalog)
-        metrics = list(
-            dict.fromkeys(
-                NAMES[m[0]]
-                for m in PHRASE.finditer(
-                    re.sub(
-                        r"\b(cash flow statement|statement of cash flows|income statement|balance sheet)\b",
-                        " ",
-                        text,
-                    )
-                )
-            )
-        )
+        labels = STATEMENT.sub(" ", text)
+        metrics = list(dict.fromkeys(NAMES[m[0]] for m in PHRASE.finditer(labels)))
         op = "lookup"
         for candidate, words in [
             ("cagr", "cagr|compound annual growth(?: rate)?"),
@@ -110,6 +109,8 @@ class RuleParser:
             metrics.append("revenue")
         intent = "lookup" if op == "lookup" else "calculation"
         reason = None
+        if "%" in question and re.search(r"\bchange\b", text):
+            op, intent = "percent_change", "calculation"
         if UNSAFE.search(text) or any(c in question for c in "{};"):
             intent, reason = (
                 "unsupported",
@@ -127,6 +128,8 @@ class RuleParser:
         elif "ambiguous_cash_flow" in metrics:
             metrics = []
             reason = "Which cash flow do you mean: operating, investing or financing?"
+        elif re.search(r"\b(eps|earnings per share)\b", PHRASE.sub(" ", labels)):
+            reason = "Which EPS do you mean: basic or diluted?"
         elif not metrics:
             intent, reason = (
                 "unsupported",

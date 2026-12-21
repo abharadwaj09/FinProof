@@ -179,3 +179,31 @@ def test_cache_keys(monkeypatch):
     assert not hit()
     monkeypatch.setattr("app.ask.TAXONOMY_VERSION", "v4")
     assert not hit()
+
+
+@pytest.mark.parametrize(
+    "phrase,expected",
+    [
+        ("", "income"),
+        ("income statement", "income"),
+        ("cash flow statement", "cash_flow"),
+        ("balance sheet", None),
+    ],
+)
+def test_statement_resolution(phrase, expected):
+    rows = [
+        SimpleNamespace(
+            fact_id=s,
+            metric_normalized="net_income",
+            statement=s,
+            period="FY2026",
+            scope="consolidated",
+        )
+        for s in ["income", "cash_flow"]
+    ]
+    text = f"net income FY2026 {phrase}"
+    plan = resolve(text, RuleParser().parse(text, CAT), rows, "")
+    if expected:
+        assert plan.ids == (expected,)
+    else:
+        assert plan.clarification and not plan.ids

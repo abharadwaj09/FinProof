@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .metrics import normalize, taxonomy
 from .models import Fact
-from .question_parser.rules import Parsed
+from .question_parser.rules import STATEMENT, STATEMENTS, Parsed
 
 
 @dataclass(frozen=True)
@@ -53,16 +53,16 @@ def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Pl
             clarification="Specify one metric for a lookup or two for a ratio or margin, and one fiscal year."
         )
     ids = []
+    explicit = {STATEMENTS[m[0]] for m in STATEMENT.finditer(text)}
+    if len(explicit) > 1:
+        return Plan(clarification="Which single statement should I use?")
     for metric, year in pairs:
-        # Net income is defined on the income statement and repeated in the
-        # cash-flow reconciliation. Explicit statement requests take precedence.
-        statements = [s for s, items in taxonomy.items() if metric in items]
-        if metric == "net_income":
-            statements = [
-                "cash_flow"
-                if "cash flow statement" in text or "statement of cash flows" in text
-                else "income"
-            ]
+        statements = {s for s, items in taxonomy.items() if metric in items}
+        if explicit:
+            statements &= explicit
+        elif metric == "net_income":
+            # The cash-flow reconciliation repeats the income statement figure.
+            statements = {"income"}
         matches = [
             f
             for f in rows

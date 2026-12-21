@@ -73,6 +73,13 @@ class LLMParser:
                 or parsed.needs_clarification
                 or parsed.reason
                 or (
+                    parsed.entity is not None
+                    and (
+                        not parsed.entity.strip()
+                        or parsed.entity.casefold() not in question.casefold()
+                    )
+                )
+                or (
                     rules.metrics
                     and (
                         parsed.metrics != rules.metrics
