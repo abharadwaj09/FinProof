@@ -120,3 +120,20 @@ def test_local_only_rate_limit(client, monkeypatch, tmp_path):
         "llm_baseline" in p.read_text()
         for p in (benchmark.ROOT / "backend/app").rglob("*.py")
     )
+
+
+def test_local_systems_do_not_contact_configured_provider(monkeypatch, tmp_path):
+    from app.question_parser.llm import LLMParser
+    from evaluation.custom_tests.systems import finproof
+
+    monkeypatch.setenv("LLM_API_KEY", "unused")
+    monkeypatch.setenv("LLM_MODEL", "test")
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("DATABASE_URL", "sqlite://")
+    monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
+    request = Mock(side_effect=AssertionError("A local run contacted a provider"))
+    monkeypatch.setattr(LLMParser, "_request", request)
+    with finproof() as systems:
+        for ask in systems.values():
+            assert ask("What was revenue in FY2026?")["number"] == "478834000000"
+    request.assert_not_called()
