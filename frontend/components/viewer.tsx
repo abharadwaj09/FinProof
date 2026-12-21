@@ -5,6 +5,13 @@ import type { PDFDocumentProxy, PDFDocumentLoadingTask } from "pdfjs-dist";
 import { pdf, explain, type Citation } from "@/lib/api";
 import { rectangle } from "@/lib/rectangle";
 
+// Serve the matching ESM build and worker together. Rebundling PDF.js
+// with the development runtime breaks its internal module exports.
+function loadLibrary(): Promise<typeof import("pdfjs-dist")> {
+  const src = "/pdf.min.mjs";
+  return import(/* webpackIgnore: true */ /* turbopackIgnore: true */ src);
+}
+
 export default function Viewer({
   id,
   citation,
@@ -34,7 +41,7 @@ export default function Viewer({
     let closed = false,
       task: PDFDocumentLoadingTask | undefined;
     async function load() {
-      const [lib, data] = await Promise.all([import("pdfjs-dist"), pdf(id)]);
+      const [lib, data] = await Promise.all([loadLibrary(), pdf(id)]);
       if (closed) return;
       lib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
       task = lib.getDocument({ data, isEvalSupported: false });
@@ -56,7 +63,7 @@ export default function Viewer({
     async function draw(document: PDFDocumentProxy) {
       const [p, { TextLayer }] = await Promise.all([
         document.getPage(page),
-        import("pdfjs-dist"),
+        loadLibrary(),
       ]);
       if (cancelled) return;
       const viewport = p.getViewport({ scale: zoom / 100 });

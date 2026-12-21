@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 const api = process.env.NEXT_PUBLIC_API_URL;
 if (
   process.env.NEXT_PUBLIC_MOCK === "1" &&
@@ -8,4 +9,7 @@ if (
     "Mock mode cannot be paired with a non-local API. Set NEXT_PUBLIC_MOCK=0.",
   );
 }
-export default { devIndicators: false };
+export default {
+  devIndicators: false,
+  turbopack: { root: fileURLToPath(new URL("..", import.meta.url)) },
+};

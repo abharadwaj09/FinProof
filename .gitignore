@@ -17,3 +17,4 @@ frontend/public/pdf.worker.min.mjs
 frontend/public/apple-10k.pdf
 frontend/test-results/
 frontend/playwright-report/
+frontend/public/pdf.min.mjs
