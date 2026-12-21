@@ -11,7 +11,7 @@ async function capture(page: Page, label: string) {
   expect(scroll).toBe(width);
   console.log(label, width, "document width", scroll);
   await page.screenshot({
-    path: "../docs/screenshots/" + label + "-" + width + ".png",
+    path: "test-results/legacy/" + label + "-" + width + ".png",
     fullPage: true,
     scale: "css",
   });

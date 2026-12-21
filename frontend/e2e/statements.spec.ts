@@ -11,7 +11,7 @@ async function capture(page: Page, label: string) {
   console.log(label, width, "no page overflow");
   if (!mock)
     await page.screenshot({
-      path: `../docs/screenshots/statements-${label}-${width}.png`,
+      path: `test-results/legacy/statements-${label}-${width}.png`,
       animations: "disabled",
     });
 }

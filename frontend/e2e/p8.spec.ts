@@ -1,0 +1,152 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { aligned } from "./alignment";
+const mock = process.env.NEXT_PUBLIC_MOCK === "1";
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const width of [375, 1280]) {
+    test(`Editorial screens, keyboard and overflow · ${colorScheme} at ${width}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({
+        colorScheme,
+        reducedMotion: width === 375 ? "reduce" : "no-preference",
+      });
+      const resize = async (w: number) => {
+        await page.setViewportSize({ width: w, height: w < 700 ? 844 : 960 });
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+        );
+      };
+      await resize(width);
+      const capture = async (label: string) => {
+        await page.evaluate(() => document.fonts.ready);
+        const path = `../docs/screenshots/p8/${label}-${width}-${colorScheme}.png`;
+        if (!mock) await page.screenshot({ path, animations: "disabled" });
+        for (const w of [320, 375, 768, 1280, 1440, width]) {
+          await resize(w);
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+            label + " at " + w,
+          ).toBe(w);
+          if (w < 700)
+            for (const link of await page.locator("nav a").all())
+              expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(
+                48,
+              );
+        }
+      };
+      await page.goto("/");
+      await expect(
+        page.getByRole("heading", { name: "Ask Apple's 10-K anything." }),
+      ).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        colorScheme,
+      );
+      await expect(page.locator("footer")).toContainText(
+        "Answers are checked against the filing. Not investment advice.",
+      );
+      await capture("ask");
+      if (!mock)
+        await page
+          .locator(width === 375 ? "nav" : ".mast")
+          .screenshot({
+            path: `../docs/screenshots/p8/navigation-${width}-${colorScheme}.png`,
+          });
+      await page
+        .getByText("What was operating margin in FY2026?", { exact: true })
+        .click();
+      const trigger = page.locator(".inlineValue").first();
+      await expect(trigger).toHaveText("33.01%", { timeout: 45000 });
+      await expect(page.locator(".count > span")).toHaveCount(1);
+      await capture("answer");
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await aligned(page, "158,063");
+      await capture("source");
+      if (width === 375) {
+        await page.getByText("Expand", { exact: true }).click();
+        await expect(page.getByRole("dialog")).toHaveCSS("height", "844px");
+      }
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+      const note = page.getByLabel("Source 2", { exact: true });
+      await note.press("Enter");
+      await aligned(page, "478,834");
+      await page.keyboard.press("Escape");
+      await expect(note).toBeFocused();
+      await page.getByRole("link", { name: "Statements" }).click();
+      await expect(
+        page.getByText(
+          "USD millions, except per-share amounts and shares (in thousands)",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(page.locator(".recharts-line-dot")).toHaveCount(3);
+      await capture("statements");
+      if (width === 375) {
+        await page
+          .locator("#statement h2")
+          .evaluate((el) => el.scrollIntoView());
+        await capture("years");
+      }
+      await page.getByRole("link", { name: "Benchmark" }).click();
+      for (const version of ["v1", "v2"]) {
+        await page.getByLabel("Question set").selectOption(version);
+        for (const system of ["C", "D"]) {
+          const { counts } = JSON.parse(
+            readFileSync(`../evaluation/p7b/${version}-${system}.json`, "utf8"),
+          );
+          for (const [key, fraction] of Object.entries<string>({
+            "Numerical accuracy": counts.numeric,
+            "Overall accuracy": counts.overall,
+            "Over-refusal": counts.over_refusal,
+            ...counts.categories,
+          })) {
+            const [n, d] = fraction.split("/").map(Number);
+            await expect(page.getByTestId(system + "-" + key)).toHaveText(
+              `${n} of ${d} (${((100 * n) / d).toFixed(1)}%)`,
+            );
+          }
+        }
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await capture("benchmark");
+      await page.getByLabel("Toggle theme").click();
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        colorScheme === "dark" ? "light" : "dark",
+      );
+    });
+  }
+}
+test("Pending question keeps the answer area and refusal offers alternatives", async ({
+  page,
+}) => {
+  test.skip(mock, "Requires a live refusal");
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/ask", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page
+    .getByRole("textbox")
+    .fill("What was Microsoft's revenue in FY2026?");
+  await page.getByRole("textbox").press("Enter");
+  await expect(page.locator(".skeleton i")).toHaveCount(3);
+  release();
+  await expect(page.getByText("Insufficient evidence")).toBeVisible({
+    timeout: 45000,
+  });
+  await expect(page.getByText("What you could ask instead")).toBeVisible();
+});

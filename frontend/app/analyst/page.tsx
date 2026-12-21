@@ -231,7 +231,7 @@ function Chat({ initial }: { initial?: Doc }) {
       }
       if (report.status !== "ready") {
         let status = await stage(report.document_id);
-        while (status.stage === "processing" || status.stage === "queued") {
+        while (status.stage !== "failed" && status.stage !== "ready") {
           await new Promise((resolve) => setTimeout(resolve, 800));
           status = await stage(report.document_id);
         }
@@ -267,9 +267,14 @@ function Chat({ initial }: { initial?: Doc }) {
         {mock && " · Recorded demo data"}
       </div>
       <h1>
-        {!doc || doc.filename === "apple-10k.pdf"
-          ? "Ask Apple's 10-K anything."
-          : "Ask about this filing."}
+        {!doc || doc.filename === "apple-10k.pdf" ? (
+          <>
+            Ask Apple&apos;s <span className="whitespace-nowrap">10-K</span>{" "}
+            anything.
+          </>
+        ) : (
+          "Ask about this filing."
+        )}
       </h1>
       <form
         onSubmit={(e) => {
