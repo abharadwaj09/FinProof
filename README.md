@@ -2,7 +2,7 @@
 
 An AI financial analyst that answers questions about annual reports, computes reproducible calculations, and shows the exact page and figure behind every number.
 
-Phase 5 connects Library and Analyst to the extraction, question and
+Phase 6 connects Library, Analyst and Statements to the extraction, question and
 verification APIs. Parsing is rule-based by default. Provider adapters
 have been tested with mocks. See
 [the API contract](docs/api_contract.md) for implemented and proposed routes and
@@ -70,7 +70,8 @@ NEXT_PUBLIC_MOCK=1 npm run dev -- -p 3001
 
 Open [the recorded Library](http://localhost:3001/library) and load
 the demo. This mode serves the Apple PDF and replays the questions
-in docs/apple_questions.json and docs/apple_followups.json. Use
+in docs/apple_questions.json and docs/apple_followups.json. Statements
+uses the recorded facts and calculations in docs/apple_statements.json. Use
 suggested questions and period options. Arbitrary uploads and questions
 require live mode. Mock mode defaults to off. Pairing it with a non-local
 API URL stops startup and build.

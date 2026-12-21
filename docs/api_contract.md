@@ -115,6 +115,8 @@ Open at the citation's page index and highlight its bbox.
 
 ### GET /documents/d1/facts?period=FY24
 
+This early proposal is superseded by the grouped Phase 6 contract below.
+
 200 with a list of facts for the statements view. Omit period for all facts.
 
 ```json
@@ -406,3 +408,73 @@ The full response also includes the bounding box, document and fact IDs,
 statement, section, scope, period dates, reporting basis, restatement flag,
 table coordinates and extraction metadata. Missing and foreign IDs both
 return 404. Both endpoints appear in the generated `/openapi.json`.
+
+## Phase 6 statements
+
+Both routes require X-Session-Id. A missing or foreign document returns
+404. A document still being processed returns 409. Invalid inputs return
+422. See [the Apple recording](apple_statements.json) for complete examples
+of the two responses under `data` and `results`.
+
+### GET /documents/{document_id}/facts
+
+Example request for a single row and period
+
+```http
+GET /documents/d1/facts?statement=income&metric=net_income&period=FY2026&mapped_only=true
+```
+
+All filters are optional and combine by intersection. Use income, balance
+or cash_flow for statement and a normalized name for metric. Unmapped
+rows retain their printed label by default. The 200 response includes
+these fields (abbreviated example).
+
+```json
+{
+  "periods": ["FY2026"],
+  "statements": [{
+    "statement": "income",
+    "sections": [{
+      "name": null,
+      "rows": [{
+        "label": "Net income", "metric": "net_income",
+        "cells": [{"fact_id": "F1", "period": "FY2026", "value": "132175",
+          "scale": 1000000, "raw_text": "132,175", "display": "132,175",
+          "usd_millions": "132175", "verified": true}],
+        "change_program": null, "unavailable": "Not presented"
+      }]
+    }]
+  }],
+  "margins": {}
+}
+```
+
+Rows follow filing order. Each cell includes operand fields, PDF page
+index, printed page, bbox and lookup checks. Only verified USD monetary
+cells have a USD millions chart value. Periods are newest first across
+the document unless a period is requested. An absent cell means
+“Not presented”. Keep a printed dash visible. For the newest two years,
+a zero base or negative-to-positive change gives “n/a”. Ambiguous or
+unmapped pairs give “Insufficient evidence”. Send available change and
+operating margin programs to the batch route.
+
+### POST /calculate/batch
+
+```json
+{"document_id":"d1","programs":["percent_change(F1,F2)","bad()"]}
+```
+
+The response is a 200 array of /calculate answers in request order
+(abbreviated below). Each parsed program has its own verification
+results. A parse error has no checks and leaves other entries intact.
+
+```json
+[
+  {"formula":"percent_change(F1,F2)","answer":"18.00% (percentage)","status":"verified"},
+  {"formula":"bad()","status":"insufficient_evidence","checks":[],"error":{"code":"unknown_operation"}}
+]
+```
+
+Send 1 to 100 programs with at most 900 distinct fact IDs per request.
+The existing CALCULATION_MAX_DEPTH limit applies to each program.
+Verification reuses page reads only within the current request.
