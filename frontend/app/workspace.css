@@ -207,8 +207,8 @@ button:disabled {
 .highlight {
   position: absolute;
   pointer-events: none;
-  background: #13ce94;
-  opacity: 0.45;
+  background: #0f7b5f;
+  opacity: 0.36;
   mix-blend-mode: multiply;
   outline: 3px solid #0f7b5f;
 }
@@ -310,6 +310,7 @@ button:disabled {
   border-color: var(--emerald);
   background: var(--paper);
 }
+.chip[aria-pressed="true"],
 .chip[aria-pressed="true"] span {
   color: var(--ink);
 }
@@ -633,4 +634,32 @@ body:has(.source[open]) {
   .analyst {
     margin-top: 8px;
   }
+}
+/* Keep the question, verification mark and working in place during a lookup. */
+.analyst .skeleton:has(p) p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 550;
+}
+.analyst .skeleton p::after {
+  content: "";
+  width: 100px;
+  height: 34px;
+  background: var(--hairline);
+}
+.analyst .skeleton p ~ i:nth-of-type(2) {
+  margin-top: 8px;
+  height: clamp(40px, 5.5vw, 80px);
+}
+.analyst .skeleton p ~ i:first-of-type {
+  margin-bottom: 8px;
+}
+.analyst .skeleton p ~ i:last-child {
+  height: 32px;
+  margin-top: 16px;
 }

@@ -53,14 +53,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       );
       await capture("ask");
       if (!mock)
-        await page
-          .locator(width === 375 ? "nav" : ".mast")
-          .screenshot({
-            path: `../docs/screenshots/p8/navigation-${width}-${colorScheme}.png`,
-          });
+        await page.locator(width === 375 ? "nav" : ".mast").screenshot({
+          path: `../docs/screenshots/p8/navigation-${width}-${colorScheme}.png`,
+        });
       await page
         .getByText("What was operating margin in FY2026?", { exact: true })
         .click();
+      await expect(page.locator("footer")).toContainText("apple-10k.pdf");
       const trigger = page.locator(".inlineValue").first();
       await expect(trigger).toHaveText("33.01%", { timeout: 45000 });
       await expect(page.locator(".count > span")).toHaveCount(1);
@@ -68,6 +67,15 @@ for (const colorScheme of ["light", "dark"] as const) {
       await trigger.focus();
       await page.keyboard.press("Enter");
       await aligned(page, "158,063");
+      const activeChip = page.locator("#detail .chip[aria-pressed=true]");
+      await expect(activeChip).toBeVisible();
+      expect(
+        await activeChip.evaluate((el) => getComputedStyle(el).color),
+      ).toBe(
+        await page
+          .locator(".trail")
+          .evaluate((el) => getComputedStyle(el).color),
+      );
       await capture("source");
       if (width === 375) {
         await page.getByText("Expand", { exact: true }).click();

@@ -106,9 +106,7 @@ function Systems({ runs }: { runs: BenchmarkRun[] }) {
                     })
                   ) : (
                     <td colSpan={measures.length}>
-                      {id === "A" || id === "B"
-                        ? "BLOCKED · Requires an LLM run from the command line"
-                        : "Not yet run"}
+                      {id === "A" || id === "B" ? "BLOCKED" : "Not yet run"}
                     </td>
                   )}
                 </tr>
@@ -226,6 +224,11 @@ export default function Benchmark({
       {runs.length > 0 && (
         <>
           <Systems runs={runs} />
+          {["A", "B"].some((id) => !runs.some((run) => run.system === id)) && (
+            <p className="mt-3">
+              Blocked baselines require an LLM run from the command line.
+            </p>
+          )}
           <div className="metadata">
             {runs.map((r) => (
               <p key={r.system}>

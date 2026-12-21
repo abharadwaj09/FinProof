@@ -26,6 +26,7 @@ function subscribe(update: () => void) {
   };
 }
 export function Footer() {
+  const path = usePathname();
   const file = useSyncExternalStore(
     subscribe,
     () => localStorage.getItem(storage + ".filename"),
@@ -34,9 +35,12 @@ export function Footer() {
   return (
     <footer>
       <span>
-        {usePathname() === "/benchmark"
+        {path === "/benchmark"
           ? "apple-10k.pdf"
-          : file || "No filing selected"}
+          : file ||
+            (path === "/" || path === "/analyst"
+              ? "apple-10k.pdf · Demo"
+              : "No filing selected")}
       </span>
       <p>Answers are checked against the filing. Not investment advice.</p>
     </footer>
