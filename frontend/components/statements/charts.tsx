@@ -1,0 +1,313 @@
+import {
+  BarChart,
+  Bar,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from "recharts";
+import type { components } from "@/lib/schema";
+import type { Cell } from "@/lib/api";
+import {
+  Figure,
+  Percentage,
+  selectCell,
+  selectCalculation,
+  type Choose,
+  type Results,
+} from "./figures";
+
+const navy = "#0B1F33",
+  green = "#12A67A",
+  slate = "#5B6B7A";
+const groups = [
+  ["current_assets", "Current assets", navy, "Assets"],
+  ["noncurrent_assets", "Non-current assets", green, "Assets"],
+  [
+    "current_liabilities",
+    "Current liabilities",
+    slate,
+    "Liabilities and equity",
+  ],
+  [
+    "noncurrent_liabilities",
+    "Non-current liabilities",
+    navy,
+    "Liabilities and equity",
+  ],
+  ["equity", "Shareholders’ equity", green, "Liabilities and equity"],
+] as const;
+const tick = { fill: slate, fontSize: 12 };
+function Key({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="plotKey">
+      <i style={{ backgroundColor: color }} />
+      {label}
+    </span>
+  );
+}
+function Composition({
+  latest,
+  get,
+  choose,
+}: {
+  latest: string;
+  get: (key: string, year: string) => Cell | undefined;
+  choose: Choose;
+}) {
+  const items = groups.map(([key, label, color, side]) => ({
+    key,
+    label,
+    color,
+    side,
+    cell: get(key, latest),
+  }));
+  if (items.some((item) => !item.cell?.usd_millions))
+    return (
+      <p className="sub">
+        Composition needs all five verified balance sheet groups.
+      </p>
+    );
+  const data = ["Assets", "Liabilities and equity"].map((side) => ({
+    side,
+    ...Object.fromEntries(
+      items
+        .filter((item) => item.side === side)
+        .map((item) => [item.key, item.cell?.usd_millions]),
+    ),
+  }));
+  return (
+    <figure className="composition">
+      <figcaption>
+        Balance sheet composition · {latest} · USD millions
+      </figcaption>
+      <div className="plot" aria-hidden="true">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} layout="vertical" accessibilityLayer={false}>
+            <XAxis type="number" hide />
+            <YAxis
+              dataKey="side"
+              type="category"
+              tick={tick}
+              width={133}
+              tickLine={false}
+              axisLine={false}
+            />
+            <Tooltip filterNull shared={false} cursor={false} />
+            {items.map(({ key, label, color, cell }) => (
+              <Bar
+                key={key}
+                name={label}
+                dataKey={key}
+                fill={color}
+                stackId="composition"
+                barSize={28}
+                isAnimationActive={false}
+                onClick={() => cell && choose(selectCell(cell))}
+              />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <table className="groupValues">
+        <caption className="sr-only">
+          Balance sheet composition in USD millions
+        </caption>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.key}>
+              <th scope="row">
+                <Key color={item.color} label={item.label} />
+              </th>
+              <td>
+                <Figure cell={item.cell} choose={choose} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+type Props = {
+  kind: string;
+  sections: components["schemas"]["Section"][];
+  years: string[];
+  results: Results;
+  margins: Record<string, string>;
+  choose: Choose;
+};
+export function Charts({
+  kind,
+  sections,
+  years,
+  results,
+  margins,
+  choose,
+}: Props) {
+  if (kind === "cash_flow") return null;
+  const cells = sections.flatMap((s) => s.rows.flatMap((r) => r.cells));
+  function get(key: string, year: string) {
+    const matches = cells.filter(
+      (c) => c.metric_normalized === key && c.period === year,
+    );
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+  if (kind === "balance")
+    return <Composition latest={years[0]} get={get} choose={choose} />;
+  const data = years
+    .slice()
+    .reverse()
+    .map((year) => {
+      const margin = results.get(margins[year]);
+      return {
+        year,
+        revenue: get("revenue", year)?.usd_millions,
+        profit: get("net_income", year)?.usd_millions,
+        margin: margin?.result ? margin.answer.split("%")[0] : null,
+      };
+    });
+  return (
+    <>
+      <div className="plots">
+        <figure>
+          <figcaption>Revenue and net income · USD millions</figcaption>
+          <div className="legend">
+            <Key color={navy} label="Revenue" />
+            <Key color={green} label="Net income" />
+          </div>
+          <div className="plot" aria-hidden="true">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={data}
+                accessibilityLayer={false}
+                barCategoryGap="22%"
+              >
+                <CartesianGrid vertical={false} stroke="#dbe1e6" />
+                <XAxis
+                  dataKey="year"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={tick}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  tick={tick}
+                  tickFormatter={(v) => v.toLocaleString("en-US")}
+                />
+                <Tooltip cursor={false} />
+                {(["revenue", "net_income"] as const).map((key) => (
+                  <Bar
+                    key={key}
+                    name={key === "revenue" ? "Revenue" : "Net income"}
+                    dataKey={key === "revenue" ? "revenue" : "profit"}
+                    fill={key === "revenue" ? navy : green}
+                    isAnimationActive={false}
+                    onClick={(_, i) => {
+                      const cell = get(key, data[i].year);
+                      if (cell) choose(selectCell(cell));
+                    }}
+                  />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </figure>
+        <figure>
+          <figcaption>Operating margin · percent</figcaption>
+          <div className="legend">
+            <Key color={green} label="Operating income ÷ revenue" />
+          </div>
+          <div className="plot" aria-hidden="true">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart
+                data={data}
+                accessibilityLayer={false}
+                margin={{ right: 24 }}
+              >
+                <CartesianGrid vertical={false} stroke="#dbe1e6" />
+                <XAxis
+                  dataKey="year"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={tick}
+                />
+                <YAxis
+                  width={55}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={tick}
+                  domain={["auto", "auto"]}
+                  tickFormatter={(v) => `${v}%`}
+                />
+                <Tooltip />
+                <Line
+                  name="Operating margin"
+                  type="linear"
+                  dataKey="margin"
+                  unit="%"
+                  stroke={green}
+                  strokeWidth={3}
+                  dot={{ r: 5, fill: navy, stroke: "white", strokeWidth: 2 }}
+                  activeDot={({ cx, cy, index }) => (
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={7}
+                      fill={navy}
+                      onClick={() => {
+                        const answer = results.get(margins[data[index].year]);
+                        if (answer) choose(selectCalculation(answer));
+                      }}
+                    />
+                  )}
+                  isAnimationActive={false}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </figure>
+      </div>
+      <details className="plotData">
+        <summary>View chart data</summary>
+        <div className="sheetScroll">
+          <table className="sheet">
+            <caption className="sr-only">
+              Income trends in USD millions and percent
+            </caption>
+            <thead>
+              <tr>
+                <th>Fiscal year</th>
+                <th>Revenue</th>
+                <th>Net income</th>
+                <th>Operating margin</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map(({ year }) => (
+                <tr key={year}>
+                  <th scope="row">{year}</th>
+                  {["revenue", "net_income"].map((key) => (
+                    <td key={key}>
+                      <Figure cell={get(key, year)} choose={choose} />
+                    </td>
+                  ))}
+                  <td>
+                    <Percentage
+                      result={results.get(margins[year])}
+                      choose={choose}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
+  );
+}
