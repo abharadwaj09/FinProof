@@ -84,7 +84,7 @@ class PlanCache:
     def get_plan(self, doc, question, rows):
         # Include the resolution metadata to invalidate after re-extraction.
         index = tuple(
-            (f.fact_id, f.metric_normalized, f.period, f.statement, f.scope)
+            (f.fact_id, f.company, f.metric_normalized, f.period, f.statement, f.scope)
             for f in rows
         )
         key = (
@@ -128,7 +128,9 @@ class PlanCache:
         )
         parser = LLMParser()
         parsed = parser.parse(question, catalog)
-        plan = resolve(question, parsed, rows, doc.company)
+        issuers = {row.company for row in rows if row.company}
+        issuer = doc.company or (next(iter(issuers)) if len(issuers) == 1 else "")
+        plan = resolve(question, parsed, rows, issuer)
         with self.lock:
             self.entries[key] = (parsed, plan, parser.trace)
             if len(self.entries) > 256:

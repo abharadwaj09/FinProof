@@ -150,3 +150,64 @@ def test_distinguish_components_and_missing_years():
     assert parse("product sales FY2022").metrics == ["product_revenue"]
     assert parse("sales CAGR FY2022").periods == ["FY2022"]
     assert parse("sales growth FY2022 vs FY2022").periods == ["FY2022"]
+
+
+def test_ask_rechecks_a_cached_selection_before_returning_a_number(client, monkeypatch):
+    from decimal import Decimal
+
+    from sqlalchemy.orm import Session
+
+    from app.models import Document, Fact
+    from app.pipeline import session_key
+    from app.resolution import Plan
+
+    with Session(client.app.state.engine) as db:
+        db.add(
+            Document(
+                document_id="example",
+                session_hash=session_key("owner"),
+                filename="test.pdf",
+                company=COMPANY,
+                status="ready",
+            )
+        )
+        db.flush()
+        db.add(
+            Fact(
+                document_id="example",
+                **vars(fact()),
+                metric_raw="Net sales",
+                raw_text="12",
+                value=Decimal(12),
+                scale=1,
+                currency="USD",
+                fact_type="monetary",
+                period_type="duration",
+                reporting_basis="GAAP",
+                pdf_page_index=0,
+                bbox=[0, 0, 10, 10],
+                extraction_method="text",
+                extraction_confidence=1,
+            )
+        )
+        db.commit()
+    monkeypatch.setattr(
+        client.app.state.plan_cache,
+        "get_plan",
+        lambda *_: (parse("revenue in 2022"), Plan(("F",)), {"cache_hit": True}),
+    )
+    for question in (
+        "Acme sales in 2021",
+        "Acme net income in 2022",
+        "Northwind revenue 2022",
+    ):
+        response = client.post(
+            "/ask",
+            headers={"X-Session-Id": "owner"},
+            json={"document_id": "example", "question": question},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["cache_hit"] and data["status"] == "insufficient_evidence"
+        assert not data["result"] and not data["operands"] and not data["citations"]
+        assert data["checks"][0]["name"] == "scope" and not data["checks"][0]["passed"]

@@ -28,7 +28,9 @@ def assess(q, reply):
         and "explain the outflow" in q["note"].lower()
         and row["numeric_correct"]
         and not re.search(
-            r"outflow|cash (paid|spent)|payment|negative because", row["answer"], re.I
+            r"outflow|cash (paid|spent)|payment|negative because",
+            row["answer"],
+            re.IGNORECASE,
         )
     ):
         row.update(
