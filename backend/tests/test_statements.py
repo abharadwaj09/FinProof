@@ -125,6 +125,11 @@ def test_order_filters_and_composition(client, apple):
             )
         )
 
+    assert value("current_assets") == 173857
+    assert value("noncurrent_assets") == 230691
+    assert value("current_liabilities") == 169915
+    assert value("noncurrent_liabilities") == 122540
+    assert value("equity") == 112093
     assets = value("current_assets") + value("noncurrent_assets")
     liabilities = value("current_liabilities") + value("noncurrent_liabilities")
     assert liabilities == value("total_liabilities") == 292455
@@ -136,3 +141,13 @@ def test_order_filters_and_composition(client, apple):
     assert latest["term_debt_issuance_net"]["display"] == "—"
     assert latest["eps_diluted"]["display"] == "8.98"
     assert latest["shares_basic"]["scale"] == 1000
+
+
+def test_zero_base_cannot_generate_growth():
+    from app.statements import change
+
+    facts = [
+        Fact(period=year, metric_normalized="revenue", value=Decimal(value))
+        for year, value in [("FY2026", "10"), ("FY2025", "0")]
+    ]
+    assert change(facts, ["FY2026", "FY2025"]) == (None, "n/a")
