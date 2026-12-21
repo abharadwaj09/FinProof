@@ -147,7 +147,7 @@
 }
 .labMetric {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.65rem;
   padding-block: 0.25rem;
 }
@@ -172,4 +172,16 @@
   .lab article {
     overflow-wrap: anywhere;
   }
+}
+.lab .labSystem h3 {
+  justify-content: space-between;
+}
+.lab .labSystem:not(:has(dl)) {
+  padding-block: 0.75rem;
+}
+.lab .labSystem:not(:has(dl)) h3 {
+  margin: 0;
+}
+.labMetric dd {
+  text-wrap: balance;
 }

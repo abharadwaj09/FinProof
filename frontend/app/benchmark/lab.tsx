@@ -101,7 +101,7 @@ function SystemBlocks({ runs }: { runs: LabRun[] }) {
         const status = id.endsWith("-extractive")
           ? run
             ? "Extractive"
-            : "Extractive · Not yet run"
+            : "Not yet run"
           : run
             ? (run.model ?? "No LLM")
             : id === "A" || id === "B"
@@ -112,20 +112,22 @@ function SystemBlocks({ runs }: { runs: LabRun[] }) {
             <h3>
               {id.split("-")[0]} · {label} <span>{status}</span>
             </h3>
-            <dl>
-              {measures.map(([name, key]) => {
-                const value =
-                  run?.metrics[key] ?? run?.additionalMetrics?.[key];
-                return (
-                  <div key={key} className="labMetric">
-                    <dt>{name}</dt>
-                    <dd data-testid={run ? id + "-" + key : undefined}>
-                      {value ?? (run ? "Not reported" : "Not run")}
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
+            {run && (
+              <dl>
+                {measures.map(([name, key]) => {
+                  const value =
+                    run.metrics[key] ?? run.additionalMetrics?.[key];
+                  return (
+                    <div key={key} className="labMetric">
+                      <dt>{name}</dt>
+                      <dd data-testid={id + "-" + key}>
+                        {value ?? "Not reported"}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            )}
           </section>
         );
       })}
