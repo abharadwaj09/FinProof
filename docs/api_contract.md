@@ -478,3 +478,43 @@ results. A parse error has no checks and leaves other entries intact.
 Send 1 to 100 programs with at most 900 distinct fact IDs per request.
 The existing CALCULATION_MAX_DEPTH limit applies to each program.
 Verification reuses page reads only within the current request.
+
+## Phase 7 Benchmark Lab
+
+Both endpoints require X-Session-Id. Responses cover only the bundled
+Apple filing and are shared across sessions. Neither endpoint reads
+the caller's uploads. These routes are separate from the proposed
+cross-document comparison route.
+
+### GET /benchmark/results
+
+Returns 200 and the most recent completed JSON file per system, summarized.
+An empty directory yields `[]`. Each entry has system, parser, model,
+retrieval, timestamp, git_commit, key_hash, pdf_hash, metrics, categories
+and misses. See [the full recorded response](apple_benchmark.json).
+
+### POST /benchmark/run
+
+Send an empty JSON object with Content-Type application/json.
+
+```http
+POST /benchmark/run
+Content-Type: application/json
+X-Session-Id: example
+
+{}
+```
+
+The server synchronously starts a fixed local Apple run with credentials
+disabled. It returns 200 in the same format as GET. It preserves earlier
+CLI-only results. Unknown body fields return 422. Concurrent requests
+and new starts within 60 seconds of the last start return 429, for example
+
+```json
+{"code":"rate_limit","message":"Wait one minute before running the demo again."}
+```
+
+A failed worker or a timeout after 120 seconds returns 503. The lock
+and cooldown apply per API process. Use a shared limiter before deploying
+multiple workers. Running requires a Git checkout with a writable
+evaluation/results directory and the backend Python environment.
