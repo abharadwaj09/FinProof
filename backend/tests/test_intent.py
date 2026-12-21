@@ -90,3 +90,63 @@ def test_reject_wrong_program_or_order():
     assert verify("percent_change(F,G)")
     assert not verify("percent_change(G,F)")
     assert not verify("subtract(F,G)")
+
+
+@pytest.mark.parametrize(
+    "alias",
+    [
+        "capital expenditures",
+        "capital expenditure",
+        "CAPEX",
+        "payments for PP&E",
+        "spending on PPE",
+    ],
+)
+def test_capital_payment_preserves_outflow(alias):
+    from decimal import Decimal
+
+    from app.ask import explain_outflow
+
+    text = f"Express {alias} for 2022 as positive"
+    row = fact(metric_normalized="capex", statement="cash_flow", value=Decimal(-45))
+    assert resolve(text, parse(text), [row], COMPANY).ids == ("F",)
+    answer = explain_outflow("-45 USD", text, "lookup", [row])
+    assert "-45" in answer and "outflow" in answer
+
+
+@pytest.mark.parametrize(
+    "phrase,op",
+    [
+        ("sales growth", "percent_change"),
+        ("sales change", "subtract"),
+        ("percentage change in sales", "percent_change"),
+        ("absolute change in revenue", "subtract"),
+    ],
+)
+def test_annual_comparison_uses_exact_previous_year(phrase, op):
+    from app.ask import sentence
+
+    text = f"{phrase} in FY2022"
+    request = parse(text)
+    rows = [fact(), fact(period="FY2020", fact_id="H")]
+    assert not resolve(text, request, rows, COMPANY).ids
+    rows.append(fact(period="FY2021", fact_id="G"))
+    plan = resolve(text, request, rows, COMPANY)
+    assert plan.formula == f"{op}(F,G)"
+    assert question_check(text, COMPANY, rows, plan.ids, plan.formula).passed
+    data = {
+        "operands": [rows[0], rows[2]],
+        "answer": "1%",
+        "result": {"value": "1", "unit": "USD"},
+    }
+    assert "FY2022 compared with FY2021" in sentence(request, data, text)
+
+
+def test_distinguish_components_and_missing_years():
+    assert parse("sales FY2022 versus FY2020 growth").periods == ["FY2022", "FY2020"]
+    assert parse("sales growth").needs_clarification
+    assert parse("profit in FY2021").needs_clarification
+    assert parse("services sales FY2022").metrics == ["service_revenue"]
+    assert parse("product sales FY2022").metrics == ["product_revenue"]
+    assert parse("sales CAGR FY2022").periods == ["FY2022"]
+    assert parse("sales growth FY2022 vs FY2022").periods == ["FY2022"]

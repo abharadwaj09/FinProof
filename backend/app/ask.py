@@ -177,6 +177,18 @@ def lookup(fact):
     }
 
 
+def explain_outflow(answer, question, operation, facts):
+    if (
+        operation == "lookup"
+        and len(facts) == 1
+        and facts[0].statement == "cash_flow"
+        and facts[0].value < 0
+        and re.search(r"\bpositive\b", normalize(question))
+    ):
+        return answer.rstrip(".") + ". The negative sign records a cash outflow."
+    return answer
+
+
 def sentence(parsed, data, question):
     years = [x["period"] if isinstance(x, dict) else x.period for x in data["operands"]]
     periods = " and ".join(dict.fromkeys(years))
@@ -220,6 +232,8 @@ def sentence(parsed, data, question):
         else "was"
     )
     period_text = "" if prefix and len(years) == 1 else f" for {periods}"
+    if parsed.operation in {"percent_change", "difference"} and len(set(years)) == 2:
+        period_text = f" for {years[0]} compared with {years[1]}"
     return f"{prefix}{label}{period_text} {verb} {value}."
 
 
@@ -287,7 +301,12 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                     "scope", True, f"{check.detail} {match.detail}"
                 )
     if data["result"]:
-        data["answer"] = sentence(parsed, data, question)
+        data["answer"] = explain_outflow(
+            sentence(parsed, data, question),
+            question,
+            parsed.operation,
+            [f for f in rows if f.fact_id in plan.ids],
+        )
     response = Response(
         **data,
         parsed=parsed,
