@@ -1,0 +1,186 @@
+.workspace {
+  padding: 40px;
+  flex: 1;
+}
+.rail {
+  width: 184px;
+  padding: 18px 12px;
+}
+.rail nav {
+  margin-top: 36px;
+}
+.rail nav a {
+  font-weight: 500;
+}
+.library {
+  max-width: 990px;
+  margin: 20px auto;
+}
+.library h1,
+.analyst h1 {
+  font: 500 44px/1.1 var(--newsreader);
+  letter-spacing: -0.035em;
+}
+.library h2,
+.analyst h2 {
+  font: 500 28px/1.2 var(--newsreader);
+  letter-spacing: -0.02em;
+}
+.sub,
+.report small {
+  color: var(--slate);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.library h1 {
+  margin-bottom: 10px;
+}
+button:not(:disabled),
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.drop,
+.report,
+.demo,
+.ready,
+.open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.drop {
+  margin: 36px 0 18px;
+  padding: 38px;
+  border: 1px dashed var(--slate);
+  background: white;
+  gap: 24px;
+  border-radius: 6px;
+}
+.drop button,
+.reportName {
+  margin-right: auto;
+}
+.drop button {
+  margin: 0 0 0 auto;
+}
+.drop.drag {
+  outline: 3px solid var(--emerald);
+}
+.demo,
+.open {
+  font-size: 14px;
+  font-weight: 600;
+}
+.demo:hover,
+.open:hover {
+  text-decoration: underline;
+}
+.demo svg:first-child {
+  color: var(--slate);
+}
+.reports {
+  margin-top: 52px;
+}
+.reports h2 {
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+}
+.report {
+  padding: 14px 4px 22px;
+  border-bottom: 1px solid #ccd4da;
+  font-size: 14px;
+  gap: 20px;
+}
+.reportName {
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.reportName small {
+  display: block;
+  margin-top: 4px;
+}
+.report progress {
+  display: block;
+  accent-color: var(--emerald);
+}
+.ready,
+.open {
+  gap: 6px;
+}
+.ready svg {
+  color: #067451;
+}
+.report button:last-child {
+  padding: 10px;
+}
+[role="alert"] {
+  padding: 10px 14px;
+  border-left: 3px solid var(--error-red);
+  background: white;
+  font-size: 14px;
+  margin: 12px 0;
+}
+[role="alert"] button {
+  text-decoration: underline;
+}
+@media (max-width: 900px) {
+  .rail {
+    width: 100%;
+    padding: 4px 12px 6px;
+  }
+  .rail > div {
+    padding: 8px 4px;
+    font-size: 24px;
+  }
+  .rail nav {
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0;
+  }
+  .rail nav a {
+    font-size: 12px;
+    padding: 8px 0;
+    justify-content: center;
+    gap: 4px;
+  }
+  .rail nav svg {
+    display: none;
+  }
+  body:has(.rail) {
+    display: block;
+  }
+  .workspace {
+    padding: 26px 16px;
+  }
+  .library {
+    margin: 0;
+  }
+  .drop {
+    flex-direction: column;
+    align-items: start;
+    gap: 16px;
+    padding: 24px;
+    margin-top: 24px;
+  }
+  .drop button {
+    margin: 0;
+  }
+  .reports {
+    margin-top: 36px;
+  }
+  .report {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .reportName {
+    width: calc(100% - 44px);
+  }
+  .report button:last-child {
+    margin-left: auto;
+  }
+}

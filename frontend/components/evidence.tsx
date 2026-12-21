@@ -11,7 +11,11 @@ import Link from "next/link";
 const badges = {
   verified: ["Verified", CheckCircle2, "bg-verified"],
   caveats: ["Caveats", TriangleAlert, "text-caveats"],
-  insufficient: ["Insufficient", CircleMinus, "[&>svg]:text-insufficient"],
+  insufficient: [
+    "Insufficient evidence",
+    CircleMinus,
+    "[&>svg]:text-insufficient",
+  ],
 } as const;
 
 export function StatusBadge({ status }: { status: keyof typeof badges }) {
