@@ -8,9 +8,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-foreground hover:underline",
+        default: "bg-primary text-[var(--on-action)] hover:underline",
         outline:
-          "border border-border bg-background enabled:hover:underline aria-pressed:bg-primary aria-pressed:text-foreground",
+          "border border-border bg-background enabled:hover:underline aria-pressed:bg-primary aria-pressed:text-[var(--on-action)]",
       },
     },
     defaultVariants: { variant: "default" },

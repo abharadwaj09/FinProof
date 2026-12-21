@@ -57,6 +57,13 @@ export function useReports() {
       window.removeEventListener("storage", reload);
     };
   }, [version, reload]);
+  const filename = docs?.find((d) => d.document_id === selected)?.filename;
+  useEffect(() => {
+    if (docs) {
+      localStorage.setItem(storage + ".filename", filename || "");
+      window.dispatchEvent(new Event("reportchange"));
+    }
+  }, [filename, docs]);
   return {
     docs,
     error,

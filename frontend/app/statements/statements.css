@@ -16,11 +16,11 @@
   flex-wrap: wrap;
 }
 .statements h1 {
-  font: 500 44px/1.1 var(--newsreader);
+  font: 500 44px/1.1 var(--serif);
   letter-spacing: -0.035em;
 }
 .statements h2 {
-  font: 500 30px/1.2 var(--newsreader);
+  font: 500 30px/1.2 var(--serif);
   letter-spacing: -0.02em;
 }
 .statements header label {

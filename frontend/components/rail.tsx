@@ -1,45 +1,96 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useSyncExternalStore } from "react";
 import {
-  Library,
-  MessagesSquare,
+  FolderOpen,
+  MessageSquareText,
   Table2,
   ChartNoAxesCombined,
+  Moon,
+  Sun,
   BookOpenCheck,
 } from "lucide-react";
-
+import { storage } from "@/lib/api";
 const pages = [
-  ["Library", Library],
-  ["Analyst", MessagesSquare],
-  ["Statements", Table2],
-  ["Benchmark", ChartNoAxesCombined],
+  ["Ask", "/", MessageSquareText],
+  ["Statements", "/statements", Table2],
+  ["Benchmark", "/benchmark", ChartNoAxesCombined],
 ] as const;
-
+function subscribe(update: () => void) {
+  window.addEventListener("reportchange", update);
+  window.addEventListener("storage", update);
+  return () => {
+    window.removeEventListener("reportchange", update);
+    window.removeEventListener("storage", update);
+  };
+}
+export function Footer() {
+  const file = useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem(storage + ".filename"),
+    () => null,
+  );
+  return (
+    <footer>
+      <span>
+        {usePathname() === "/benchmark"
+          ? "apple-10k.pdf"
+          : file || "No filing selected"}
+      </span>
+      <p>Answers are checked against the filing. Not investment advice.</p>
+    </footer>
+  );
+}
 export default function Rail() {
   const path = usePathname();
+  useEffect(() => {
+    const scheme = matchMedia("(prefers-color-scheme: dark)");
+    const update = () => {
+      document.documentElement.dataset.theme =
+        localStorage.getItem("theme") || (scheme.matches ? "dark" : "light");
+    };
+    scheme.addEventListener("change", update);
+    return () => scheme.removeEventListener("change", update);
+  }, []);
   return (
-    <aside className="rail shrink-0 bg-sidebar text-background">
-      <div className="flex items-center gap-3 px-3 py-4 font-serif text-3xl">
-        <BookOpenCheck className="text-primary" />
+    <header className="mast">
+      <Link className="brand" href="/">
+        <BookOpenCheck aria-hidden size={27} />
         FinProof
-      </div>
-      <nav aria-label="Workspace" className="grid gap-1">
-        {pages.map(([label, Icon]) => {
-          const href = "/" + label.toLowerCase();
-          return (
-            <Link
-              key={label}
-              href={href}
-              aria-current={path === href ? "page" : undefined}
-              className="flex items-center gap-2 rounded-sm px-2 py-3 text-sm text-background hover:underline aria-[current]:bg-primary aria-[current]:text-sidebar md:gap-3 md:px-3"
-            >
-              <Icon size={18} aria-hidden />
-              {label}
-            </Link>
-          );
-        })}
+      </Link>
+      <nav aria-label="Workspace">
+        {pages.map(([title, url, Icon]) => (
+          <Link
+            key={url}
+            href={url}
+            aria-current={
+              (path === "/analyst" ? "/" : path) === url ? "page" : undefined
+            }
+          >
+            <Icon size={19} aria-hidden />
+            {title}
+          </Link>
+        ))}
       </nav>
-    </aside>
+      <div>
+        <Link href="/library" aria-label="Library" title="Library">
+          <FolderOpen size={20} />
+        </Link>
+        <button
+          aria-label="Toggle theme"
+          title="Toggle theme"
+          onClick={() => {
+            const root = document.documentElement;
+            root.dataset.theme =
+              root.dataset.theme === "dark" ? "light" : "dark";
+            localStorage.setItem("theme", root.dataset.theme);
+          }}
+        >
+          <Moon size={19} />
+          <Sun size={19} />
+        </button>
+      </div>
+    </header>
   );
 }

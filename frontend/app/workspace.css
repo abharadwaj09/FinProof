@@ -18,12 +18,12 @@
 }
 .library h1,
 .analyst h1 {
-  font: 500 44px/1.1 var(--newsreader);
+  font: 500 44px/1.1 var(--serif);
   letter-spacing: -0.035em;
 }
 .library h2,
 .analyst h2 {
-  font: 500 28px/1.2 var(--newsreader);
+  font: 500 28px/1.2 var(--serif);
   letter-spacing: -0.02em;
 }
 .sub,
@@ -242,10 +242,10 @@ button:disabled {
 .highlight {
   position: absolute;
   pointer-events: none;
-  background: var(--evidence-amber);
+  background: var(--emerald);
   opacity: 0.72;
   mix-blend-mode: multiply;
-  outline: 1px solid var(--evidence-amber);
+  outline: 1px solid var(--emerald);
 }
 /* PDF.js TextLayer positions and measures each word against the viewport. */
 .textLayer {
@@ -432,7 +432,7 @@ button:disabled {
   gap: 6px;
 }
 .answer {
-  font: 450 29px/1.36 var(--newsreader);
+  font: 450 29px/1.36 var(--serif);
   margin: 14px 0;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
