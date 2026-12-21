@@ -2,16 +2,16 @@ from decimal import ROUND_HALF_EVEN, localcontext
 from typing import Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .calculation_engine import evaluator
-from .calculation_engine.parser import ProgramError, parse
+from .calculation_engine.parser import Call, ProgramError, parse
 from .config import calculation_depth
 from .documents import DB, Problem, SessionID, owned
 from .models import Document, Fact
 from .pipeline import UploadError, pdf_path
-from .verification.checks import Check, status, verify
+from .verification.checks import Check, Sources, read_sources, status, verify
 
 
 class Program(BaseModel):
@@ -78,8 +78,13 @@ def run_program(body: Program, document: Document, db: DB) -> Answer:
     except ProgramError as exc:
         raise UploadError(422, exc.code, str(exc)) from exc
 
-    keys = list(dict.fromkeys(tree.references()))
-    facts = {
+    return execute(
+        body.program, tree, document, load_facts(document, db, set(tree.references()))
+    )
+
+
+def load_facts(document, db, keys):
+    return {
         f.fact_id: f
         for f in db.scalars(
             select(Fact).where(
@@ -87,6 +92,16 @@ def run_program(body: Program, document: Document, db: DB) -> Answer:
             )
         )
     }
+
+
+def execute(
+    program: str,
+    tree: Call,
+    document: Document,
+    facts: dict[str, Fact],
+    sources: Sources | None = None,
+) -> Answer:
+    keys = list(dict.fromkeys(tree.references()))
     rows = [facts[k] for k in keys if k in facts]
     outcome = evaluator.evaluate(tree, facts)
     checks = verify(
@@ -94,6 +109,7 @@ def run_program(body: Program, document: Document, db: DB) -> Answer:
         facts,
         pdf_path(document.document_id),
         outcome.value if isinstance(outcome, evaluator.Result) else None,
+        sources=sources,
         result_units=(outcome.result_type, outcome.unit)
         if isinstance(outcome, evaluator.Result)
         else None,
@@ -125,7 +141,7 @@ def run_program(body: Program, document: Document, db: DB) -> Answer:
                 answer = f"{outcome.value:.2f}% (percentage)"
     return Answer(
         answer=answer,
-        formula=body.program,
+        formula=program,
         checks=checks,
         status=verdict,
         result=result,
@@ -135,3 +151,52 @@ def run_program(body: Program, document: Document, db: DB) -> Answer:
         ],
         citations=[Citation.model_validate(f, from_attributes=True) for f in rows],
     )
+
+
+class Batch(BaseModel):
+    document_id: str
+    programs: list[str] = Field(min_length=1, max_length=100)
+
+
+@router.post(
+    "/calculate/batch", responses={code: {"model": Problem} for code in (404, 409, 422)}
+)
+def batch(body: Batch, session_id: SessionID, db: DB) -> list[Answer]:
+    doc = owned(body.document_id, session_id, db)
+    if doc.status != "ready":
+        raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+    depth = calculation_depth()
+    keys = set()
+    entries: list[Call | Answer] = []
+    for program in body.programs:
+        try:
+            tree = parse(program, depth)
+            keys.update(tree.references())
+            entries.append(tree)
+        except ProgramError as exc:
+            entries.append(
+                Answer(
+                    answer=str(exc),
+                    formula=program,
+                    operands=[],
+                    citations=[],
+                    checks=[],
+                    status="insufficient_evidence",
+                    result=None,
+                    error=Problem(code=exc.code, message=str(exc)),
+                )
+            )
+    if len(keys) > 900:
+        raise UploadError(
+            422, "batch_limit", "Use at most 900 distinct facts per batch."
+        )
+    facts = load_facts(doc, db, keys)
+    sources = (
+        read_sources(pdf_path(doc.document_id), list(facts.values())) if facts else None
+    )
+    return [
+        entry
+        if isinstance(entry, Answer)
+        else execute(program, entry, doc, facts, sources)
+        for program, entry in zip(body.programs, entries, strict=True)
+    ]

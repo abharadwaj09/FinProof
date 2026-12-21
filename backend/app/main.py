@@ -45,7 +45,7 @@ def create_app() -> FastAPI:
     async def invalid_request(request: Request, exc: RequestValidationError):
         if (
             request.url.path.startswith("/documents")
-            or request.url.path in {"/calculate", "/ask"}
+            or request.url.path in {"/calculate", "/calculate/batch", "/ask"}
             or request.url.path.startswith("/facts/")
         ):
             field = exc.errors()[0]["loc"][-1]

@@ -1,6 +1,7 @@
 """Verify units, periods and source evidence independently of the interpreter."""
 
 import re
+from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -22,32 +23,56 @@ class Check:
     detail: str
 
 
-def source_check(path: Path, rows: list[Fact]):
+@dataclass
+class Sources:
+    errors: dict[str, str]
+    captions: dict[int, str]
+
+    def check(self, rows: list[Fact]) -> Check:
+        for f in rows:
+            if f.fact_id in self.errors:
+                return Check("source_text", False, self.errors[f.fact_id])
+        return Check("source_text", True, f"Matched {len(rows)} PDF cells.")
+
+
+PDF_ERRORS = (OSError, RuntimeError, ValueError, TypeError, IndexError, AssertionError)
+
+
+def read_sources(path: Path, rows: list[Fact]) -> Sources:
+    """Read each referenced page once per request, keeping failures cell-local."""
+    grouped = defaultdict(list)
+    unreadable = "PDF or page could not be read."
+    errors = {f.fact_id: unreadable for f in rows}
     captions = {}
+    for f in rows:
+        grouped[f.pdf_page_index].append(f)
     try:
         with _pdf_lock, pymupdf.open(path) as pdf:
-            for f in rows:
-                if not 0 <= f.pdf_page_index < pdf.page_count:
-                    return Check(
-                        "source_text", False, "PDF page unavailable."
-                    ), captions
-                page = pdf[f.pdf_page_index]
-                box = pymupdf.Rect(f.bbox)
-                if box.is_empty or not page.rect.contains(box):
-                    return Check("source_text", False, "Invalid source box."), captions
-                words = page.get_text("words", clip=box, sort=True)
-                text = " ".join(w[4] for w in words)
-                if not text or text != " ".join(f.raw_text.split()):
-                    return Check(
-                        "source_text", False, f"Source mismatch for {f.fact_id}."
-                    ), captions
-                if f.pdf_page_index not in captions:
-                    captions[f.pdf_page_index] = " ".join(
-                        page.get_text().splitlines()[:6]
-                    ).lower()
-    except (OSError, RuntimeError, ValueError, TypeError, IndexError, AssertionError):
-        return Check("source_text", False, "PDF or page could not be read."), captions
-    return Check("source_text", True, f"Matched {len(rows)} PDF cells."), captions
+            for index, cells in grouped.items():
+                if not 0 <= index < pdf.page_count:
+                    continue
+                try:
+                    page = pdf.load_page(index)
+                    captions[index] = " ".join(page.get_text().splitlines()[:6]).lower()
+                except PDF_ERRORS:
+                    continue
+                for f in cells:
+                    try:
+                        box = pymupdf.Rect(f.bbox)
+                        if box.is_empty or not page.rect.contains(box):
+                            errors[f.fact_id] = "Invalid source box."
+                            continue
+                        words = page.get_text("words", clip=box, sort=True)
+                        text = " ".join(w[4] for w in words)
+                        if text and text == " ".join(f.raw_text.split()):
+                            errors.pop(f.fact_id, None)
+                        else:
+                            errors[f.fact_id] = f"Source mismatch for {f.fact_id}."
+                    except PDF_ERRORS:
+                        continue
+    except PDF_ERRORS:
+        return Sources({f.fact_id: unreadable for f in rows}, {})
+    return Sources(errors, captions)
 
 
 def valid_unit(f, caption):
@@ -182,6 +207,7 @@ def verify(
     path: Path,
     result: Decimal | None,
     *,
+    sources: Sources | None = None,
     result_units: tuple[str, str] | None = None,
 ) -> list[Check]:
     keys = list(dict.fromkeys(tree.references()))
@@ -206,7 +232,8 @@ def verify(
             )
         ]
     rows = [facts[k] for k in keys]
-    source, captions = source_check(path, rows)
+    evidence = sources or read_sources(path, rows)
+    source, captions = evidence.check(rows), evidence.captions
     checks.append(source)
     periods = True
     scopes = True
@@ -280,9 +307,12 @@ def status(checks: list[Check]) -> str:
     return "verified" if checks[-1].passed else "verified_with_caveats"
 
 
-def verify_lookup(fact: Fact, path: Path) -> list[Check]:
+def verify_lookup(
+    fact: Fact, path: Path, sources: Sources | None = None
+) -> list[Check]:
     """Verify a single source without fabricating a binary calculation."""
-    source, captions = source_check(path, [fact])
+    evidence = sources or read_sources(path, [fact])
+    source, captions = evidence.check([fact]), evidence.captions
     units = valid_unit(fact, captions.get(fact.pdf_page_index, ""))
     period = valid_period("lookup", [fact])
     scope = valid_scope("lookup", [fact])
