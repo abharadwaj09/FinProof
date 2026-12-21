@@ -1,0 +1,92 @@
+.lab {
+  max-width: 78rem;
+  margin-inline: 0;
+  font-size: 0.9rem;
+  padding-bottom: 3rem;
+}
+.lab header {
+  padding-bottom: 1.4rem;
+  border-bottom: 1px solid var(--slate);
+  margin-bottom: 1.5rem;
+}
+.lab p {
+  color: var(--slate);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.lab section {
+  margin-top: 1.6rem;
+}
+.lab h2 {
+  font:
+    1.85rem/1.2 var(--newsreader),
+    serif;
+  margin-bottom: 0.75rem;
+}
+.labScroll {
+  overflow: auto;
+}
+.lab table {
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  background: white;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.lab th,
+.lab td {
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid #d7e1e6;
+}
+.lab thead th {
+  background: var(--ink);
+  color: white;
+  font-weight: 500;
+  vertical-align: bottom;
+}
+.lab th span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--paper);
+  font-weight: 400;
+}
+.lab tbody th {
+  font-weight: 500;
+  background: white;
+}
+.lab th:first-child {
+  position: sticky;
+  left: 0;
+}
+.lab tbody tr:first-child > * {
+  background: #edf8f5;
+  font-weight: 600;
+}
+.lab details {
+  border-top: 1px solid #c9d5dc;
+  padding: 1rem 0;
+}
+.lab summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.lab details[open] summary {
+  margin-bottom: 0.8rem;
+}
+.lab article {
+  border-left: 3px solid var(--slate);
+  padding-left: 1rem;
+  margin-top: 1.4rem;
+}
+@media (max-width: 600px) {
+  .lab th,
+  .lab td {
+    padding: 0.6rem;
+    font-size: 0.825rem;
+  }
+  .lab th:first-child {
+    white-space: normal;
+    min-width: 7rem;
+  }
+}
