@@ -184,3 +184,104 @@ button:disabled {
     margin-left: auto;
   }
 }
+.viewer {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 130px;
+  background: white;
+}
+.viewer.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  height: 48px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  border-bottom: 1px solid #ccd4da;
+}
+.tools select {
+  margin-left: auto;
+  padding: 5px;
+}
+.tools button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.pdfScroll {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  background: #e6ebef;
+  overscroll-behavior: contain;
+}
+.pdfScroll > [role="status"] {
+  position: absolute;
+  left: 20px;
+  top: 20px;
+}
+.paper {
+  background: white;
+  margin: auto;
+  position: relative;
+  box-shadow: 0 1px 4px #0b1f331a;
+}
+.paper canvas {
+  width: 100%;
+  height: 100%;
+}
+.highlight {
+  position: absolute;
+  pointer-events: none;
+  background: var(--evidence-amber);
+  opacity: 0.72;
+  mix-blend-mode: multiply;
+  outline: 1px solid var(--evidence-amber);
+}
+/* PDF.js TextLayer positions and measures each word against the viewport. */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  text-align: initial;
+  line-height: 1;
+  overflow: clip;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1/var(--min-font-size));
+  text-size-adjust: none;
+  font-variant-numeric: normal;
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+  cursor: text;
+}
+.textLayer span:not(.markedContent) {
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1))
+    scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.textLayer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.textLayer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
