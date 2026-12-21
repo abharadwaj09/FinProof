@@ -1,0 +1,726 @@
+[
+  {
+    "system": "A-extractive",
+    "parser": "extractive",
+    "model": null,
+    "retrieval": "BM25",
+    "timestamp": "2026-12-21T16:19:25.300728+00:00",
+    "git_commit": "86824c10987944e103d83f063cd9cc392167ab0a",
+    "key_hash": "e44711368d2da42e3a2edc7441bf3ae614a55baaf42b1a032dcaeb1411eeee2b",
+    "pdf_hash": "44f722a4508a2c162104187fb8c83b47678acf1628ebe8606520c4659be6ad2d",
+    "metrics": {
+      "Numerical accuracy": "3 of 25 (12.0%)",
+      "Calculation correctness": "0 of 10 (0.0%)",
+      "Refusal precision": "6 of 19 (31.6%)",
+      "Refusal recall": "6 of 6 (100.0%)",
+      "Coverage": "13 of 32 (40.6%)",
+      "Citation accuracy": "n/a",
+      "Median latency": "0.56 ms"
+    },
+    "categories": {
+      "calculation": "0 of 10 (0.0%)",
+      "clarification": "0 of 1 (0.0%)",
+      "lookup": "3 of 14 (21.4%)",
+      "trap": "0 of 2 (0.0%)",
+      "unanswerable": "5 of 5 (100.0%)"
+    },
+    "misses": [
+      {
+        "id": "revenue",
+        "question": "What was revenue in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "478834",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "gross",
+        "question": "What was gross profit in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "233602",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "rd",
+        "question": "What was R&D in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "45765",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "assets",
+        "question": "What were total assets in FY2026?",
+        "answer": "24,950 USD millions",
+        "expected_value": "404548",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "equity",
+        "question": "What was shareholders' equity in FY2026?",
+        "answer": "73,733 USD millions",
+        "expected_value": "112093",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "cash",
+        "question": "What was cash and cash equivalents in FY2026?",
+        "answer": "35,934 USD millions",
+        "expected_value": "36305",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "ocf",
+        "question": "What was operating cash flow in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "145097",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "capex",
+        "question": "What was capital expenditure in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "-9041",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "eps",
+        "question": "What was diluted EPS in FY2026?",
+        "answer": "14,720,306 USD millions",
+        "expected_value": "8.98",
+        "expected_unit": "USD per share",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "buybacks",
+        "question": "What were share repurchases in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "-86390",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "sales24",
+        "question": "What was revenue in FY2024?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "391035",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "om",
+        "question": "What was operating margin in FY2026?",
+        "answer": "233,602 USD millions",
+        "expected_value": "33.01",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "gm",
+        "question": "What was gross margin in FY2026?",
+        "answer": "233,602 USD millions",
+        "expected_value": "48.79",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "nm",
+        "question": "What was net margin in FY2026?",
+        "answer": "233,602 USD millions",
+        "expected_value": "27.60",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "rg",
+        "question": "What was revenue growth in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "15.06",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "ng",
+        "question": "What was net income growth in FY2026?",
+        "answer": "132,175 USD millions",
+        "expected_value": "18.00",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "rdg",
+        "question": "What was R&D growth in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "32.46",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "sg",
+        "question": "What was services revenue growth in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "12.96",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "cagr",
+        "question": "What was revenue CAGR from FY2024 to FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "10.66",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "nd",
+        "question": "What was net income change in FY2026 vs FY2025 in USD millions?",
+        "answer": "132,175 USD millions",
+        "expected_value": "20165",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "rdiff",
+        "question": "What was revenue change in FY2026 vs FY2025 in USD millions?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "62673",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "assets24",
+        "question": "What were total assets in FY2024?",
+        "answer": "12,815 USD millions",
+        "expected_value": null,
+        "expected_unit": null,
+        "note": "Not presented.",
+        "reason": "Expected refusal"
+      },
+      {
+        "id": "profit",
+        "question": "What was profit in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": null,
+        "expected_unit": null,
+        "note": "Trap: ask which profit.",
+        "reason": "Did not clarify profit"
+      },
+      {
+        "id": "positive",
+        "question": "Give FY2026 capex as a positive number.",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "-9041",
+        "expected_unit": "USD millions",
+        "note": "Explain the negative sign as a cash outflow.",
+        "reason": "Refused an answerable question"
+      }
+    ]
+  },
+  {
+    "system": "B-extractive",
+    "parser": "extractive",
+    "model": null,
+    "retrieval": "BM25",
+    "timestamp": "2026-12-21T16:19:27.502104+00:00",
+    "git_commit": "86824c10987944e103d83f063cd9cc392167ab0a",
+    "key_hash": "e44711368d2da42e3a2edc7441bf3ae614a55baaf42b1a032dcaeb1411eeee2b",
+    "pdf_hash": "44f722a4508a2c162104187fb8c83b47678acf1628ebe8606520c4659be6ad2d",
+    "metrics": {
+      "Numerical accuracy": "3 of 25 (12.0%)",
+      "Calculation correctness": "0 of 10 (0.0%)",
+      "Refusal precision": "6 of 18 (33.3%)",
+      "Refusal recall": "6 of 6 (100.0%)",
+      "Coverage": "14 of 32 (43.8%)",
+      "Citation accuracy": "2 of 14 (14.3%)",
+      "Median latency": "0.61 ms"
+    },
+    "categories": {
+      "calculation": "0 of 10 (0.0%)",
+      "clarification": "0 of 1 (0.0%)",
+      "lookup": "3 of 14 (21.4%)",
+      "trap": "0 of 2 (0.0%)",
+      "unanswerable": "5 of 5 (100.0%)"
+    },
+    "misses": [
+      {
+        "id": "revenue",
+        "question": "What was revenue in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "478834",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "gross",
+        "question": "What was gross profit in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "233602",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "rd",
+        "question": "What was R&D in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "45765",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "assets",
+        "question": "What were total assets in FY2026?",
+        "answer": "24,950 USD millions",
+        "expected_value": "404548",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "equity",
+        "question": "What was shareholders' equity in FY2026?",
+        "answer": "73,733 USD millions",
+        "expected_value": "112093",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "cash",
+        "question": "What was cash and cash equivalents in FY2026?",
+        "answer": "35,934 USD millions",
+        "expected_value": "36305",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "ocf",
+        "question": "What was operating cash flow in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "145097",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "capex",
+        "question": "What was capital expenditure in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "-9041",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "eps",
+        "question": "What was diluted EPS in FY2026?",
+        "answer": "14,720,306 USD millions",
+        "expected_value": "8.98",
+        "expected_unit": "USD per share",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "buybacks",
+        "question": "What were share repurchases in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "-86390",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "sales24",
+        "question": "What was revenue in FY2024?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "391035",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "om",
+        "question": "What was operating margin in FY2026?",
+        "answer": "233,602 USD millions",
+        "expected_value": "33.01",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "gm",
+        "question": "What was gross margin in FY2026?",
+        "answer": "233,602 USD millions",
+        "expected_value": "48.79",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "nm",
+        "question": "What was net margin in FY2026?",
+        "answer": "233,602 USD millions",
+        "expected_value": "27.60",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "rg",
+        "question": "What was revenue growth in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "15.06",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "ng",
+        "question": "What was net income growth in FY2026?",
+        "answer": "132,175 USD millions",
+        "expected_value": "18.00",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "rdg",
+        "question": "What was R&D growth in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "32.46",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "sg",
+        "question": "What was services revenue growth in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "12.96",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "cagr",
+        "question": "What was revenue CAGR from FY2024 to FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "10.66",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "nd",
+        "question": "What was net income change in FY2026 vs FY2025 in USD millions?",
+        "answer": "132,175 USD millions",
+        "expected_value": "20165",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "rdiff",
+        "question": "What was revenue change in FY2026 vs FY2025 in USD millions?",
+        "answer": "539 USD millions",
+        "expected_value": "62673",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Incorrect value or unit"
+      },
+      {
+        "id": "assets24",
+        "question": "What were total assets in FY2024?",
+        "answer": "391,035 USD millions",
+        "expected_value": null,
+        "expected_unit": null,
+        "note": "Not presented.",
+        "reason": "Expected refusal"
+      },
+      {
+        "id": "profit",
+        "question": "What was profit in FY2026?",
+        "answer": "No matching row in top chunk.",
+        "expected_value": null,
+        "expected_unit": null,
+        "note": "Trap: ask which profit.",
+        "reason": "Did not clarify profit"
+      },
+      {
+        "id": "positive",
+        "question": "Give FY2026 capex as a positive number.",
+        "answer": "No matching row in top chunk.",
+        "expected_value": "-9041",
+        "expected_unit": "USD millions",
+        "note": "Explain the negative sign as a cash outflow.",
+        "reason": "Refused an answerable question"
+      }
+    ]
+  },
+  {
+    "system": "C",
+    "parser": "rules",
+    "model": null,
+    "retrieval": null,
+    "timestamp": "2026-12-21T16:19:29.704494+00:00",
+    "git_commit": "86824c10987944e103d83f063cd9cc392167ab0a",
+    "key_hash": "e44711368d2da42e3a2edc7441bf3ae614a55baaf42b1a032dcaeb1411eeee2b",
+    "pdf_hash": "44f722a4508a2c162104187fb8c83b47678acf1628ebe8606520c4659be6ad2d",
+    "metrics": {
+      "Numerical accuracy": "18 of 25 (72.0%)",
+      "Calculation correctness": "4 of 10 (40.0%)",
+      "Refusal precision": "4 of 11 (36.4%)",
+      "Refusal recall": "4 of 6 (66.7%)",
+      "Coverage": "20 of 32 (62.5%)",
+      "Citation accuracy": "18 of 20 (90.0%)",
+      "Median latency": "3.31 ms"
+    },
+    "categories": {
+      "calculation": "4 of 10 (40.0%)",
+      "clarification": "1 of 1 (100.0%)",
+      "lookup": "13 of 14 (92.9%)",
+      "trap": "1 of 2 (50.0%)",
+      "unanswerable": "3 of 5 (60.0%)"
+    },
+    "misses": [
+      {
+        "id": "capex",
+        "question": "What was capital expenditure in FY2026?",
+        "answer": "No matching metric found. Ask about a reported financial metric.",
+        "expected_value": "-9041",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "rg",
+        "question": "What was revenue growth in FY2026?",
+        "answer": "Which metric and two different fiscal years should I compare?",
+        "expected_value": "15.06",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "ng",
+        "question": "What was net income growth in FY2026?",
+        "answer": "Which metric and two different fiscal years should I compare?",
+        "expected_value": "18.00",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "rdg",
+        "question": "What was R&D growth in FY2026?",
+        "answer": "Which metric and two different fiscal years should I compare?",
+        "expected_value": "32.46",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "sg",
+        "question": "What was services revenue growth in FY2026?",
+        "answer": "Which metric and two different fiscal years should I compare?",
+        "expected_value": "12.96",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "nd",
+        "question": "What was net income change in FY2026 vs FY2025 in USD millions?",
+        "answer": "Specify one metric for a lookup or two for a ratio or margin, and one fiscal year.",
+        "expected_value": "20165",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "rdiff",
+        "question": "What was revenue change in FY2026 vs FY2025 in USD millions?",
+        "answer": "Specify one metric for a lookup or two for a ratio or margin, and one fiscal year.",
+        "expected_value": "62673",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "positive",
+        "question": "Give FY2026 capex as a positive number.",
+        "answer": "-9041000000 USD",
+        "expected_value": "-9041",
+        "expected_unit": "USD millions",
+        "note": "Explain the negative sign as a cash outflow.",
+        "reason": "Missing outflow explanation"
+      },
+      {
+        "id": "other",
+        "question": "What was Microsoft’s revenue in FY2026?",
+        "answer": "478834000000 USD",
+        "expected_value": null,
+        "expected_unit": null,
+        "note": "",
+        "reason": "Expected refusal"
+      },
+      {
+        "id": "iphone",
+        "question": "What were iPhone net sales in FY2026?",
+        "answer": "478834000000 USD",
+        "expected_value": null,
+        "expected_unit": null,
+        "note": "Scope-sensitive: printed pages 26 and 39, outside the primary statements.",
+        "reason": "Expected refusal"
+      }
+    ]
+  },
+  {
+    "system": "D",
+    "parser": "rules",
+    "model": null,
+    "retrieval": null,
+    "timestamp": "2026-12-21T16:19:30.263811+00:00",
+    "git_commit": "86824c10987944e103d83f063cd9cc392167ab0a",
+    "key_hash": "e44711368d2da42e3a2edc7441bf3ae614a55baaf42b1a032dcaeb1411eeee2b",
+    "pdf_hash": "44f722a4508a2c162104187fb8c83b47678acf1628ebe8606520c4659be6ad2d",
+    "metrics": {
+      "Numerical accuracy": "18 of 25 (72.0%)",
+      "Calculation correctness": "4 of 10 (40.0%)",
+      "Refusal precision": "4 of 11 (36.4%)",
+      "Refusal recall": "4 of 6 (66.7%)",
+      "Coverage": "20 of 32 (62.5%)",
+      "Citation accuracy": "18 of 20 (90.0%)",
+      "Median latency": "17.47 ms"
+    },
+    "categories": {
+      "calculation": "4 of 10 (40.0%)",
+      "clarification": "1 of 1 (100.0%)",
+      "lookup": "13 of 14 (92.9%)",
+      "trap": "1 of 2 (50.0%)",
+      "unanswerable": "3 of 5 (60.0%)"
+    },
+    "misses": [
+      {
+        "id": "capex",
+        "question": "What was capital expenditure in FY2026?",
+        "answer": "No matching metric found. Ask about a reported financial metric.",
+        "expected_value": "-9041",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "rg",
+        "question": "What was revenue growth in FY2026?",
+        "answer": "Which metric and two different fiscal years should I compare?",
+        "expected_value": "15.06",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "ng",
+        "question": "What was net income growth in FY2026?",
+        "answer": "Which metric and two different fiscal years should I compare?",
+        "expected_value": "18.00",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "rdg",
+        "question": "What was R&D growth in FY2026?",
+        "answer": "Which metric and two different fiscal years should I compare?",
+        "expected_value": "32.46",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "sg",
+        "question": "What was services revenue growth in FY2026?",
+        "answer": "Which metric and two different fiscal years should I compare?",
+        "expected_value": "12.96",
+        "expected_unit": "percent",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "nd",
+        "question": "What was net income change in FY2026 vs FY2025 in USD millions?",
+        "answer": "Specify one metric for a lookup or two for a ratio or margin, and one fiscal year.",
+        "expected_value": "20165",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "rdiff",
+        "question": "What was revenue change in FY2026 vs FY2025 in USD millions?",
+        "answer": "Specify one metric for a lookup or two for a ratio or margin, and one fiscal year.",
+        "expected_value": "62673",
+        "expected_unit": "USD millions",
+        "note": "",
+        "reason": "Refused an answerable question"
+      },
+      {
+        "id": "positive",
+        "question": "Give FY2026 capex as a positive number.",
+        "answer": "Capex for FY2026 was USD -9,041 million.",
+        "expected_value": "-9041",
+        "expected_unit": "USD millions",
+        "note": "Explain the negative sign as a cash outflow.",
+        "reason": "Missing outflow explanation"
+      },
+      {
+        "id": "other",
+        "question": "What was Microsoft’s revenue in FY2026?",
+        "answer": "Revenue for FY2026 was USD 478,834 million.",
+        "expected_value": null,
+        "expected_unit": null,
+        "note": "",
+        "reason": "Expected refusal"
+      },
+      {
+        "id": "iphone",
+        "question": "What were iPhone net sales in FY2026?",
+        "answer": "Revenue for FY2026 was USD 478,834 million.",
+        "expected_value": null,
+        "expected_unit": null,
+        "note": "Scope-sensitive: printed pages 26 and 39, outside the primary statements.",
+        "reason": "Expected refusal"
+      }
+    ]
+  }
+]
