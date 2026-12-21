@@ -116,7 +116,7 @@ class Index:
 
 def extract(question, docs):
     doc = docs[0]
-    query = set(tokens(question))
+    query = {word for word in tokens(question) if word.isalpha()}
     years = re.findall(r"20\d\d", question)
     best = 0
     result = {"answer": "No matching row in top chunk.", "refused": True}
@@ -131,7 +131,7 @@ def extract(question, docs):
             value = row[2].split()[0]
         else:
             continue
-        terms = set(tokens(label))
+        terms = {word for word in tokens(label) if word.isalpha()}
         score = len(terms & query) / max(1, len(terms | query))
         if value and score > best:
             best = score
