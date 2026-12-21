@@ -41,6 +41,16 @@ def test_grade_units_boundaries_and_intent():
             },
         )["correct"]
 
+    trap = score.grade(
+        questions["positive"],
+        {
+            "number": "-9041",
+            "unit": "USD millions",
+            "answer": "-9041",
+            "refused": False,
+        },
+    )
+    assert trap["value_match"] and not trap["numeric_correct"]
     assert grade("om", "33.02") and not grade("om", "33.021")
     assert grade("positive", "-9041", "Cash outflow") and not grade("positive", "-9041")
     assert grade("profit", None, "Which profit?") and not grade(
@@ -137,3 +147,22 @@ def test_local_systems_do_not_contact_configured_provider(monkeypatch, tmp_path)
         for ask in systems.values():
             assert ask("What was revenue in FY2026?")["number"] == "478834000000"
     request.assert_not_called()
+
+
+def test_headline_equals_sum_of_numeric_category_counts():
+    # The trap category mixes a numeric capex question and a refusal.
+    files = list(benchmark.RESULTS.glob("*.json"))
+    assert files
+    for path in files:
+        rows = json.loads(path.read_text())["rows"]
+        groups = {}
+        for row in rows:
+            assert row["numeric_correct"] == (
+                row["correct"] and row["expected_value"] is not None
+            )
+            if row["expected_value"] is not None:
+                groups.setdefault(row["category"], []).append(row["correct"])
+        total = sum(len(group) for group in groups.values())
+        hits = sum(sum(group) for group in groups.values())
+        headline = benchmark.summarize(path).metrics["Numerical accuracy"]
+        assert headline == f"{hits} of {total} ({100 * hits / total:.1f}%)", path.name

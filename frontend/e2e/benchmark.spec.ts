@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import snapshot from "../../docs/apple_benchmark.json";
 const mock = process.env.NEXT_PUBLIC_MOCK === "1";
 type Row = {
-  numeric_correct: boolean;
   correct: boolean;
   expected_value: string | null;
   category: string;
@@ -20,7 +19,7 @@ for (const width of [1280, 375]) {
       const data = JSON.parse(readFileSync(dir + "/" + filename, "utf8"));
       const rows: Row[] = data.rows;
       const numeric = rows.filter((r) => r.expected_value !== null);
-      const hits = numeric.filter((r) => r.numeric_correct).length;
+      const hits = numeric.filter((r) => r.correct).length;
       const accuracy = `${hits} of ${numeric.length} (${((100 * hits) / numeric.length).toFixed(1)}%)`;
       const saved = snapshot.find((r) => r.system === system)!;
       await expect(page.getByTestId(system + "-Numerical accuracy")).toHaveText(

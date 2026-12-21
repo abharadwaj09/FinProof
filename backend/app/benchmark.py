@@ -73,7 +73,7 @@ def summarize(path):
         return f"{n} of {d} ({100 * n / d:.1f}%)" if d else "n/a"
 
     metrics = {
-        "Numerical accuracy": rate(numeric, "numeric_correct"),
+        "Numerical accuracy": rate(numeric),
         "Calculation correctness": rate(
             [r for r in rows if r["category"] == "calculation"]
         ),
