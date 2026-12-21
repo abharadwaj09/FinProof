@@ -117,3 +117,94 @@ The extra correct refusal was Microsoft's revenue. This single-filing
 development set provides no evidence of generalization. No live LLM
 scores are available. The recorded comparison cannot establish an
 advantage over LLM RAG or an accuracy improvement from verification.
+
+## Phase 7B · question matching and over-refusal
+
+The sections above describe the original v1 run. The new comparison
+uses the same Apple filing. It tests new questions about that filing,
+not performance on new companies or documents.
+
+### Protocol
+
+1. Freeze [37 v2 questions](../evaluation/custom_tests/questions_v2.jsonl)
+   and their SHA-256 digest at e11965c, before application changes.
+   The checker used the original independent PDF reader and Decimal
+   calculations to validate all 24 numerical references before freezing.
+   The 13 nonnumeric cases specify refusal or clarification policy.
+   The v2 test set was pre-registered (frozen before implementation, but written and seen by the developer).
+   This was a single-filing evaluation without blinding.
+2. Develop against separate synthetic regression cases. Check company
+   and segment qualifiers against the issuer and recognized metric
+   phrases. Check original question, selected facts, years, operation
+   and operand order before returning evidence, including cache hits.
+   The verifier uses the deterministic grammar again, so shared language
+   errors remain possible. An unknown qualifier triggers a refusal.
+3. Require the immediately preceding fiscal year for a single-year
+   growth or change request. State both periods. Preserve signed cash
+   outflows and explain their sign on positive-amount requests.
+4. Run both rule-parsed systems once on each set at c181c29 after
+   implementation. Keep the original keys, scorer, C/D adapters and
+   historical results intact. The v2 wrapper also requires an explanation
+   for the two positive-outflow traps. No system or scoring changes
+   followed inspection of v2 results. Only results and documentation
+   were committed afterward.
+
+### Before and after
+
+Over-refusal is the number of refused questions with a numerical target
+divided by all questions with a numerical target. The original v1 runs
+are [C](../evaluation/results/20261221T161929704494Z-C.json) and
+[D](../evaluation/results/20261221T161930263811Z-D.json). There is no
+pre-fix run on v2.
+
+| System and set | Overall | Numerical | Over-refusal | Lookup | Calculation | Trap | Clarification | Unanswerable |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| C and D each, v1 before | 22/32 | 17/25 | 7/25 | 13/14 | 4/10 | 1/2 | 1/1 | 3/5 |
+| [C, v1 after (tuned-on-v1)](../evaluation/p7b/v1-C.json) | 31/32 | 24/25 | 0/25 | 14/14 | 10/10 | 1/2 | 1/1 | 5/5 |
+| [D, v1 after (tuned-on-v1)](../evaluation/p7b/v1-D.json) | 32/32 | 25/25 | 0/25 | 14/14 | 10/10 | 2/2 | 1/1 | 5/5 |
+| [C, v2](../evaluation/p7b/v2-C.json) | 33/37 | 20/24 | 2/24 | 8/10 | 10/10 | 2/4 | 2/2 | 11/11 |
+| [D, v2](../evaluation/p7b/v2-D.json) | 35/37 | 22/24 | 2/24 | 8/10 | 10/10 | 4/4 | 2/2 | 11/11 |
+
+The tuned-on-v1 results show whether the original fixes worked.
+On pre-registered v2, D scored 22/24 (91.7%) on numerical questions
+and C scored 20/24 (83.3%).
+The largest category drop for D was lookup accuracy, from 14/14
+to 8/10. Both systems refused Microsoft revenue and iPhone sales.
+D returned insufficient_evidence for each. Both systems correctly
+clarified ambiguous profit and retained negative growth on declines.
+
+### All misses in the new runs
+
+| Set and ID | System | Expected | Observed |
+|---|---|---|---|
+| v1 positive (tuned-on-v1) | C | FY2026 capex −9,041 million with outflow explanation | −9,041,000,000 USD without explanation |
+| v2 holdout-07 | C and D | FY2025 inventories 5,718 million | Refused because the guard treated “end” in “fiscal year end” as an unknown qualifier |
+| v2 holdout-09 | C and D | FY2025 services revenue 109,158 million | Refused because “revenue came from services” left “services” unmatched |
+| v2 holdout-21 | C | FY2025 share repurchases −90,711 million with explanation | −90,711,000,000 USD without explanation |
+| v2 holdout-22 | C | FY2025 PP&E payments −12,715 million with explanation | −12,715,000,000 USD without explanation |
+
+D had no misses in the tuned-on-v1 run. Its advantage over C comes from the answer
+sentence explaining negative cash flows. C returns raw amounts and
+units. This comparison does not isolate a gain from verification.
+
+One additional issue escaped the scoring criteria. Both systems
+correctly refused holdout-35, but identified “preceding” as an unknown
+qualifier. The real reason is missing FY2023 revenue. Refusal scoring
+checks abstention, not the factual quality of the explanation.
+
+Live LLM baselines A and B remain blocked by unavailable provider
+credentials. This comparison makes no claim about LLM RAG.
+
+### Inspect saved results
+
+From the repository root with the virtual environment active, run
+
+```sh
+python -m evaluation.custom_tests.check_v2
+python -c 'from evaluation.custom_tests.compare import report; report()'
+```
+
+The second command reads files only. The original one-shot command
+was `python -m evaluation.custom_tests.compare` at c181c29. It requires
+the output directory to be absent and refuses to overwrite a comparison.
+The original Benchmark Lab dataset remains separate.

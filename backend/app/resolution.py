@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from .metrics import normalize, taxonomy
 from .models import Fact
 from .question_parser.rules import STATEMENT, STATEMENTS, Parsed
+from .question_parser.scope import scope_problem
 
 
 @dataclass(frozen=True)
@@ -39,10 +40,9 @@ def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Pl
     if parsed.intent in {"clarification", "unsupported"}:
         return Plan(clarification=parsed.reason)
     text = normalize(question)
-    if parsed.entity and normalize(parsed.entity) not in normalize(company):
-        return Plan(
-            clarification="Which company do you mean? Select a filing for that company."
-        )
+    problem = scope_problem(question, company, parsed.entity)
+    if problem:
+        return Plan(clarification=problem)
     pairs = inputs(parsed)
     if not pairs:
         if parsed.operation in {"percent_change", "cagr", "difference"}:

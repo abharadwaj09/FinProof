@@ -51,6 +51,11 @@ for (_, label), metric in aliases.items():
 NAMES.update(
     {
         "sales": "revenue",
+        "shareholders equity": "equity",
+        "stockholders equity": "equity",
+        "capital expenditure": "capex",
+        "capital spending": "capex",
+        "capital investment payments": "capex",
         "cash flow from operations": "operating_cash_flow",
         "cash flows from operations": "operating_cash_flow",
         "cash flow": "ambiguous_cash_flow",
@@ -61,6 +66,22 @@ NAMES.update(
         "gross profit margin": "gross_profit",
     }
 )
+for asset in ("pp e", "ppe", "property plant and equipment", "property and equipment"):
+    for action in (
+        "payments for",
+        "purchases of",
+        "spending on",
+        "spent on",
+        "spend on",
+        "paid for",
+    ):
+        NAMES[f"{action} {asset}"] = "capex"
+for segment in ("product", "service"):
+    for noun in ("sales", "net sales", "revenue", "revenues"):
+        for form in (segment, segment + "s"):
+            NAMES[f"{form} {noun}"] = segment + "_revenue"
+            NAMES[f"{noun} from {form}"] = segment + "_revenue"
+
 PHRASE = re.compile(
     r"\b(?:" + "|".join(map(re.escape, sorted(NAMES, key=len, reverse=True))) + r")\b"
 )
@@ -86,19 +107,27 @@ class RuleParser:
         text = normalize(question)
         periods = requested_periods(text, catalog)
         labels = STATEMENT.sub(" ", text)
+        # A sign convention is a presentation request, not a second metric.
+        labels = re.sub(r"\bcash flow (?:sign|convention)\b", " ", labels)
         metrics = list(dict.fromkeys(NAMES[m[0]] for m in PHRASE.finditer(labels)))
+        # Exclude words inside metric names such as "change in inventories".
+        intent_text = PHRASE.sub(" ", labels)
         op = "lookup"
         for candidate, words in [
             ("cagr", "cagr|compound annual growth(?: rate)?"),
             (
                 "percent_change",
-                "growth|percent(?:age)? change|grew|increase in percent",
+                "growth|grew|yoy growth|percent(?:age)? (?:change|increase|decrease)|(?:increase|decrease) in percent",
             ),
-            ("difference", "difference|subtract|minus|absolute change"),
+            (
+                "difference",
+                "difference|subtract|minus|change|changed|rise|rose|increase|increased|decrease|decreased|decline|declined|fall|fell",
+            ),
             ("margin", "margin"),
             ("ratio", "ratio|divided by"),
         ]:
-            if re.search(r"\b(" + words + r")\b", text):
+            target = text if candidate == "margin" else intent_text
+            if re.search(r"\b(" + words + r")\b", target):
                 op = candidate
                 break
         if (
@@ -107,10 +136,19 @@ class RuleParser:
             and metrics[0] in {"gross_profit", "net_income", "operating_income"}
         ):
             metrics.append("revenue")
+        if op == "difference" and (
+            "%" in question or re.search(r"\bpercent(?:age)?\b", intent_text)
+        ):
+            op = "percent_change"
+        if (
+            len(metrics) == 1
+            and op in {"difference", "percent_change"}
+            and len(periods) == 1
+            and len(YEAR.findall(text)) < 2
+        ):
+            periods.append(f"FY{int(periods[0][2:]) - 1}")
         intent = "lookup" if op == "lookup" else "calculation"
         reason = None
-        if "%" in question and re.search(r"\bchange\b", text):
-            op, intent = "percent_change", "calculation"
         if UNSAFE.search(text) or any(c in question for c in "{};"):
             intent, reason = (
                 "unsupported",
@@ -121,7 +159,7 @@ class RuleParser:
                 "unsupported",
                 "I cannot give investment advice or predictions. Ask about a reported fiscal period.",
             )
-        elif re.search(r"\bprofit\b", PHRASE.sub(" ", text)):
+        elif re.search(r"\b(?:profit|profitable|profitability)\b", intent_text):
             reason = "Which profit do you mean: net, gross or operating?"
         elif len(metrics) > 2 or len(periods) > 2:
             reason = "Please specify at most two metrics and two fiscal periods."

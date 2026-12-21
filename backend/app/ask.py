@@ -23,10 +23,11 @@ from .pipeline import UploadError, pdf_path, session_key
 from .question_parser.llm import LLMParser, configuration
 from .question_parser.rules import LATEST, Catalog, Parsed
 from .resolution import resolve
-from .verification.checks import verify_lookup
+from .verification.checks import Check, verify_lookup
+from .verification.question import question_check
 
 TAXONOMY_VERSION = "v3"
-PARSER_VERSION = "ask-v1"
+PARSER_VERSION = "ask-v2"
 KNOWN = set().union(*taxonomy.values())
 router = APIRouter(
     tags=["Questions"], responses={404: {"model": Problem}, 422: {"model": Problem}}
@@ -83,7 +84,7 @@ class PlanCache:
     def get_plan(self, doc, question, rows):
         # Include the resolution metadata to invalidate after re-extraction.
         index = tuple(
-            (f.fact_id, f.metric_normalized, f.period, f.statement, f.scope)
+            (f.fact_id, f.company, f.metric_normalized, f.period, f.statement, f.scope)
             for f in rows
         )
         key = (
@@ -127,7 +128,9 @@ class PlanCache:
         )
         parser = LLMParser()
         parsed = parser.parse(question, catalog)
-        plan = resolve(question, parsed, rows, doc.company)
+        issuers = {row.company for row in rows if row.company}
+        issuer = doc.company or (next(iter(issuers)) if len(issuers) == 1 else "")
+        plan = resolve(question, parsed, rows, issuer)
         with self.lock:
             self.entries[key] = (parsed, plan, parser.trace)
             if len(self.entries) > 256:
@@ -176,6 +179,18 @@ def lookup(fact):
     }
 
 
+def explain_outflow(answer, question, operation, facts):
+    if (
+        operation == "lookup"
+        and len(facts) == 1
+        and facts[0].statement == "cash_flow"
+        and facts[0].value < 0
+        and re.search(r"\bpositive\b", normalize(question))
+    ):
+        return answer.rstrip(".") + ". The negative sign records a cash outflow."
+    return answer
+
+
 def sentence(parsed, data, question):
     years = [x["period"] if isinstance(x, dict) else x.period for x in data["operands"]]
     periods = " and ".join(dict.fromkeys(years))
@@ -219,6 +234,8 @@ def sentence(parsed, data, question):
         else "was"
     )
     period_text = "" if prefix and len(years) == 1 else f" for {periods}"
+    if parsed.operation in {"percent_change", "difference"} and len(set(years)) == 2:
+        period_text = f" for {years[0]} compared with {years[1]}"
     return f"{prefix}{label}{period_text} {verb} {value}."
 
 
@@ -251,13 +268,21 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         )
     )
     parsed, plan, trace = request.app.state.plan_cache.get_plan(doc, question, rows)
-    if plan.clarification:
+    match = (
+        None
+        if plan.clarification
+        else question_check(question, doc.company, rows, plan.ids, plan.formula)
+    )
+    refusal = plan.clarification or (
+        match.detail if match and not match.passed else None
+    )
+    if refusal:
         data = {
-            "answer": plan.clarification,
+            "answer": refusal,
             "formula": None,
             "operands": [],
             "citations": [],
-            "checks": [],
+            "checks": [match] if match else [],
             "result": None,
             "error": None,
             "status": "insufficient_evidence",
@@ -268,13 +293,27 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         ).model_dump()
     else:
         data = lookup(next(f for f in rows if f.fact_id == plan.ids[0]))
+    if match and match.passed:
+        # Preserve the existing check contract and the source/statement checks.
+        for i, check in enumerate(data["checks"]):
+            if isinstance(check, dict):
+                check = Check(**check)
+            if check.name == "scope" and check.passed:
+                data["checks"][i] = Check(
+                    "scope", True, f"{check.detail} {match.detail}"
+                )
     if data["result"]:
-        data["answer"] = sentence(parsed, data, question)
+        data["answer"] = explain_outflow(
+            sentence(parsed, data, question),
+            question,
+            parsed.operation,
+            [f for f in rows if f.fact_id in plan.ids],
+        )
     response = Response(
         **data,
         parsed=parsed,
         trace_id=str(uuid4()),
-        clarification=plan.clarification,
+        clarification=refusal,
         cache_hit=trace["cache_hit"],
     )
     trace.update(
