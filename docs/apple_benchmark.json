@@ -497,7 +497,7 @@
     "key_hash": "e44711368d2da42e3a2edc7441bf3ae614a55baaf42b1a032dcaeb1411eeee2b",
     "pdf_hash": "44f722a4508a2c162104187fb8c83b47678acf1628ebe8606520c4659be6ad2d",
     "metrics": {
-      "Numerical accuracy": "18 of 25 (72.0%)",
+      "Numerical accuracy": "17 of 25 (68.0%)",
       "Calculation correctness": "4 of 10 (40.0%)",
       "Refusal precision": "4 of 11 (36.4%)",
       "Refusal recall": "4 of 6 (66.7%)",
@@ -615,7 +615,7 @@
     "key_hash": "e44711368d2da42e3a2edc7441bf3ae614a55baaf42b1a032dcaeb1411eeee2b",
     "pdf_hash": "44f722a4508a2c162104187fb8c83b47678acf1628ebe8606520c4659be6ad2d",
     "metrics": {
-      "Numerical accuracy": "18 of 25 (72.0%)",
+      "Numerical accuracy": "17 of 25 (68.0%)",
       "Calculation correctness": "4 of 10 (40.0%)",
       "Refusal precision": "4 of 11 (36.4%)",
       "Refusal recall": "4 of 6 (66.7%)",

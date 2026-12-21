@@ -62,6 +62,19 @@ and input hashes. Use a clean checkout for replication. Run durations vary.
 
 ## Scoring
 
+Numerical accuracy filters to rows with a non-null expected value and
+counts full question verdicts (`correct`) within that subset. The category
+table includes nonnumeric questions too. For C and D the numeric subtotal
+is 13/14 lookups, 4/10 calculations and 0/1 numeric trap, or 17/25 (68%).
+The correct FY2024 assets refusal counts only in the overall trap category.
+
+The original 18/25 counted a value match on the capex trap even though
+the answer omitted the required explanation. All archived runs were
+rescored from their saved responses. The original value-only comparison
+is preserved as `value_match`. The `numeric_correct` field now requires
+the full verdict as well. Answers, question wording, key, run timestamps,
+latencies and original runner commits are unchanged.
+
 Answers are normalized using explicit scale and unit conversions.
 Statement figures and monetary changes require exact values. Percentages
 allow 0.01 percentage points, EPS allows USD 0.01 per share. A numerical
@@ -97,8 +110,8 @@ The repeat API run at 86824c1 reproduced the post-change counts.
 |---|---:|---:|---:|---:|
 | A-extractive | 7/32 | 8/32 | 3/25 | 3/25 |
 | B-extractive | 7/32 | 8/32 | 3/25 | 3/25 |
-| C | 22/32 | 22/32 | 18/25 | 18/25 |
-| D | 22/32 | 22/32 | 18/25 | 18/25 |
+| C | 22/32 | 22/32 | 17/25 | 17/25 |
+| D | 22/32 | 22/32 | 17/25 | 17/25 |
 
 The extra correct refusal was Microsoft's revenue. This single-filing
 development set provides no evidence of generalization. No live LLM
