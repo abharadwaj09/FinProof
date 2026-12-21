@@ -171,7 +171,7 @@ export async function statements(
 }
 export type BenchmarkRun = Schemas["SummaryRun"];
 export async function benchmark(run = false): Promise<BenchmarkRun[]> {
-  if (mock) return (await import("../../docs/apple_benchmark.json")).default;
+  if (mock) throw Error("Local runs are unavailable in recorded mode.");
   const response = run
     ? await request("/benchmark/run", {
         method: "POST",

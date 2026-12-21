@@ -11,6 +11,7 @@ for (const width of [1280, 375]) {
   test(`Benchmark results agree with files at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 960 });
     await page.goto("/benchmark");
+    await page.getByLabel("Question set").selectOption("original");
     if (mock) await expect(page.getByText("Recorded demo data")).toBeVisible();
     const dir = "../evaluation/results";
     const files = readdirSync(dir).sort().reverse();
@@ -54,7 +55,7 @@ for (const width of [1280, 375]) {
     ).toBe(width);
     if (!mock)
       await page.screenshot({
-        path: `../docs/screenshots/benchmark-${width}.png`,
+        path: `test-results/legacy/benchmark-${width}.png`,
       });
   });
 }
@@ -64,6 +65,7 @@ test("Empty and failed results never display scores", async ({ page }) => {
     route.fulfill({ json: [] }),
   );
   await page.goto("/benchmark");
+  await page.getByLabel("Question set").selectOption("original");
   await expect(page.getByText("Not yet run")).toBeVisible();
   await page.route("**/benchmark/run", (route) =>
     route.fulfill({ status: 429, json: { message: "Wait one minute." } }),

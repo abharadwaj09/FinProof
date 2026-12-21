@@ -11,5 +11,9 @@ if (
 }
 export default {
   devIndicators: false,
+  outputFileTracingRoot: fileURLToPath(new URL("..", import.meta.url)),
+  outputFileTracingIncludes: {
+    "/benchmark": ["../evaluation/p7b/*.json", "../docs/apple_benchmark.json"],
+  },
   turbopack: { root: fileURLToPath(new URL("..", import.meta.url)) },
 };
