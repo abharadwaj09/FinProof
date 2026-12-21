@@ -9,13 +9,9 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
 const badges = {
-  verified: ["Verified", CheckCircle2, "bg-verified"],
-  caveats: ["Caveats", TriangleAlert, "text-caveats"],
-  insufficient: [
-    "Insufficient evidence",
-    CircleMinus,
-    "[&>svg]:text-insufficient",
-  ],
+  verified: ["Verified", CheckCircle2, "text-verified"],
+  caveats: ["Needs review", TriangleAlert, "text-[var(--review)]"],
+  insufficient: ["Insufficient evidence", CircleMinus, "text-insufficient"],
 } as const;
 
 export function StatusBadge({ status }: { status: keyof typeof badges }) {
@@ -23,7 +19,7 @@ export function StatusBadge({ status }: { status: keyof typeof badges }) {
   return (
     <span
       className={
-        "inline-flex items-center gap-2 rounded-sm px-3 py-1.5 text-sm font-medium " +
+        "statusBadge inline-flex items-center gap-2 rounded-sm px-3 py-1.5 text-sm font-medium " +
         classes
       }
     >

@@ -1,5 +1,5 @@
 import localFont from "next/font/local";
-import Rail from "@/components/rail";
+import Rail, { Footer } from "@/components/rail";
 import "./globals.css";
 import "./workspace.css";
 
@@ -7,21 +7,34 @@ const inter = localFont({
   src: "../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
   variable: "--inter",
   weight: "100 900",
+  display: "swap",
 });
-const newsreader = localFont({
-  src: "../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2",
-  variable: "--newsreader",
-  weight: "200 800",
+const sourceSerif = localFont({
+  src: "../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2",
+  variable: "--serif",
+  weight: "200 900",
+  display: "swap",
 });
 
 export const metadata = { title: "FinProof AI" };
+export const viewport = { viewportFit: "cover" } as const;
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.variable + " " + newsreader.variable}>
-      <body className="min-h-screen bg-background font-sans text-foreground md:flex">
+    <html
+      suppressHydrationWarning
+      lang="en"
+      className={inter.variable + " " + sourceSerif.variable}
+    >
+      <body className="min-h-screen bg-background font-sans text-foreground">
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")`,
+          }}
+        />
         <Rail />
         <main className="workspace w-full min-w-0">{children}</main>
+        <Footer />
       </body>
     </html>
   );

@@ -16,11 +16,11 @@
   flex-wrap: wrap;
 }
 .statements h1 {
-  font: 500 44px/1.1 var(--newsreader);
+  font: 500 44px/1.1 var(--serif);
   letter-spacing: -0.035em;
 }
 .statements h2 {
-  font: 500 30px/1.2 var(--newsreader);
+  font: 500 30px/1.2 var(--serif);
   letter-spacing: -0.02em;
 }
 .statements header label {
@@ -34,7 +34,7 @@
 }
 .statementTabs {
   gap: 32px;
-  border-bottom: 1px solid #bbc7cf;
+  border-bottom: 1px solid var(--hairline);
   margin-bottom: 26px;
 }
 .statementTabs button {
@@ -52,17 +52,17 @@
 .composition {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: white;
+  background: var(--surface);
   padding: 20px 24px;
   gap: 24px;
-  border-block: 1px solid #dce4e8;
+  border-block: 1px solid var(--hairline);
 }
 .plots figure,
 .composition > * {
   min-width: 0;
 }
 .plots figure + figure {
-  border-left: 1px solid #dae1e6;
+  border-left: 1px solid var(--hairline);
   padding-left: 24px;
 }
 .statements figcaption {
@@ -100,7 +100,7 @@
 }
 .plotData summary {
   cursor: pointer;
-  color: #086349;
+  color: var(--emerald);
   font-weight: 500;
   width: fit-content;
 }
@@ -124,7 +124,7 @@
   text-align: right;
 }
 .groupValues tr:nth-child(3) {
-  border-top: 1px solid #dae1e6;
+  border-top: 1px solid var(--hairline);
 }
 .sheetScroll {
   max-width: 100%;
@@ -134,7 +134,7 @@
 .sheet {
   width: 100%;
   min-width: 750px;
-  background: white;
+  background: var(--surface);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -142,13 +142,13 @@
 .sheet td {
   text-align: right;
   padding: 4px 12px;
-  border-bottom: 1px solid #dce4e8;
+  border-bottom: 1px solid var(--hairline);
 }
 .sheet th:first-child {
   text-align: left;
 }
 .sheet thead th {
-  background: var(--ink);
+  background: #0b1f3a;
   color: white;
   padding: 10px 18px;
   font-size: 13px;
@@ -169,7 +169,7 @@
   font-weight: 400;
 }
 .sheet .section th {
-  background: #e7eef2;
+  background: var(--hairline);
   font-size: 13px;
   padding: 9px 12px;
   font-weight: 600;
@@ -182,11 +182,11 @@
   font-weight: 650;
 }
 .sheet .subtotal {
-  background: #f4faf8;
+  background: var(--paper);
 }
 .sheet .subtotal td,
 .sheet .subtotal th {
-  border-bottom-color: #94aaab;
+  border-bottom-color: var(--hairline);
 }
 .statements .figure {
   height: auto;
@@ -201,7 +201,7 @@
 }
 .statements .figure:hover,
 .statements .figure:focus-visible {
-  background: #dff3ec;
+  background: var(--hairline);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -209,7 +209,7 @@
   color: var(--error-red);
 }
 .change svg[aria-label="Verified"] {
-  color: #067451;
+  color: var(--emerald);
 }
 .change svg[aria-label="Verified with caveats"] {
   color: var(--slate);
@@ -223,19 +223,6 @@
 .footnote {
   margin-top: 16px;
 }
-.trail.statementPanel[open] {
-  position: fixed;
-  inset: 0 0 0 auto;
-  width: min(680px, 95vw);
-  height: 100dvh;
-}
-.statementPanel::backdrop {
-  background: rgb(11 31 51/0.36);
-}
-.statementPanel .close {
-  display: block;
-  padding: 6px;
-}
 @media (max-width: 1050px) {
   .plots,
   .composition {
@@ -245,7 +232,7 @@
   .plots figure + figure {
     border-left: 0;
     padding: 16px 0 0;
-    border-top: 1px solid #dae1e6;
+    border-top: 1px solid var(--hairline);
   }
   .groupValues {
     grid-row: auto;
@@ -296,23 +283,72 @@
     position: sticky;
     left: 0;
     z-index: 1;
-    box-shadow: 1px 0 #dce4e8;
+    box-shadow: 1px 0 var(--hairline);
   }
   .sheet tbody tr:not(.section) th {
-    background: white;
+    background: var(--surface);
     width: 144px;
     max-width: 144px;
     overflow-wrap: anywhere;
   }
   .sheet .subtotal th {
-    background: #f4faf8;
+    background: var(--paper);
   }
   .sheet .section th {
     position: static;
   }
-  .trail.statementPanel[open] {
-    inset: auto 0 0;
-    height: 86dvh;
-    width: 100%;
+}
+.sheetScroll {
+  max-height: 72dvh;
+  overflow: auto;
+}
+.sheet {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.sheet thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.sheet th:first-child {
+  position: sticky;
+  left: 0;
+}
+.sheet thead th:first-child {
+  z-index: 3;
+}
+.sheet tbody tr:not(.section) th {
+  background: var(--surface);
+  border-right: 1px solid var(--hairline);
+}
+.sheet .section th {
+  position: static;
+}
+.cue {
+  display: none;
+}
+@media (max-width: 840px) {
+  .cue {
+    display: block;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--slate);
+  }
+  .sheetWrap {
+    position: relative;
+  }
+  .sheetWrap:after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 16px;
+    background: linear-gradient(to right, transparent, var(--paper));
+    pointer-events: none;
+    z-index: 4;
+  }
+  .sheet tbody tr:not(.section) th {
+    max-width: 38vw;
+    width: 38vw;
   }
 }

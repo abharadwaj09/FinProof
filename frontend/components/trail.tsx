@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import { CheckCircle2, XCircle, X, FileText } from "lucide-react";
 import { type Answer, type Doc } from "@/lib/api";
 import { NumberChip } from "./evidence";
@@ -228,5 +228,67 @@ export function Trail({
         )}
       </section>
     </>
+  );
+}
+
+export function Source({
+  doc,
+  selection,
+  choose,
+  close,
+  children,
+}: {
+  doc: Doc;
+  selection?: Selection;
+  choose: (s: Selection) => void;
+  close: () => void;
+  children?: React.ReactNode;
+}) {
+  const panel = useRef<HTMLDialogElement>(null);
+  const [expanded, expand] = useState(false);
+  useEffect(() => {
+    const dialog = panel.current!;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement)
+        trigger.focus({ preventScroll: true });
+    };
+  }, []);
+  const answer = selection?.answer;
+  const item = answer?.operands[selection?.index ?? 0];
+  return (
+    <dialog
+      ref={panel}
+      aria-label="Source view"
+      className={expanded ? "source expanded" : "source"}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <div className="summary">
+        {children ??
+          (answer && item ? (
+            <>
+              <p className="sub">
+                {item.metric_raw} · {item.period}
+              </p>
+              <h2>{answer.answer.replace(" (percentage)", "")}</h2>
+              {answer.formula && <p>{formula(answer)}</p>}
+              <div className="inputs">{chips(answer, choose, selection)}</div>
+            </>
+          ) : (
+            <h2>{doc.filename}</h2>
+          ))}
+      </div>
+      <div className="trail">
+        <button className="expand" onClick={() => expand(!expanded)}>
+          {expanded ? "Collapse" : "Expand"}
+        </button>
+        <Trail doc={doc} selection={selection} choose={choose} close={close} />
+      </div>
+    </dialog>
   );
 }

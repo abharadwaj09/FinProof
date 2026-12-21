@@ -1,0 +1,200 @@
+{
+  "global": {
+    "spacing": {
+      "space1": {
+        "type": "spacing",
+        "value": "8px"
+      },
+      "space2": {
+        "type": "spacing",
+        "value": "16px"
+      },
+      "space3": {
+        "type": "spacing",
+        "value": "24px"
+      },
+      "space4": {
+        "type": "spacing",
+        "value": "32px"
+      },
+      "space5": {
+        "type": "spacing",
+        "value": "40px"
+      },
+      "space6": {
+        "type": "spacing",
+        "value": "48px"
+      },
+      "space7": {
+        "type": "spacing",
+        "value": "56px"
+      },
+      "space8": {
+        "type": "spacing",
+        "value": "64px"
+      },
+      "space9": {
+        "type": "spacing",
+        "value": "72px"
+      },
+      "space10": {
+        "type": "spacing",
+        "value": "80px"
+      }
+    },
+    "radius": {
+      "small": {
+        "type": "borderRadius",
+        "value": "4px"
+      },
+      "medium": {
+        "type": "borderRadius",
+        "value": "8px"
+      },
+      "large": {
+        "type": "borderRadius",
+        "value": "12px"
+      }
+    },
+    "typography": {
+      "title": {
+        "type": "typography",
+        "value": {
+          "fontFamily": "Source Serif 4",
+          "fontWeight": "Regular",
+          "fontSize": "64px",
+          "lineHeight": "110%",
+          "letterSpacing": "-4%"
+        }
+      },
+      "figure": {
+        "type": "typography",
+        "value": {
+          "fontFamily": "Source Serif 4",
+          "fontWeight": "Regular",
+          "fontSize": "72px",
+          "lineHeight": "110%",
+          "letterSpacing": "-4%"
+        }
+      },
+      "heading": {
+        "type": "typography",
+        "value": {
+          "fontFamily": "Source Serif 4",
+          "fontWeight": "Regular",
+          "fontSize": "32px",
+          "lineHeight": "120%",
+          "letterSpacing": "-2%"
+        }
+      },
+      "body": {
+        "type": "typography",
+        "value": {
+          "fontFamily": "Inter",
+          "fontWeight": "Regular",
+          "fontSize": "16px",
+          "lineHeight": "150%",
+          "letterSpacing": "0%"
+        }
+      },
+      "label": {
+        "type": "typography",
+        "value": {
+          "fontFamily": "Inter",
+          "fontWeight": "Medium",
+          "fontSize": "14px",
+          "lineHeight": "150%",
+          "letterSpacing": "0%"
+        }
+      }
+    }
+  },
+  "light": {
+    "color": {
+      "ink": {
+        "type": "color",
+        "value": "#0B1F3A"
+      },
+      "paper": {
+        "type": "color",
+        "value": "#F7F5EF"
+      },
+      "surface": {
+        "type": "color",
+        "value": "#FFFFFF"
+      },
+      "emerald": {
+        "type": "color",
+        "value": "#0F7B5F"
+      },
+      "amber": {
+        "type": "color",
+        "value": "#B7791F"
+      },
+      "error-red": {
+        "type": "color",
+        "value": "#B42318"
+      },
+      "hairline": {
+        "type": "color",
+        "value": "#E3DFD3"
+      },
+      "slate": {
+        "type": "color",
+        "value": "#536174"
+      },
+      "on-action": {
+        "type": "color",
+        "value": "#FFFFFF"
+      },
+      "review": {
+        "type": "color",
+        "value": "#86540C"
+      }
+    }
+  },
+  "dark": {
+    "color": {
+      "ink": {
+        "type": "color",
+        "value": "#EAF0F8"
+      },
+      "paper": {
+        "type": "color",
+        "value": "#0B1F3A"
+      },
+      "surface": {
+        "type": "color",
+        "value": "#132C49"
+      },
+      "emerald": {
+        "type": "color",
+        "value": "#72E3BC"
+      },
+      "amber": {
+        "type": "color",
+        "value": "#F5BB61"
+      },
+      "error-red": {
+        "type": "color",
+        "value": "#FF988F"
+      },
+      "hairline": {
+        "type": "color",
+        "value": "#344B65"
+      },
+      "slate": {
+        "type": "color",
+        "value": "#B6C5D7"
+      },
+      "on-action": {
+        "type": "color",
+        "value": "#0B1F3A"
+      },
+      "review": {
+        "type": "color",
+        "value": "#F5BB61"
+      }
+    }
+  }
+}

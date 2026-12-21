@@ -1,9 +1,9 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { FileText } from "lucide-react";
 import { statements, explain, mock, type Doc, type Filing } from "@/lib/api";
 import { useReports } from "@/lib/reports";
-import { Trail, type Selection } from "@/components/trail";
+import { Source, type Selection } from "@/components/trail";
 import { StatementRow } from "@/components/statements/figures";
 import { Charts } from "@/components/statements/charts";
 import { EmptyState } from "@/components/evidence";
@@ -20,7 +20,7 @@ function Report({ doc }: { doc: Doc }) {
   const [attempt, retry] = useState(false);
   const [active, select] = useState(0);
   const [selection, choose] = useState<Selection>();
-  const panel = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
     const controller = new AbortController();
     statements(doc.document_id, controller.signal)
@@ -32,9 +32,6 @@ function Report({ doc }: { doc: Doc }) {
       });
     return () => controller.abort();
   }, [doc.document_id, attempt]);
-  useEffect(() => {
-    if (selection && !panel.current?.open) panel.current?.showModal();
-  }, [selection]);
   if (error)
     return (
       <p role="alert">
@@ -50,7 +47,14 @@ function Report({ doc }: { doc: Doc }) {
       </p>
     );
   if (!filing)
-    return <p role="status">Checking statement figures against the report…</p>;
+    return (
+      <div role="status" className="skeleton">
+        Checking statement figures against the report…
+        <i />
+        <i />
+        <i />
+      </div>
+    );
   const { data, results } = filing;
   const [kind, title] = tabs[active];
   const statement = data.statements.find((s) => s.statement === kind);
@@ -113,55 +117,58 @@ function Report({ doc }: { doc: Doc }) {
             <p className="sub">
               USD millions, except per-share amounts and shares (in thousands)
             </p>
-            <div
-              role="region"
-              aria-label={title}
-              tabIndex={0}
-              className="sheetScroll"
-            >
-              <table className="sheet">
-                <thead>
-                  <tr>
-                    <th scope="col">Line item</th>
-                    {years.map((y) => (
-                      <th key={y} scope="col">
-                        {y}
-                      </th>
-                    ))}
-                    <th scope="col">
-                      Year-over-year
-                      {years.length > 1 && (
-                        <small>
-                          {years[0]} vs {years[1]}
-                        </small>
-                      )}
-                    </th>
-                  </tr>
-                </thead>
-                {statement.sections.map((s, i) => (
-                  <tbody key={i}>
-                    {s.name && (
-                      <tr className="section">
-                        <th
-                          scope="rowgroup"
-                          colSpan={[...years, "label", "change"].length}
-                        >
-                          {s.name}
+            <p className="cue">Scroll for more years →</p>
+            <div className="sheetWrap">
+              <div
+                role="region"
+                aria-label={title}
+                tabIndex={0}
+                className="sheetScroll"
+              >
+                <table className="sheet">
+                  <thead>
+                    <tr>
+                      <th scope="col">Line item</th>
+                      {years.map((y) => (
+                        <th key={y} scope="col">
+                          {y}
                         </th>
-                      </tr>
-                    )}
-                    {s.rows.map((line, j) => (
-                      <StatementRow
-                        key={j}
-                        line={line}
-                        years={years}
-                        results={answers}
-                        choose={choose}
-                      />
-                    ))}
-                  </tbody>
-                ))}
-              </table>
+                      ))}
+                      <th scope="col">
+                        Year-over-year
+                        {years.length > 1 && (
+                          <small>
+                            {years[0]} vs {years[1]}
+                          </small>
+                        )}
+                      </th>
+                    </tr>
+                  </thead>
+                  {statement.sections.map((s, i) => (
+                    <tbody key={i}>
+                      {s.name && (
+                        <tr className="section">
+                          <th
+                            scope="rowgroup"
+                            colSpan={[...years, "label", "change"].length}
+                          >
+                            {s.name}
+                          </th>
+                        </tr>
+                      )}
+                      {s.rows.map((line, j) => (
+                        <StatementRow
+                          key={j}
+                          line={line}
+                          years={years}
+                          results={answers}
+                          choose={choose}
+                        />
+                      ))}
+                    </tbody>
+                  ))}
+                </table>
+              </div>
             </div>
             <p className="sub footnote">
               A dash follows the filing. “n/a” marks a zero base or a change
@@ -171,21 +178,14 @@ function Report({ doc }: { doc: Doc }) {
           </>
         )}
       </div>
-      <dialog
-        ref={panel}
-        aria-label="Statement evidence"
-        className="trail statementPanel"
-        onClose={() => choose(undefined)}
-      >
-        {selection && (
-          <Trail
-            doc={doc}
-            selection={selection}
-            choose={choose}
-            close={() => panel.current?.close()}
-          />
-        )}
-      </dialog>
+      {selection && (
+        <Source
+          doc={doc}
+          selection={selection}
+          choose={choose}
+          close={() => choose(undefined)}
+        />
+      )}
     </>
   );
 }

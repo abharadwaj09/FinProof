@@ -1,17 +1,19 @@
 "use client";
-import { useRef, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { ArrowUp, ArrowUpRight, FileText } from "lucide-react";
 import {
-  ArrowUp,
-  ArrowUpRight,
-  MessagesSquare,
-  GripVertical,
-  FileText,
-} from "lucide-react";
-import { ask, explain, mock, storage, type Answer, type Doc } from "@/lib/api";
+  ask,
+  explain,
+  mock,
+  storage,
+  stage,
+  upload,
+  type Answer,
+  type Doc,
+} from "@/lib/api";
 import { useReports } from "@/lib/reports";
-import { EmptyState, NumberChip, StatusBadge } from "@/components/evidence";
-import { chips, Trail, formula, type Selection } from "@/components/trail";
-
+import { EmptyState, StatusBadge } from "@/components/evidence";
+import { Source, name, type Selection } from "@/components/trail";
 const starters = [
   "What was net income in FY2026?",
   "What were total assets in FY2026?",
@@ -22,48 +24,148 @@ const starters = [
   "What was revenue?",
 ];
 type Entry = { question: string; answer: Answer };
+
+// Interpolate fixed-point digits only for presentation. Always announce the final value.
+function Figure({ value, animate }: { value: string; animate: boolean }) {
+  const [frame, setFrame] = useState<string>();
+  useEffect(() => {
+    if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const digits = value.match(/[\d,]+(?:\.(\d+))?/);
+    if (!digits) return;
+    const places = digits[1]?.length ?? 0;
+    const target = BigInt(digits[0].replace(/[.,]/g, ""));
+    const start = performance.now();
+    let id: number;
+    function tick(now: number) {
+      const t = Math.min(1, Math.max(0, (now - start) / 180));
+      if (t === 1) {
+        setFrame(undefined);
+        return;
+      }
+      const n =
+        (target * BigInt(Math.round((1 - (1 - t) ** 3) * 1000))) / 1000n;
+      const s = n.toString().padStart(places + 1, "0");
+      const whole = BigInt(s.slice(0, s.length - places)).toLocaleString(
+        "en-US",
+      );
+      setFrame(
+        value.replace(
+          digits![0],
+          whole + (places ? "." + s.slice(-places) : ""),
+        ),
+      );
+      id = requestAnimationFrame(tick);
+    }
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [value, animate]);
+  return (
+    <span className="count">
+      <span style={{ visibility: frame ? "hidden" : "visible" }}>{value}</span>
+      {frame && <span aria-hidden>{frame}</span>}
+    </span>
+  );
+}
+function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
+  const [x, y] = a.operands.map((op, index) => (
+    <span key={op.fact_id}>
+      <button
+        className="chip"
+        aria-label={name(op) + " " + op.period + " " + op.raw_text}
+        onClick={() => choose({ answer: a, index })}
+      >
+        {op.raw_text}
+      </button>
+      <sup>
+        <button
+          aria-label={"Source " + (index + 1)}
+          onClick={() => choose({ answer: a, index })}
+        >
+          [{index + 1}]
+        </button>
+      </sup>
+    </span>
+  ));
+  const op = a.parsed.operation;
+  return (
+    <div className="working">
+      {op === "margin" ? (
+        <>
+          {x} ÷ {y} × 100
+        </>
+      ) : op === "percent_change" ? (
+        <>
+          ({x} − {y}) ÷ {y} × 100
+        </>
+      ) : op === "difference" ? (
+        <>
+          {x} − {y}
+        </>
+      ) : op === "cagr" ? (
+        <>
+          (({y} ÷ {x}) ^ (1 ÷ years) − 1) × 100
+        </>
+      ) : y ? (
+        <>
+          {x} ÷ {y}
+        </>
+      ) : (
+        <>
+          {a.operands[0].metric_raw} · {x}
+        </>
+      )}
+    </div>
+  );
+}
 function Response({
   entry,
   choose,
-  selected,
   send,
+  animate = false,
 }: {
   entry: Entry;
   choose: (s: Selection) => void;
-  selected?: Selection;
   send: (q: string) => void;
+  animate?: boolean;
 }) {
   const { answer: a, question } = entry;
   const value = a.answer.replace(" (percentage)", "");
-  const split = a.result ? value.match(/^(.*? (?:was|were) )(.+)(\.)$/) : null;
+  const split = a.result
+    ? value.match(/^(.*? (?:was|were) )(.+?)\.(?= |$)(.*)$/)
+    : null;
   const years = a.clarification?.startsWith("Which period")
     ? a.clarification.match(/FY\d{4}/g)
     : [];
   return (
     <article className="reply">
-      <p className="question">{question}</p>
-      <StatusBadge
-        status={
-          a.status === "verified"
-            ? "verified"
-            : a.status === "verified_with_caveats"
-              ? "caveats"
-              : "insufficient"
-        }
-      />
+      <div className="byline">
+        <p className="question">{question}</p>
+        <StatusBadge
+          status={
+            a.status === "verified"
+              ? "verified"
+              : a.status === "verified_with_caveats"
+                ? "caveats"
+                : "insufficient"
+          }
+        />
+      </div>
       <p className="answer">
         {split ? (
           <>
-            {split[1]}
-            <NumberChip
+            <span className="context">{split[1]}</span>
+            <button
               className="inlineValue"
+              aria-label={split[2] + ", view source"}
               onClick={() =>
                 choose({ answer: a, index: 0, calculation: !!a.formula })
               }
             >
-              {split[2]}
-            </NumberChip>
-            .
+              <Figure value={split[2]} animate={animate} />
+            </button>
+            <span className="sr-only">.</span>
+            {split[3] && <span className="sub block">{split[3]}</span>}
           </>
         ) : (
           value
@@ -80,61 +182,72 @@ function Response({
           {year}
         </button>
       ))}
-      {a.operands.length > 0 && (
-        <>
-          <p className="sub expression">
-            {a.formula ? formula(a) : "Source figure"}
-          </p>
-          <div className="inputs">{chips(a, choose, selected)}</div>
-        </>
+      {a.operands.length > 0 ? (
+        <Working a={a} choose={choose} />
+      ) : (
+        !years?.length && (
+          <div className="suggestions">
+            <p className="sub">What you could ask instead</p>
+            {starters.slice(0, 2).map((q) => (
+              <button key={q} onClick={() => send(q)}>
+                {q}
+                <ArrowUpRight size={16} />
+              </button>
+            ))}
+          </div>
+        )
       )}
     </article>
   );
 }
-function Chat({ doc }: { doc: Doc }) {
+function Chat({ initial }: { initial?: Doc }) {
+  const [doc, setDoc] = useState(initial);
   const [question, edit] = useState("");
-  const key = storage + ".history." + doc.document_id;
   const [history, setHistory] = useState<Entry[]>(() =>
-    JSON.parse(sessionStorage.getItem(key) || "[]"),
+    JSON.parse(
+      sessionStorage.getItem(storage + ".history." + initial?.document_id) ||
+        "[]",
+    ),
   );
   const [pending, setPending] = useState(""),
     [error, setError] = useState("");
-  const [selected, setSelected] = useState<Selection>();
-  const [width, resize] = useState(43);
-  const [more, toggle] = useState(false);
-  const split = useRef<HTMLDivElement>(null),
-    scroll = useRef<HTMLDivElement>(null),
-    panel = useRef<HTMLDialogElement>(null);
-  function choose(s: Selection) {
-    setSelected(s);
-    if (window.matchMedia("(max-width:900px)").matches && !panel.current?.open)
-      panel.current?.showModal();
-  }
-  useEffect(() => {
-    const media = matchMedia("(max-width:900px)");
-    const close = () => {
-      panel.current?.close();
-      if (!media.matches) panel.current?.show();
-    };
-    close();
-    media.addEventListener("change", close);
-    return () => media.removeEventListener("change", close);
-  }, []);
-  useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [history, pending, error]);
+  const [source, open] = useState<{ entry?: Entry; selection?: Selection }>();
+  const [fresh, reveal] = useState(false);
+  const latest = history.at(-1);
   async function send(text: string) {
     const q = text.trim();
-    if (pending || !q) return;
-    toggle(false);
-    edit("");
+    if (!q || pending) return;
     setPending(q);
+    edit("");
     setError("");
+    reveal(false);
     try {
-      const answer = await ask(doc.document_id, q);
+      const report = doc ?? (await upload());
+      if (!doc) {
+        setDoc(report);
+        localStorage.setItem(storage + ".selected", report.document_id);
+        localStorage.setItem(storage + ".filename", report.filename);
+        window.dispatchEvent(new Event("reportchange"));
+      }
+      if (report.status !== "ready") {
+        let status = await stage(report.document_id);
+        while (status.stage !== "failed" && status.stage !== "ready") {
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          status = await stage(report.document_id);
+        }
+        if (status.stage !== "ready")
+          throw Error(
+            "Could not prepare the report. Open the library to try another PDF.",
+          );
+      }
+      const answer = await ask(report.document_id, q);
       const next = [...history, { question: q, answer }];
       setHistory(next);
-      sessionStorage.setItem(key, JSON.stringify(next));
+      reveal(true);
+      sessionStorage.setItem(
+        storage + ".history." + report.document_id,
+        JSON.stringify(next),
+      );
     } catch (e) {
       setError(explain(e));
       edit(q);
@@ -142,167 +255,140 @@ function Chat({ doc }: { doc: Doc }) {
       setPending("");
     }
   }
-  function clamp(n: number) {
-    resize(Math.max(34, Math.min(57, n)));
-  }
   return (
-    <div className="split" ref={split}>
-      <section
-        className="chat"
-        style={{ flexBasis: width + "%" }}
-        aria-label="Conversation"
+    <>
+      <div className="filing">
+        <FileText size={16} />
+        {doc ? (
+          <button onClick={() => open({})}>{doc.filename}</button>
+        ) : (
+          "Apple Inc. · Form 10-K"
+        )}
+        {mock && " · Recorded demo data"}
+      </div>
+      <h1>
+        {!doc || doc.filename === "apple-10k.pdf" ? (
+          <>
+            Ask Apple&apos;s <span className="whitespace-nowrap">10-K</span>{" "}
+            anything.
+          </>
+        ) : (
+          "Ask about this filing."
+        )}
+      </h1>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(question);
+        }}
       >
-        <div className="conversation" ref={scroll}>
-          {!history.length && !pending && (
-            <div className="welcome">
-              <MessagesSquare size={24} />
-              <h2>Ask about this report</h2>
-              <p className="sub">
-                Choose a question or write your own. Select a figure to see the
-                source.
-              </p>
-            </div>
-          )}
-          {history.map((entry, i) => (
+        <input
+          aria-label="Question"
+          placeholder="Ask a financial question…"
+          maxLength={500}
+          value={question}
+          onChange={(e) => edit(e.target.value)}
+        />
+        <button
+          aria-label="Ask question"
+          disabled={!!pending || !question.trim()}
+        >
+          <ArrowUp size={23} />
+        </button>
+      </form>
+      {error && (
+        <p role="alert">
+          {error} <button onClick={() => send(question)}>Retry</button>
+        </p>
+      )}
+      <div aria-live="polite">
+        {pending ? (
+          <div role="status" className="skeleton">
+            <p>{pending}</p>
+            <span className="sr-only">Checking the filing…</span>
+            <i />
+            <i />
+            <i />
+          </div>
+        ) : (
+          latest && (
             <Response
-              key={i}
-              entry={entry}
-              choose={choose}
-              selected={selected}
+              key={history.length}
+              entry={latest}
+              animate={fresh}
+              choose={(selection) => open({ entry: latest, selection })}
               send={send}
             />
-          ))}
-          {pending && (
-            <div role="status">
-              <p className="question">{pending}</p>Checking the report…
-            </div>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {(!history.length || more) && !pending && (
-            <div className="suggestions">
-              {starters.map((q) => (
-                <button key={q} onClick={() => send(q)}>
-                  {q}
-                  <ArrowUpRight size={15} />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        {history.length > 0 && (
-          <button
-            className="suggest"
-            onClick={() => {
-              toggle(!more);
-              requestAnimationFrame(() =>
-                scroll.current?.scrollTo(0, scroll.current.scrollHeight),
-              );
-            }}
-          >
-            {more ? "Hide suggestions" : "Suggested questions"}
-          </button>
+          )
         )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send(question);
-          }}
-        >
-          <textarea
-            aria-label="Question"
-            placeholder="Ask about this report…"
-            rows={2}
-            maxLength={500}
-            value={question}
-            onChange={(e) => edit(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                void send(question);
-              }
-            }}
-          />
-          <button
-            aria-label="Ask question"
-            disabled={!!pending || !question.trim()}
-          >
-            <ArrowUp size={19} />
-          </button>
-        </form>
-      </section>
-      <div
-        className="divider"
-        role="separator"
-        aria-label="Resize conversation"
-        aria-valuenow={Math.round(width)}
-        aria-valuemin={34}
-        aria-valuemax={57}
-        aria-orientation="vertical"
-        tabIndex={0}
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-        onPointerMove={(e) => {
-          const box = split.current?.getBoundingClientRect();
-          if (box && e.currentTarget.hasPointerCapture(e.pointerId))
-            clamp(((e.clientX - box.left) / box.width) * 100);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowLeft") clamp(width - 2);
-          if (e.key === "ArrowRight") clamp(width + 2);
-        }}
-      >
-        <GripVertical size={15} />
       </div>
-      <dialog ref={panel} className="trail" aria-label="Evidence trail">
-        <Trail
+      {!pending && (
+        <>
+          <details className="suggestions" open={!latest} key={history.length}>
+            <summary>
+              {latest ? "Suggested questions" : "Try a question"}
+            </summary>
+            {starters.map((q) => (
+              <button key={q} onClick={() => send(q)}>
+                {q}
+                <ArrowUpRight size={16} />
+              </button>
+            ))}
+          </details>
+          {history.length > 1 && (
+            <details>
+              <summary>Earlier questions</summary>
+              {history
+                .slice(0, -1)
+                .reverse()
+                .map((entry, i) => (
+                  <Response
+                    key={i}
+                    entry={entry}
+                    choose={(selection) => open({ entry, selection })}
+                    send={send}
+                  />
+                ))}
+            </details>
+          )}
+        </>
+      )}
+      {source && doc && (
+        <Source
           doc={doc}
-          selection={selected}
-          choose={choose}
-          close={() => panel.current?.close()}
-        />
-      </dialog>
-    </div>
+          selection={source.selection}
+          choose={(selection) => open({ ...source, selection })}
+          close={() => open(undefined)}
+        >
+          {source.entry && (
+            <Response
+              entry={source.entry}
+              choose={(selection) => open({ ...source, selection })}
+              send={send}
+            />
+          )}
+        </Source>
+      )}
+    </>
   );
 }
-
 export default function Analyst() {
-  const { docs, error, select, current, reload } = useReports();
+  const { docs, error, current, reload } = useReports();
   return (
     <div className="analyst">
-      <header>
-        <h1>Analyst</h1>
-        {mock && <small>Recorded mode</small>}
-        {docs?.length ? (
-          <label>
-            <FileText size={16} />
-            <select
-              aria-label="Selected report"
-              value={current?.document_id || ""}
-              onChange={(e) => select(e.target.value)}
-            >
-              <option disabled value="">
-                Select report
-              </option>
-              {docs.map((d) => (
-                <option key={d.document_id} value={d.document_id}>
-                  {d.filename}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-      </header>
       {error ? (
         <p role="alert">
           {error} <button onClick={reload}>Retry</button>
         </p>
       ) : !docs ? (
-        <p role="status">Loading reports…</p>
-      ) : current?.status === "ready" ? (
-        <Chat key={current.document_id} doc={current} />
+        <div role="status" className="skeleton">
+          Loading filing…
+          <i />
+          <i />
+          <i />
+        </div>
+      ) : !docs.length || current?.status === "ready" ? (
+        <Chat key={current?.document_id} initial={current} />
       ) : (
         <EmptyState
           title={current ? "Report " + current.status : "No report selected"}
