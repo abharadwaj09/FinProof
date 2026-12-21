@@ -5,6 +5,8 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
+from .ask import PlanCache
+from .ask import router as questions
 from .calculate import router as calculations
 from .config import make_engine
 from .documents import router, upload_error
@@ -24,12 +26,15 @@ def create_app() -> FastAPI:
     app.add_exception_handler(UploadError, upload_error)
     app.include_router(router)
     app.include_router(calculations)
+    app.state.plan_cache = PlanCache()
+    app.include_router(questions)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
         if (
             request.url.path.startswith("/documents")
-            or request.url.path == "/calculate"
+            or request.url.path in {"/calculate", "/ask"}
+            or request.url.path.startswith("/facts/")
         ):
             field = exc.errors()[0]["loc"][-1]
             return upload_error(

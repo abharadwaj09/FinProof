@@ -278,3 +278,28 @@ def status(checks: list[Check]) -> str:
     if not all(check.passed for check in checks[:-1]):
         return "insufficient_evidence"
     return "verified" if checks[-1].passed else "verified_with_caveats"
+
+
+def verify_lookup(fact: Fact, path: Path) -> list[Check]:
+    """Verify a single source without fabricating a binary calculation."""
+    source, captions = source_check(path, [fact])
+    units = valid_unit(fact, captions.get(fact.pdf_page_index, ""))
+    period = valid_period("lookup", [fact])
+    scope = valid_scope("lookup", [fact])
+    return [
+        Check("operand_exists", True, "Found one operand."),
+        source,
+        Check(
+            "units",
+            units,
+            "Value and scale consistent."
+            if units
+            else "Check raw value, scale and currency.",
+        ),
+        Check("period", period, "Valid period." if period else "Invalid period."),
+        Check(
+            "scope",
+            scope,
+            "Known scope and statement." if scope else "Missing scope or statement.",
+        ),
+    ]

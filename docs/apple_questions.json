@@ -1,0 +1,488 @@
+[
+  {
+    "request": {
+      "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+      "question": "What was net income in FY2026?"
+    },
+    "response": {
+      "answer": "Net income for FY2026 was USD 132,175 million.",
+      "formula": null,
+      "operands": [
+        {
+          "fact_id": "5fc6f9ee-a910-567c-babf-df80640a0fa1",
+          "metric_raw": "Net income",
+          "metric_normalized": "net_income",
+          "period": "FY2026",
+          "value": "132175",
+          "raw_text": "132,175",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Operating expenses"
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "5fc6f9ee-a910-567c-babf-df80640a0fa1",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            367.8749694824219,
+            399.052490234375,
+            434.861967163086,
+            413.1015625
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "operand_exists",
+          "passed": true,
+          "detail": "Found one operand."
+        },
+        {
+          "name": "source_text",
+          "passed": true,
+          "detail": "Matched 1 PDF cells."
+        },
+        {
+          "name": "units",
+          "passed": true,
+          "detail": "Value and scale consistent."
+        },
+        {
+          "name": "period",
+          "passed": true,
+          "detail": "Valid period."
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "Known scope and statement."
+        }
+      ],
+      "status": "verified",
+      "result": {
+        "value": "132175000000",
+        "result_type": "currency",
+        "unit": "USD",
+        "representation": "base_units"
+      },
+      "error": null,
+      "parsed": {
+        "intent": "lookup",
+        "metrics": [
+          "net_income"
+        ],
+        "periods": [
+          "FY2026"
+        ],
+        "operation": "lookup",
+        "entity": null,
+        "needs_clarification": false,
+        "reason": null
+      },
+      "trace_id": "b79da431-6969-4314-9296-e47363f7cccd",
+      "clarification": null,
+      "cache_hit": false
+    }
+  },
+  {
+    "request": {
+      "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+      "question": "What were total assets in FY2026?"
+    },
+    "response": {
+      "answer": "Total assets for FY2026 were USD 404,548 million.",
+      "formula": null,
+      "operands": [
+        {
+          "fact_id": "97233ff5-1506-526f-80e9-6d6a4eb4cb50",
+          "metric_raw": "Total assets",
+          "metric_normalized": "total_assets",
+          "period": "FY2026",
+          "value": "404548",
+          "raw_text": "404,548",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "balance",
+          "section": "Non-current assets"
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "97233ff5-1506-526f-80e9-6d6a4eb4cb50",
+          "pdf_page_index": 36,
+          "printed_page_number": 34,
+          "bbox": [
+            436.7249755859375,
+            334.2532958984375,
+            509.0900614036704,
+            348.30104758522725
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "operand_exists",
+          "passed": true,
+          "detail": "Found one operand."
+        },
+        {
+          "name": "source_text",
+          "passed": true,
+          "detail": "Matched 1 PDF cells."
+        },
+        {
+          "name": "units",
+          "passed": true,
+          "detail": "Value and scale consistent."
+        },
+        {
+          "name": "period",
+          "passed": true,
+          "detail": "Valid period."
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "Known scope and statement."
+        }
+      ],
+      "status": "verified",
+      "result": {
+        "value": "404548000000",
+        "result_type": "currency",
+        "unit": "USD",
+        "representation": "base_units"
+      },
+      "error": null,
+      "parsed": {
+        "intent": "lookup",
+        "metrics": [
+          "total_assets"
+        ],
+        "periods": [
+          "FY2026"
+        ],
+        "operation": "lookup",
+        "entity": null,
+        "needs_clarification": false,
+        "reason": null
+      },
+      "trace_id": "1c4662a3-3170-47e8-b958-12f56adafe5d",
+      "clarification": null,
+      "cache_hit": false
+    }
+  },
+  {
+    "request": {
+      "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+      "question": "What was operating cash flow in FY2026?"
+    },
+    "response": {
+      "answer": "Operating cash flow for FY2026 was USD 145,097 million.",
+      "formula": null,
+      "operands": [
+        {
+          "fact_id": "a2f7a54f-5626-5bc4-a4cb-5191c7d14b14",
+          "metric_raw": "Cash generated by operating activities",
+          "metric_normalized": "operating_cash_flow",
+          "period": "FY2026",
+          "value": "145097",
+          "raw_text": "145,097",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "cash_flow",
+          "section": "operating"
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "a2f7a54f-5626-5bc4-a4cb-5191c7d14b14",
+          "pdf_page_index": 38,
+          "printed_page_number": 36,
+          "bbox": [
+            361.79998779296875,
+            327.52134486607144,
+            434.8226942582564,
+            340.73214285714283
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "operand_exists",
+          "passed": true,
+          "detail": "Found one operand."
+        },
+        {
+          "name": "source_text",
+          "passed": true,
+          "detail": "Matched 1 PDF cells."
+        },
+        {
+          "name": "units",
+          "passed": true,
+          "detail": "Value and scale consistent."
+        },
+        {
+          "name": "period",
+          "passed": true,
+          "detail": "Valid period."
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "Known scope and statement."
+        }
+      ],
+      "status": "verified",
+      "result": {
+        "value": "145097000000",
+        "result_type": "currency",
+        "unit": "USD",
+        "representation": "base_units"
+      },
+      "error": null,
+      "parsed": {
+        "intent": "lookup",
+        "metrics": [
+          "operating_cash_flow"
+        ],
+        "periods": [
+          "FY2026"
+        ],
+        "operation": "lookup",
+        "entity": null,
+        "needs_clarification": false,
+        "reason": null
+      },
+      "trace_id": "6f7fa8ad-c44c-4ac7-9722-704e015d0b6d",
+      "clarification": null,
+      "cache_hit": false
+    }
+  },
+  {
+    "request": {
+      "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+      "question": "What was diluted EPS in FY2026?"
+    },
+    "response": {
+      "answer": "Diluted EPS for FY2026 was USD 8.98 per share.",
+      "formula": null,
+      "operands": [
+        {
+          "fact_id": "92e4ed75-cd35-5b06-95fd-eb86af0d1ec1",
+          "metric_raw": "Diluted",
+          "metric_normalized": "eps_diluted",
+          "period": "FY2026",
+          "value": "8.98",
+          "raw_text": "8.98",
+          "scale": 1,
+          "currency": "USD",
+          "fact_type": "per_share",
+          "statement": "income",
+          "section": "Earnings per share"
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "92e4ed75-cd35-5b06-95fd-eb86af0d1ec1",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            367.8749694824219,
+            450.90234375,
+            434.861967163086,
+            463.7265625
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "operand_exists",
+          "passed": true,
+          "detail": "Found one operand."
+        },
+        {
+          "name": "source_text",
+          "passed": true,
+          "detail": "Matched 1 PDF cells."
+        },
+        {
+          "name": "units",
+          "passed": true,
+          "detail": "Value and scale consistent."
+        },
+        {
+          "name": "period",
+          "passed": true,
+          "detail": "Valid period."
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "Known scope and statement."
+        }
+      ],
+      "status": "verified",
+      "result": {
+        "value": "8.98",
+        "result_type": "currency",
+        "unit": "USD/share",
+        "representation": "base_units"
+      },
+      "error": null,
+      "parsed": {
+        "intent": "lookup",
+        "metrics": [
+          "eps_diluted"
+        ],
+        "periods": [
+          "FY2026"
+        ],
+        "operation": "lookup",
+        "entity": null,
+        "needs_clarification": false,
+        "reason": null
+      },
+      "trace_id": "ee4e96b5-cb01-43c5-b22b-4dcfe3ea461b",
+      "clarification": null,
+      "cache_hit": false
+    }
+  },
+  {
+    "request": {
+      "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+      "question": "What was operating margin in FY2026?"
+    },
+    "response": {
+      "answer": "Operating margin for FY2026 was 33.01% (percentage).",
+      "formula": "margin(cb5a7324-68fe-571d-95b1-8af406a2fc4c,02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc)",
+      "operands": [
+        {
+          "fact_id": "cb5a7324-68fe-571d-95b1-8af406a2fc4c",
+          "metric_raw": "Operating income",
+          "metric_normalized": "operating_income",
+          "period": "FY2026",
+          "value": "158063",
+          "raw_text": "158,063",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Operating expenses"
+        },
+        {
+          "fact_id": "02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc",
+          "metric_raw": "Total net sales",
+          "metric_normalized": "revenue",
+          "period": "FY2026",
+          "value": "478834",
+          "raw_text": "478,834",
+          "scale": 1000000,
+          "currency": "USD",
+          "fact_type": "monetary",
+          "statement": "income",
+          "section": "Net sales"
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "cb5a7324-68fe-571d-95b1-8af406a2fc4c",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            361.79998779296875,
+            347.626953125,
+            434.861967163086,
+            360.451171875
+          ]
+        },
+        {
+          "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+          "fact_id": "02a82d94-4793-5a85-aeb4-cd5c9b1bfbdc",
+          "pdf_page_index": 34,
+          "printed_page_number": 32,
+          "bbox": [
+            361.79998779296875,
+            180.75753348214286,
+            434.861967163086,
+            193.7265625
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "operand_exists",
+          "passed": true,
+          "detail": "Found 2 operands."
+        },
+        {
+          "name": "source_text",
+          "passed": true,
+          "detail": "Matched 2 PDF cells."
+        },
+        {
+          "name": "units",
+          "passed": true,
+          "detail": "Compatible units and scales."
+        },
+        {
+          "name": "period",
+          "passed": true,
+          "detail": "Compatible periods."
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "Compatible scope and statements."
+        },
+        {
+          "name": "recomputation",
+          "passed": true,
+          "detail": "Exact match."
+        },
+        {
+          "name": "plausibility",
+          "passed": true,
+          "detail": "Within thresholds."
+        }
+      ],
+      "status": "verified",
+      "result": {
+        "value": "33.00997840587761103012735102352799",
+        "result_type": "percent",
+        "unit": "%",
+        "representation": "percentage"
+      },
+      "error": null,
+      "parsed": {
+        "intent": "calculation",
+        "metrics": [
+          "operating_income",
+          "revenue"
+        ],
+        "periods": [
+          "FY2026"
+        ],
+        "operation": "margin",
+        "entity": null,
+        "needs_clarification": false,
+        "reason": null
+      },
+      "trace_id": "c9501c21-23ea-4262-bc7d-42172d9ddc1c",
+      "clarification": null,
+      "cache_hit": false
+    }
+  }
+]

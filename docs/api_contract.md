@@ -314,3 +314,95 @@ Missing and out-of-document IDs both yield `unknown_fact`. A missing or
 foreign document returns 404, an unfinished document returns 409 and
 an invalid request or program returns 422. These HTTP errors use the
 existing code and message envelope. The live schema is at `/openapi.json`.
+
+## POST /ask
+
+Pass the owning browser's `X-Session-Id` header and JSON. Use your own
+document ID. These example IDs belong to one local demo run.
+
+```json
+{
+  "document_id": "69470472-ce4b-412b-b068-9fcab38745b7",
+  "question": "What was net income in FY2026?"
+}
+```
+
+See [five recorded Apple requests and responses](apple_questions.json)
+for all answer fields, operands, citations, checks and trace IDs.
+The first answer was “Net income for FY2026 was USD 132,175 million.”
+The result carries the base-unit amount as a decimal string. Lookups have
+a null formula and check existence, PDF text, units, period and scope.
+Calculations use the seven checks in [the data contract](data_contract.md).
+
+Each response includes the calculation status, a unique `trace_id`,
+`cache_hit`, nullable `clarification` and a strict `parsed` object.
+
+```json
+{
+  "intent": "lookup",
+  "metrics": ["net_income"],
+  "periods": ["FY2026"],
+  "operation": "lookup",
+  "entity": null,
+  "needs_clarification": false,
+  "reason": null
+}
+```
+
+- Questions must contain 1–500 characters before cleaning and remain
+  nonempty after removing controls and trimming whitespace. A blank or
+  oversized question returns 422. A missing or foreign document returns
+  404. A document still awaiting extraction returns 409.
+- Missing or ambiguous evidence, advice and predictions return HTTP 200
+  with `insufficient_evidence` and a null result. For example, “profit
+  FY2026” asks which profit the user means. The annual parser requires an
+  explicit year or “latest”, “most recent” or “this year”. The latter
+  phrases select the filing's newest fiscal period and disclose it.
+- Net income comes from the income statement by default. Request the
+  cash flow statement explicitly for the reconciliation line. A remaining
+  duplicate requires clarification. Growth and annual differences use
+  later then earlier, CAGR uses earlier then later, and two-metric ratios
+  and differences follow mention order.
+
+### Parser configuration and tracing
+
+Without `LLM_API_KEY`, rules run locally and the trace records
+`no_api_key`. For optional remote parsing, supply `LLM_PROVIDER` (openai
+or gemini), `LLM_MODEL` and `LLM_API_KEY` through environment secrets.
+One HTTP request uses a four-second timeout per network operation and
+no retries. The provider receives only the question, available canonical
+metric names, fiscal periods and operations, plus fixed schema instructions.
+Invalid JSON, unknown names, extra fields, conflicting interpretations
+and provider failures fall back to rules. Only application code resolves
+fact IDs and builds programs.
+
+The per-process cache holds up to 256 plans. Keys include the session
+hash, document ID and SHA-256, taxonomy and parser versions, configuration,
+normalized question and resolution metadata. Every hit rechecks evidence.
+Each accepted question writes a QueryTrace, including refusals and cache
+hits. It records parser, provider, fallback when applicable, token counts
+when available, parsed fields, program, status and latency in milliseconds.
+
+## GET /facts/{fact_id}
+
+Use the same session header with a citation's fact ID. For example,
+`GET /facts/5fc6f9ee-a910-567c-babf-df80640a0fa1` returns the demo net
+income cell. Selected fields from the response follow.
+
+```json
+{
+  "metric_normalized": "net_income",
+  "period": "FY2026",
+  "raw_text": "132,175",
+  "value": "132175",
+  "scale": 1000000,
+  "currency": "USD",
+  "pdf_page_index": 34,
+  "printed_page_number": 32
+}
+```
+
+The full response also includes the bounding box, document and fact IDs,
+statement, section, scope, period dates, reporting basis, restatement flag,
+table coordinates and extraction metadata. Missing and foreign IDs both
+return 404. Both endpoints appear in the generated `/openapi.json`.
