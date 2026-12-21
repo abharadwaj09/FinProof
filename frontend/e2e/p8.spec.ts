@@ -27,11 +27,18 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.evaluate(() => document.fonts.ready);
         const path = `../docs/screenshots/p8/${label}-${width}-${colorScheme}.png`;
         if (!mock) {
-          await page.screenshot({
-            path,
-            animations: "disabled",
-            fullPage: label === "benchmark" && width === 375,
-          });
+          // Keep the fixed tabs below the last row in the tall reference image.
+          if (label === "benchmark" && width === 375) {
+            await page.screenshot({
+              path: path.replace("benchmark-", "benchmark-viewport-"),
+              animations: "disabled",
+            });
+            const height = await page.evaluate(
+              () => document.documentElement.scrollHeight,
+            );
+            await page.setViewportSize({ width, height });
+          }
+          await page.screenshot({ path, animations: "disabled" });
         }
         for (const w of [320, 375, 768, 1280, 1440, width]) {
           await resize(w);

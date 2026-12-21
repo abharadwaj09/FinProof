@@ -199,6 +199,14 @@ test("375px bottom tabs clear the last line on Ask, Statements and Benchmark", a
           document.documentElement.style.removeProperty("--mobile-safe-bottom");
         }
       }, simulate);
+      console.log(
+        label,
+        "inset",
+        m.inset,
+        "footer clearance",
+        m.clearance,
+        "px",
+      );
       expect(m.navPadding, label).toBe(m.inset);
       expect(m.bodyPadding, label).toBeGreaterThanOrEqual(m.barHeight);
       expect(m.bottom, label).toBeCloseTo(0);
