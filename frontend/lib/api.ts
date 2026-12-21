@@ -131,3 +131,41 @@ export async function ask(
     })
   ).json();
 }
+
+export type Cell = Schemas["Cell"];
+export type LineItem = Schemas["Line"];
+export type Calculation = Schemas["Answer"];
+export type Filing = { data: Schemas["Statements"]; results: Calculation[] };
+export async function statements(
+  id: string,
+  signal: AbortSignal,
+): Promise<Filing> {
+  if (mock)
+    return (await import("../../docs/apple_statements.json")).default as Filing;
+  const data: Schemas["Statements"] = await (
+    await request("/documents/" + encodeURIComponent(id) + "/facts", { signal })
+  ).json();
+  const programs = data.statements.flatMap((s) =>
+    s.sections.flatMap((section) =>
+      section.rows.flatMap((row) =>
+        row.change_program ? [row.change_program] : [],
+      ),
+    ),
+  );
+  programs.push(...Object.values(data.margins));
+  const results: Calculation[] = [];
+  while (programs.length) {
+    const body: Schemas["Batch"] = {
+      document_id: id,
+      programs: programs.splice(0, 100),
+    };
+    const response = await request("/calculate/batch", {
+      signal,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    results.push(...(await response.json()));
+  }
+  return { data, results };
+}

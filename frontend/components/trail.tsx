@@ -4,8 +4,14 @@ import { type Answer, type Doc } from "@/lib/api";
 import { NumberChip } from "./evidence";
 import Viewer from "./viewer";
 const tabs = ["Evidence", "Calculation", "Verification"] as const;
+type Evidence = Pick<
+  Answer,
+  "operands" | "citations" | "checks" | "formula" | "answer"
+> & {
+  parsed: Pick<Answer["parsed"], "operation">;
+};
 export type Selection = {
-  answer: Answer;
+  answer: Evidence;
   index: number;
   calculation?: boolean;
 };
@@ -31,7 +37,7 @@ function baseAmount(item: Answer["operands"][number]) {
     (decimal ? "." + digits.slice(position) : "")
   );
 }
-export function formula(a: Answer) {
+export function formula(a: Evidence) {
   const [x, y] = a.operands.map((op) => name(op) + " (" + op.period + ")");
   switch (a.parsed.operation) {
     case "margin":
@@ -49,7 +55,7 @@ export function formula(a: Answer) {
   }
 }
 export function chips(
-  a: Answer,
+  a: Evidence,
   onSelect: (s: Selection) => void,
   active?: Selection,
 ) {
