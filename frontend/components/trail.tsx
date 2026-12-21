@@ -1,0 +1,226 @@
+import { useMemo, useState } from "react";
+import { CheckCircle2, XCircle, X, FileText } from "lucide-react";
+import { type Answer, type Doc } from "@/lib/api";
+import { NumberChip } from "./evidence";
+import Viewer from "./viewer";
+const tabs = ["Evidence", "Calculation", "Verification"] as const;
+export type Selection = {
+  answer: Answer;
+  index: number;
+  calculation?: boolean;
+};
+export function name(op: Answer["operands"][number]) {
+  return (op.metric_normalized || op.metric_raw)
+    .replaceAll("_", " ")
+    .replace("eps diluted", "diluted EPS")
+    .replace("eps basic", "basic EPS");
+}
+// Render exact base-unit operands without converting money to JS numbers.
+function baseAmount(item: Answer["operands"][number]) {
+  const [whole, decimal = ""] = item.value.split(".");
+  if (!/^-?\d+$/.test(whole) || !/^[0-9]*$/.test(decimal))
+    return item.value + " × " + item.scale;
+  const integer = BigInt(whole + decimal) * BigInt(item.scale);
+  const digits = (integer < 0n ? -integer : integer)
+    .toString()
+    .padStart(decimal.length + 1, "0");
+  const position = digits.length - decimal.length;
+  return (
+    (integer < 0n ? "−" : "") +
+    BigInt(digits.slice(0, position)).toLocaleString("en-US") +
+    (decimal ? "." + digits.slice(position) : "")
+  );
+}
+export function formula(a: Answer) {
+  const [x, y] = a.operands.map((op) => name(op) + " (" + op.period + ")");
+  switch (a.parsed.operation) {
+    case "margin":
+      return x + " ÷ " + y + " × 100";
+    case "ratio":
+      return x + " ÷ " + y;
+    case "percent_change":
+      return "(" + x + " − " + y + ") ÷ " + y + " × 100";
+    case "difference":
+      return x + " − " + y;
+    case "cagr":
+      return "((" + y + " ÷ " + x + ") ^ (1 ÷ years) − 1) × 100";
+    default:
+      return x;
+  }
+}
+export function chips(
+  a: Answer,
+  onSelect: (s: Selection) => void,
+  active?: Selection,
+) {
+  return a.operands.map((op, index) => (
+    <NumberChip
+      key={op.fact_id}
+      className="chip"
+      aria-pressed={active?.answer === a && active.index === index}
+      onClick={() => onSelect({ answer: a, index })}
+    >
+      {op.raw_text}
+      <span>{op.period}</span>
+    </NumberChip>
+  ));
+}
+export function Trail({
+  doc,
+  selection,
+  choose,
+  close,
+}: {
+  doc: Doc;
+  selection?: Selection;
+  choose: (s: Selection) => void;
+  close: () => void;
+}) {
+  const a = selection?.answer,
+    index = selection?.index ?? 0,
+    op = a?.operands[index];
+  // A second click on the same chip must recenter after manual navigation.
+  const cite = useMemo(() => {
+    const cell = selection?.answer.citations[selection.index];
+    return cell ? { ...cell } : undefined;
+  }, [selection]);
+  const [tab, setTab] = useState<{ selection?: Selection; index: number }>();
+  const active =
+    tab && tab.selection === selection
+      ? tab.index
+      : selection?.calculation
+        ? 1
+        : 0;
+  return (
+    <>
+      <div className="sourceHeader">
+        <FileText size={16} />
+        <strong>{doc.filename}</strong>
+        <button className="close" aria-label="Close evidence" onClick={close}>
+          <X size={19} />
+        </button>
+      </div>
+      <Viewer id={doc.document_id} citation={cite} />
+      <div className="tabs" role="tablist" aria-label="Source details">
+        {tabs.map((t, i) => (
+          <button
+            role="tab"
+            key={t}
+            id={"tab" + i}
+            aria-controls="detail"
+            aria-selected={active === i}
+            tabIndex={active === i ? 0 : -1}
+            onClick={() => setTab({ selection, index: i })}
+            onKeyDown={(e) => {
+              const next = (
+                {
+                  ArrowRight: (i + 1) % 3,
+                  ArrowLeft: (i + 2) % 3,
+                  Home: 0,
+                  End: 2,
+                } as Record<string, number>
+              )[e.key];
+              if (next !== undefined) {
+                e.preventDefault();
+                setTab({ selection, index: next });
+                document.getElementById("tab" + next)?.focus();
+              }
+            }}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      <section
+        key={active + "-" + op?.fact_id}
+        id="detail"
+        tabIndex={0}
+        role="tabpanel"
+        aria-labelledby={"tab" + active}
+      >
+        {!op || !a || !cite ? (
+          <p className="sub">
+            Select a figure in an answer to inspect its source.
+          </p>
+        ) : active === 0 ? (
+          <>
+            <p className="factTitle">
+              {name(op)} · {op.period}
+            </p>
+            <p>
+              {op.currency} {op.raw_text}{" "}
+              {op.fact_type === "per_share"
+                ? "per share"
+                : (
+                    {
+                      1000000: "million",
+                      1000: "thousand",
+                      1000000000: "billion",
+                    } as Record<number, string>
+                  )[op.scale]}
+            </p>
+            <p className="sub">
+              {{
+                balance: "Balance sheet",
+                income: "Income statement",
+                cash_flow: "Cash flow statement",
+              }[op.statement ?? ""] ?? op.statement}{" "}
+              ·{" "}
+              {cite.printed_page_number != null
+                ? "Printed page " + cite.printed_page_number
+                : "PDF page " + (cite.pdf_page_index + 1)}{" "}
+              · Raw text “{op.raw_text}”
+            </p>
+            <button
+              className="inspect"
+              onClick={() => setTab({ selection, index: 2 })}
+            >
+              {a.checks.filter((c) => c.passed).length} of {a.checks.length}{" "}
+              checks passed →
+            </button>
+          </>
+        ) : active === 1 ? (
+          <>
+            <strong>{a.formula ? "Calculation steps" : "Direct lookup"}</strong>
+            <ol>
+              {a.operands.map((item) => (
+                <li key={item.fact_id}>
+                  {name(item)} · {item.period} · {item.raw_text} ×{" "}
+                  {item.scale.toLocaleString("en-US")} = {baseAmount(item)}{" "}
+                  {item.currency}
+                  {item.fact_type === "per_share" ? " per share" : ""}
+                </li>
+              ))}
+            </ol>
+            <div className="inputs">{chips(a, choose, selection)}</div>
+            {a.formula && <p>{formula(a)}</p>}
+            <p>{a.answer.replace(" (percentage)", "")}</p>
+          </>
+        ) : (
+          <>
+            <p className="sub">
+              Answer checks · {name(op)} · {op.period}
+            </p>
+            {a.checks.map((c) => (
+              <div className="check" key={c.name}>
+                {c.passed ? (
+                  <CheckCircle2 size={17} aria-label="Pass" />
+                ) : (
+                  <XCircle
+                    size={17}
+                    color="var(--error-red)"
+                    aria-label="Fail"
+                  />
+                )}
+                <div>
+                  <strong>{c.name.replaceAll("_", " ")}</strong>
+                  <p>{c.detail}</p>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

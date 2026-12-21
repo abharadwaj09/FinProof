@@ -193,6 +193,7 @@ export default function Viewer({
           !ready && <p role="status">Loading page…</p>
         )}
         <div
+          data-zoom={rendered?.zoom}
           ref={paper}
           className="paper"
           style={{ visibility: error || !ready ? "hidden" : "visible" }}
