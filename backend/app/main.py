@@ -1,8 +1,10 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from .ask import PlanCache
@@ -23,6 +25,16 @@ def create_app() -> FastAPI:
             app.state.engine.dispose()
 
     app = FastAPI(title="FinProof", lifespan=lifespan)
+    origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    allowed = [s.strip() for s in origins.split(",") if s.strip()]
+    if "*" in allowed:
+        raise ValueError("Specify explicit CORS origins")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed,
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Content-Type", "X-Session-Id"],
+    )
     app.add_exception_handler(UploadError, upload_error)
     app.include_router(router)
     app.include_router(calculations)

@@ -1,6 +1,7 @@
 import localFont from "next/font/local";
 import Rail from "@/components/rail";
 import "./globals.css";
+import "./workspace.css";
 
 const inter = localFont({
   src: "../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
@@ -20,9 +21,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en" className={inter.variable + " " + newsreader.variable}>
       <body className="min-h-screen bg-background font-sans text-foreground md:flex">
         <Rail />
-        <main className="mx-auto w-full min-w-0 max-w-6xl px-5 py-10 md:px-12 md:py-16">
-          {children}
-        </main>
+        <main className="workspace w-full min-w-0">{children}</main>
       </body>
     </html>
   );

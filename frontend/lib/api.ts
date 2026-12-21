@@ -1,0 +1,133 @@
+import type { components } from "./schema";
+type Schemas = components["schemas"];
+export type Doc = Schemas["Summary"];
+export type Answer = Schemas["Response"];
+export type Citation = Schemas["Citation"];
+export type Stage = Schemas["Status"];
+export const mock = process.env.NEXT_PUBLIC_MOCK === "1";
+const base = (
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
+).replace(/\/$/, "");
+export const storage = mock ? "fp.recorded" : "fp." + base;
+function session() {
+  const key = storage + ".session";
+  let value = localStorage.getItem(key);
+  if (!value) {
+    value = crypto.randomUUID();
+    localStorage.setItem(key, value);
+  }
+  return value;
+}
+const messages: Record<string, string> = {
+  duplicate: "This PDF is already in your library. Select it below.",
+  scanned:
+    "Scanned PDFs aren’t supported yet. Choose a PDF with selectable text.",
+  password_protected: "Remove the password from this PDF and try again.",
+  corrupted: "This PDF could not be opened. Export it again and retry.",
+  not_pdf: "Select a PDF document.",
+  empty: "The document is empty. Choose another PDF.",
+};
+export function explain(e: unknown) {
+  return e instanceof Error ? e.message : "Request failed. Try again.";
+}
+async function request(path: string, options: RequestInit = {}) {
+  const headers = new Headers(options.headers);
+  headers.set("X-Session-Id", session());
+  const response = await fetch(base + path, {
+    ...options,
+    headers,
+    cache: "no-store",
+    redirect: "error",
+  }).catch(() => {
+    throw Error("Cannot reach FinProof. Check the API connection and retry.");
+  });
+  if (!response.ok) {
+    const problem = (await response
+      .json()
+      .catch(() => ({}))) as Schemas["Problem"];
+    if (path.endsWith("/pdf") && [401, 403, 404].includes(response.status))
+      throw Error(
+        "PDF unavailable in this session. Reopen the report from your library.",
+      );
+    throw Error(
+      messages[problem.code] ||
+        problem.message ||
+        "Request failed. Please retry.",
+    );
+  }
+  return response;
+}
+const demoFile = "/apple-10k.pdf";
+const demoKey = storage + ".demo";
+const demo: Doc = {
+  document_id: "apple",
+  company: "Apple Inc.",
+  filename: "apple-10k.pdf",
+  page_count: 123,
+  status: "ready",
+};
+export async function documents(): Promise<Doc[]> {
+  if (mock) return localStorage.getItem(demoKey) ? [demo] : [];
+  return (await request("/documents")).json();
+}
+export async function stage(id: string): Promise<Stage> {
+  return (
+    await request("/documents/" + encodeURIComponent(id) + "/status")
+  ).json();
+}
+export async function remove(id: string) {
+  if (mock) localStorage.removeItem(demoKey);
+  else
+    await request("/documents/" + encodeURIComponent(id), { method: "DELETE" });
+  sessionStorage.removeItem(storage + ".history." + id);
+}
+export async function upload(file?: File): Promise<Doc> {
+  if (mock) {
+    if (file) throw Error("Recorded mode only supports the Apple demo.");
+    localStorage.setItem(demoKey, "1");
+    return demo;
+  }
+  const form = new FormData();
+  if (file) form.append("file", file);
+  else {
+    const res = await fetch(demoFile);
+    if (!res.ok) throw Error("Apple demo unavailable. Try uploading a report.");
+    form.append("file", await res.blob(), demo.filename);
+    form.append("company", demo.company);
+  }
+  return (await request("/documents", { method: "POST", body: form })).json();
+}
+export async function pdf(id: string) {
+  const res = mock
+    ? await fetch(demoFile)
+    : await request("/documents/" + encodeURIComponent(id) + "/pdf");
+  if (!res.ok) throw Error("Could not load the PDF. Try again.");
+  return res.arrayBuffer();
+}
+export async function ask(
+  document_id: string,
+  question: string,
+): Promise<Answer> {
+  if (mock) {
+    const { default: answers } =
+      await import("../../docs/apple_questions.json");
+    const { default: more } = await import("../../docs/apple_followups.json");
+    const norm = (s: string) => s.trim().toLowerCase().replace(/\?$/, "");
+    const row = [...answers, ...more].find(
+      (r) => norm(r.request.question) === norm(question),
+    );
+    if (!row)
+      throw Error(
+        "Recorded mode has no matching answer. Choose a suggested question.",
+      );
+    return row.response as Answer;
+  }
+  const body: Schemas["Question"] = { document_id, question };
+  return (
+    await request("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+  ).json();
+}

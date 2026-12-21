@@ -19,15 +19,12 @@ const pages = [
 export default function Rail() {
   const path = usePathname();
   return (
-    <aside className="shrink-0 bg-sidebar p-3 text-background md:w-56 md:p-5">
+    <aside className="rail shrink-0 bg-sidebar text-background">
       <div className="flex items-center gap-3 px-3 py-4 font-serif text-3xl">
         <BookOpenCheck className="text-primary" />
         FinProof
       </div>
-      <nav
-        aria-label="Workspace"
-        className="grid grid-cols-2 gap-1 md:mt-12 md:grid-cols-1"
-      >
+      <nav aria-label="Workspace" className="grid gap-1">
         {pages.map(([label, Icon]) => {
           const href = "/" + label.toLowerCase();
           return (

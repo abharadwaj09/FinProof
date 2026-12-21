@@ -5,7 +5,12 @@
         "dev": "next dev",
         "build": "next build --webpack",
         "type-check": "tsc --noEmit",
-        "lint": "eslint app components lib"
+        "lint": "eslint app components lib",
+        "predev": "node scripts/assets.mjs",
+        "prebuild": "node scripts/assets.mjs",
+        "generate": "cd ../backend && ../.venv/bin/python -c 'import json; from app.main import create_app; print(json.dumps(create_app().openapi()))' | ../frontend/node_modules/.bin/openapi-typescript -o ../frontend/lib/schema.d.ts",
+        "test": "node --test tests/*.test.mjs",
+        "e2e": "playwright test"
     },
     "dependencies": {
         "@fontsource-variable/inter": "^5.3.2",
@@ -15,17 +20,21 @@
         "clsx": "^2.1.1",
         "lucide-react": "^1.94.0",
         "next": "^16.5.3",
+        "pdfjs-dist": "^5.4.624",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "tailwind-merge": "^3.7.3"
     },
     "devDependencies": {
+        "@playwright/test": "^1.66.1",
         "@tailwindcss/postcss": "^4.3.5",
         "@types/node": "^26.6.12",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "eslint": "^9.39.5",
         "eslint-config-next": "^16.5.3",
+        "openapi-typescript": "^7.13.0",
+        "prettier": "^3.10.3",
         "tailwindcss": "^4.3.5",
         "typescript": "^5.9.3"
     }
