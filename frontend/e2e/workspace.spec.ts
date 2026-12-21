@@ -12,6 +12,7 @@ async function capture(page: Page, label: string) {
   await page.screenshot({
     path: "../docs/screenshots/" + label + "-" + width + ".png",
     fullPage: true,
+    scale: "css",
   });
 }
 async function open(page: Page) {
