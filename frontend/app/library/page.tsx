@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef } from "react";
-import { upload, remove, explain, mock, type Doc } from "@/lib/api";
+import { upload, sharedDemo, remove, explain, mock, type Doc } from "@/lib/api";
 import { useReports } from "@/lib/reports";
 import {
   UploadCloud,
@@ -34,7 +34,13 @@ export default function Library() {
     }
   }
   async function discard(d: Doc) {
-    if (!confirm("Delete " + d.filename + " and its facts and history?"))
+    if (
+      !confirm(
+        sharedDemo(d.document_id)
+          ? "Remove the demo from this library?"
+          : "Delete " + d.filename + " and its facts and history?",
+      )
+    )
       return;
     setMessage("");
     try {
@@ -144,7 +150,10 @@ export default function Library() {
                 </div>
               )}
               <button
-                aria-label={"Delete " + d.filename}
+                aria-label={
+                  (sharedDemo(d.document_id) ? "Remove " : "Delete ") +
+                  d.filename
+                }
                 onClick={() => discard(d)}
               >
                 <Trash2 size={17} />

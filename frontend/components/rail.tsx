@@ -11,6 +11,7 @@ import {
   Sun,
   BookOpenCheck,
 } from "lucide-react";
+import { isWaking, subscribeWake } from "@/lib/readiness";
 import { storage } from "@/lib/api";
 const pages = [
   ["Ask", "/", MessageSquareText],
@@ -45,6 +46,14 @@ export function Footer() {
       <p>Answers are checked against the filing. Not investment advice.</p>
     </footer>
   );
+}
+export function WakeNotice() {
+  const waking = useSyncExternalStore(subscribeWake, isWaking, () => false);
+  return waking ? (
+    <p role="status" className="wakeNotice">
+      The backend is waking up, this can take up to a minute
+    </p>
+  ) : null;
 }
 export default function Rail() {
   const path = usePathname();
