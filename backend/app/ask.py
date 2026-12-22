@@ -16,10 +16,10 @@ from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
-from .documents import DB, Problem, SessionID, owned
+from .documents import DB, Problem, SessionID, owned, readable
 from .metrics import normalize, taxonomy
 from .models import Document, Fact, QueryTrace
-from .pipeline import UploadError, session_key
+from .pipeline import UploadError
 from .question_parser.llm import LLMParser, configuration
 from .question_parser.rules import LATEST, Catalog, Parsed
 from .resolution import resolve
@@ -66,11 +66,7 @@ class Detail(Operand, Citation):
 @router.get("/facts/{fact_id}")
 def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
     fact = db.scalar(
-        select(Fact)
-        .join(Document)
-        .where(
-            Document.session_hash == session_key(session_id), Fact.fact_id == fact_id
-        )
+        select(Fact).join(Document).where(readable(session_id), Fact.fact_id == fact_id)
     )
     if not fact:
         raise UploadError(404, "not_found", "Fact not found.")
