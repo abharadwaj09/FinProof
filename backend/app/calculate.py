@@ -10,7 +10,8 @@ from .calculation_engine.parser import Call, ProgramError, parse
 from .config import calculation_depth
 from .documents import DB, Problem, SessionID, owned
 from .models import Document, Fact
-from .pipeline import UploadError, pdf_path
+from .pipeline import UploadError
+from .storage import pdf_source
 from .verification.checks import Check, Sources, read_sources, status, verify
 
 
@@ -107,7 +108,7 @@ def execute(
     checks = verify(
         tree,
         facts,
-        pdf_path(document.document_id),
+        pdf_source(document.document_id),
         outcome.value if isinstance(outcome, evaluator.Result) else None,
         sources=sources,
         result_units=(outcome.result_type, outcome.unit)
@@ -192,7 +193,9 @@ def batch(body: Batch, session_id: SessionID, db: DB) -> list[Answer]:
         )
     facts = load_facts(doc, db, keys)
     sources = (
-        read_sources(pdf_path(doc.document_id), list(facts.values())) if facts else None
+        read_sources(pdf_source(doc.document_id), list(facts.values()))
+        if facts
+        else None
     )
     return [
         entry

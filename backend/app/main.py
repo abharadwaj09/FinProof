@@ -15,11 +15,13 @@ from .config import make_engine
 from .documents import router, upload_error
 from .pipeline import UploadError
 from .statements import router as statements
+from .storage import StorageError, storage_backend
 
 
 def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
+        storage_backend()  # Fail startup on invalid configuration.
         app.state.engine = make_engine()
         try:
             yield
@@ -44,6 +46,15 @@ def create_app() -> FastAPI:
     app.include_router(questions)
     app.include_router(statements)
     app.include_router(benchmark)
+
+    @app.exception_handler(StorageError)
+    async def unavailable(request: Request, exc: StorageError):
+        return upload_error(
+            request,
+            UploadError(
+                503, "storage_unavailable", "PDF storage is unavailable. Retry later."
+            ),
+        )
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):

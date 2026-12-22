@@ -13,5 +13,9 @@ def migrate(**kwargs):
 if context.is_offline_mode():
     migrate(url=database_url(), literal_binds=True)
 else:
-    with make_engine().connect() as connection:
-        migrate(connection=connection)
+    engine = make_engine()
+    try:
+        with engine.connect() as connection:
+            migrate(connection=connection)
+    finally:
+        engine.dispose()

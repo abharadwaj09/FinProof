@@ -6,6 +6,7 @@ run:
 	cd backend && alembic upgrade head
 	@set -e; cd backend; uvicorn app.main:create_app --factory --reload & api=$$!; \
 	trap 'kill "$$api" 2>/dev/null || true' EXIT; \
+	unset DATABASE_URL SUPABASE_URL SUPABASE_SERVICE_KEY SUPABASE_BUCKET LLM_API_KEY; \
 	cd ../frontend; npm run dev
 
 test:

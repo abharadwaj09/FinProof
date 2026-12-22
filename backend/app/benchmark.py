@@ -120,6 +120,10 @@ def results(session_id: SessionID) -> list[SummaryRun]:
 
 def local_worker():
     env = {**os.environ, "LLM_API_KEY": "", "LLM_MODEL": "", "LLM_PROVIDER": ""}
+    env["STORAGE_BACKEND"] = "local"
+    env["DATABASE_URL"] = "sqlite://"
+    for key in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "SUPABASE_BUCKET"):
+        env[key] = ""
     subprocess.run(
         [sys.executable, "-m", "evaluation.custom_tests.run"],
         cwd=ROOT,

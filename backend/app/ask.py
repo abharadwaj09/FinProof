@@ -19,10 +19,11 @@ from .calculation_engine.evaluator import Failure, operand
 from .documents import DB, Problem, SessionID, owned
 from .metrics import normalize, taxonomy
 from .models import Document, Fact, QueryTrace
-from .pipeline import UploadError, pdf_path, session_key
+from .pipeline import UploadError, session_key
 from .question_parser.llm import LLMParser, configuration
 from .question_parser.rules import LATEST, Catalog, Parsed
 from .resolution import resolve
+from .storage import pdf_source
 from .verification.checks import Check, verify_lookup
 from .verification.question import question_check
 
@@ -139,7 +140,7 @@ class PlanCache:
 
 
 def lookup(fact):
-    checks = verify_lookup(fact, pdf_path(fact.document_id))
+    checks = verify_lookup(fact, pdf_source(fact.document_id))
     value = operand(fact)
     verified = all(c.passed for c in checks) and not isinstance(value, Failure)
     result = None

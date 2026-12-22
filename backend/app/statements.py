@@ -11,7 +11,8 @@ from sqlalchemy import distinct, select
 from .calculate import Citation, Operand
 from .documents import DB, Owned, Problem
 from .models import Fact
-from .pipeline import UploadError, pdf_path
+from .pipeline import UploadError
+from .storage import pdf_source
 from .verification.checks import Check, Sources, read_sources, verify_lookup
 
 router = APIRouter(tags=["Statements"])
@@ -50,7 +51,7 @@ class Statements(BaseModel):
 
 
 def make_cell(f: Fact, sources: Sources) -> Cell:
-    checks = verify_lookup(f, pdf_path(f.document_id), sources)
+    checks = verify_lookup(f, pdf_source(f.document_id), sources)
     verified = all(c.passed for c in checks)
     display = f.raw_text
     if f.fact_type == "per_share" and display.strip() not in {"—", "–", "-"}:
@@ -136,7 +137,7 @@ def facts(
     if mapped_only:
         query = query.where(Fact.metric_normalized.is_not(None))
     rows = list(db.scalars(query.order_by(Fact.pdf_page_index, Fact.row, Fact.col)))
-    sources = read_sources(pdf_path(doc.document_id), rows)
+    sources = read_sources(pdf_source(doc.document_id), rows)
     statements = []
     for kind, group in groupby(rows, key=lambda f: f.statement):
         sections = []

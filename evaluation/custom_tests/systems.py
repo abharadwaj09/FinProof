@@ -25,6 +25,7 @@ def finproof():
         os.environ.update(
             DATABASE_URL=f"sqlite:///{tmp}/benchmark.db",
             UPLOAD_DIR=tmp,
+            STORAGE_BACKEND="local",
             LLM_API_KEY="",
             LLM_PROVIDER="",
             LLM_MODEL="",

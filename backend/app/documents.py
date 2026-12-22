@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -15,7 +16,8 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from .models import Document, Fact, FactRelation, QueryTrace
-from .pipeline import UploadError, pdf_path, process, register, session_key
+from .pipeline import UploadError, process, register, session_key
+from .storage import pdf_source, storage_backend
 
 
 class Problem(BaseModel):
@@ -117,6 +119,14 @@ def status(doc: Owned):
     return doc
 
 
+def owned_pdf(doc: Owned):
+    try:
+        with pdf_source(doc.document_id) as path:
+            yield path
+    except FileNotFoundError as exc:
+        raise UploadError(404, "not_found", "PDF not found.") from exc
+
+
 @router.get(
     "/{document_id}/pdf",
     response_class=FileResponse,
@@ -129,10 +139,7 @@ def status(doc: Owned):
         },
     },
 )
-def pdf(doc: Owned):
-    path = pdf_path(doc.document_id)
-    if not path.is_file():
-        raise UploadError(404, "not_found", "PDF not found.")
+def pdf(doc: Owned, path: Annotated[Path, Depends(owned_pdf)]):
     return FileResponse(
         path,
         media_type="application/pdf",
@@ -175,5 +182,5 @@ def remove(doc: Owned, db: DB):
         db.execute(delete(Fact).where(Fact.document_id == key))
     db.delete(doc)
     db.flush()
-    pdf_path(key).unlink(missing_ok=True)
+    storage_backend().delete(key)
     db.commit()

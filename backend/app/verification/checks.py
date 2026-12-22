@@ -2,6 +2,7 @@
 
 import re
 from collections import defaultdict
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -35,10 +36,11 @@ class Sources:
         return Check("source_text", True, f"Matched {len(rows)} PDF cells.")
 
 
+PDFSource = Path | AbstractContextManager[Path]
 PDF_ERRORS = (OSError, RuntimeError, ValueError, TypeError, IndexError, AssertionError)
 
 
-def read_sources(path: Path, rows: list[Fact]) -> Sources:
+def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
     """Read each referenced page once per request, keeping failures cell-local."""
     grouped = defaultdict(list)
     unreadable = "PDF or page could not be read."
@@ -47,7 +49,8 @@ def read_sources(path: Path, rows: list[Fact]) -> Sources:
     for f in rows:
         grouped[f.pdf_page_index].append(f)
     try:
-        with _pdf_lock, pymupdf.open(path) as pdf:
+        source = nullcontext(path) if isinstance(path, Path) else path
+        with source as local, _pdf_lock, pymupdf.open(local) as pdf:
             for index, cells in grouped.items():
                 if not 0 <= index < pdf.page_count:
                     continue
@@ -204,7 +207,7 @@ def expected_units(dimension):
 def verify(
     tree: Call,
     facts: dict[str, Fact],
-    path: Path,
+    path: PDFSource,
     result: Decimal | None,
     *,
     sources: Sources | None = None,
@@ -308,7 +311,7 @@ def status(checks: list[Check]) -> str:
 
 
 def verify_lookup(
-    fact: Fact, path: Path, sources: Sources | None = None
+    fact: Fact, path: PDFSource, sources: Sources | None = None
 ) -> list[Check]:
     """Verify a single source without fabricating a binary calculation."""
     evidence = sources or read_sources(path, [fact])
