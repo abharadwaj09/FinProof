@@ -1,13 +1,15 @@
 # FinProof AI
 
-An AI financial analyst that answers questions about annual reports, computes reproducible calculations, and shows the exact page and figure behind every number.
+FinProof answers questions about annual reports, computes results from extracted
+figures and links each figure to its place in the PDF.
 
-Phase 7 adds the [Benchmark Lab](docs/benchmark.md) to the Apple demo.
-FinProof connects Library, Analyst and Statements to the extraction, question and
-verification APIs. Parsing is rule-based by default. Provider adapters
-have been tested with mocks. See
-[the API contract](docs/api_contract.md) for implemented and proposed routes and
-[the design notes](docs/DESIGN.md) for the approved palette and typography.
+[Live app](https://frontend.example.invalid) · [API health](https://backend.example.invalid/health)
+(both links are placeholders) · [Deploy](docs/deployment.md) · [Run locally](#local-setup)
+
+**[Benchmark](docs/benchmark.md)** — 22 of 24 numerical on the pre-registered v2 set (frozen before implementation, written and seen by the developer).
+The v1 results were tuned on v1. These results cover a single Apple filing.
+LLM baselines A and B were not run. Parsing defaults to rules. Provider
+adapters have been tested with mocks.
 
 ## Local setup
 
@@ -41,7 +43,7 @@ check the API with `curl -fsS http://localhost:8000/health`. Expect
 ## Follow a figure to the filing
 
 Open [Library](http://localhost:3000/library) and choose **Load the Apple
-demo**. This uploads the bundled report into your browser session. Once
+demo**. This selects the read-only seed when available. Local development can also upload the bundled filing into your session. Once
 ready, choose **Open in Analyst** and ask “What were total assets in
 FY2026?” Select the figure to open PDF page 37 (printed page 34). Use
 the tabs below the PDF to inspect the raw text, calculation and checks.
@@ -55,7 +57,7 @@ The public demo PDF and matching PDF.js module and worker are copied
 into frontend/public before development and production builds.
 Only the bundled example is public. Uploaded documents use the API.
 
-Configure `CORS_ORIGINS` in the backend environment as an explicit
+Configure `ALLOWED_ORIGINS` in the backend environment as an explicit
 comma-separated list, for example `https://app.example.com`. For Next,
 export `NEXT_PUBLIC_API_URL` before startup or build, or set it in
 `frontend/.env.local`. It defaults to `http://127.0.0.1:8000`.
@@ -125,12 +127,12 @@ Tests migrate a temporary SQLite database. The sample filing is at
 ## Demo and uploads
 
 Run `make seed-demo` from the root to apply migrations and index the
-bundled filing in the shared demo session. Run `make run` and use a
+bundled filing as a shared read-only demo. Run `make run` and use a
 second terminal to list it or upload a copy to a fresh session.
 
 ```sh
-curl -fsS -H 'X-Session-Id: demo' http://localhost:8000/documents
 session=$(python3 -c 'import uuid; print(uuid.uuid4())')
+curl -fsS -H "X-Session-Id: $session" http://localhost:8000/documents/demo
 curl -fsS -H "X-Session-Id: $session" -F file=@datasets/reports/apple-10k.pdf \
   -F 'company=Apple Inc.' http://localhost:8000/documents
 ```

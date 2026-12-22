@@ -124,4 +124,3 @@ ALTER TABLE alembic_version ENABLE ROW LEVEL SECURITY;
 UPDATE alembic_version SET version_num='c092bb713dd0' WHERE alembic_version.version_num = 'ba042b22f311';
 
 COMMIT;
-
