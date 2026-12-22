@@ -9,6 +9,7 @@ RUN --mount=type=secret,id=public_ca,target=/run/ca.pem \
  && useradd --create-home --uid 10001 finproof
 COPY backend/app backend/app
 COPY evaluation/custom_tests evaluation/custom_tests
+RUN chmod -R a+rX backend/app evaluation/custom_tests
 COPY --chown=finproof evaluation/results evaluation/results
 WORKDIR /srv/backend
 USER finproof
