@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
-from .documents import DB, Problem, SessionID, owned
+from .documents import DB, Problem, SessionID, owned, readable
 from .metrics import normalize, taxonomy
 from .models import Document, Fact, QueryTrace
 from .pipeline import UploadError, session_key
@@ -66,11 +66,7 @@ class Detail(Operand, Citation):
 @router.get("/facts/{fact_id}")
 def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
     fact = db.scalar(
-        select(Fact)
-        .join(Document)
-        .where(
-            Document.session_hash == session_key(session_id), Fact.fact_id == fact_id
-        )
+        select(Fact).join(Document).where(readable(session_id), Fact.fact_id == fact_id)
     )
     if not fact:
         raise UploadError(404, "not_found", "Fact not found.")
@@ -82,14 +78,14 @@ class PlanCache:
         self.entries = OrderedDict()
         self.lock = Lock()
 
-    def get_plan(self, doc, question, rows):
+    def get_plan(self, doc, question, rows, requester=None):
         # Include the resolution metadata to invalidate after re-extraction.
         index = tuple(
             (f.fact_id, f.company, f.metric_normalized, f.period, f.statement, f.scope)
             for f in rows
         )
         key = (
-            doc.session_hash,
+            requester or doc.session_hash,
             doc.document_id,
             doc.sha256,
             TAXONOMY_VERSION,
@@ -268,7 +264,9 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             .order_by(Fact.fact_id)
         )
     )
-    parsed, plan, trace = request.app.state.plan_cache.get_plan(doc, question, rows)
+    parsed, plan, trace = request.app.state.plan_cache.get_plan(
+        doc, question, rows, session_key(session_id)
+    )
     match = (
         None
         if plan.clarification

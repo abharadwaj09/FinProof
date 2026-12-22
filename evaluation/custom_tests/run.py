@@ -40,7 +40,8 @@ def record(system, ask, questions, parser, model=None, retrieval=None):
         "parser": parser,
         "model": model,
         "retrieval": retrieval,
-        "git_commit": subprocess.check_output(
+        "git_commit": os.getenv("RENDER_GIT_COMMIT")
+        or subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip(),
         "timestamp": stamp.isoformat(),

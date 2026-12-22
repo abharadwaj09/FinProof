@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from .models import Document, Fact, FactRelation, QueryTrace
 from .pipeline import UploadError, process, register, session_key
+from .seed import published
 from .storage import pdf_source, storage_backend
 
 
@@ -63,10 +65,26 @@ router = APIRouter(
 )
 
 
+def readable(session_id: str):
+    return or_(Document.session_hash == session_key(session_id), published())
+
+
+@router.get("/demo", response_model=Summary | None, responses={503: {"model": Problem}})
+def demo(session_id: SessionID, db: DB):
+    doc = db.scalar(select(Document).where(published()))
+    if doc is None and os.getenv("STORAGE_BACKEND") == "supabase":
+        raise UploadError(
+            503,
+            "demo_unavailable",
+            "The Apple demo has not been seeded. Upload a report or ask the operator to run seed_demo.py.",
+        )
+    return doc
+
+
 def owned(document_id: str, session_id: SessionID, db: DB) -> Document:
     doc = db.scalar(
-        select(Document).filter_by(
-            document_id=document_id, session_hash=session_key(session_id)
+        select(Document).where(
+            Document.document_id == document_id, readable(session_id)
         )
     )
     if doc is None:
@@ -167,7 +185,9 @@ def references(result: dict, document_id: str, facts: set[str]) -> bool:
 
 
 @router.delete("/{document_id}", status_code=204, responses=missing)
-def remove(doc: Owned, db: DB):
+def remove(doc: Owned, db: DB, session_id: SessionID):
+    if doc.session_hash != session_key(session_id):
+        raise UploadError(404, "not_found", "Document not found.")
     key = doc.document_id
     ids = set(db.scalars(select(Fact.fact_id).where(Fact.document_id == key)))
     for trace in db.scalars(select(QueryTrace)):

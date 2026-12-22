@@ -160,8 +160,8 @@ def process(engine: Engine, document_id: str) -> None:
             if advance("processing", status="extracting", progress=80):
                 stage = "extracting"
                 index_statements(engine, document_id, pdf, pages)
-    except Exception:
-        logger.exception("Indexing failed for %s", document_id)
+    except Exception:  # noqa: BLE001 - untrusted PDF failures must not leak tracebacks
+        logger.error("PDF indexing failed")
         advance(
             stage,
             status="failed",

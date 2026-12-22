@@ -6,6 +6,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from .ask import PlanCache
 from .ask import router as questions
@@ -14,6 +15,7 @@ from .calculate import router as calculations
 from .config import make_engine
 from .documents import router, upload_error
 from .pipeline import UploadError
+from .security import Guard
 from .statements import router as statements
 from .storage import StorageError, storage_backend
 
@@ -29,7 +31,11 @@ def create_app() -> FastAPI:
             app.state.engine.dispose()
 
     app = FastAPI(title="FinProof", lifespan=lifespan)
-    origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    app.add_middleware(Guard)
+    origins = os.getenv(
+        "ALLOWED_ORIGINS",
+        os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"),
+    )
     allowed = [s.strip() for s in origins.split(",") if s.strip()]
     if "*" in allowed:
         raise ValueError("Specify explicit CORS origins")
@@ -74,8 +80,17 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     def health():
-        with app.state.engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
+        return {"status": "ok"}
+
+    @app.get("/health/ready", responses={503: {"description": "Database unavailable"}})
+    def ready():
+        try:
+            with app.state.engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+        except (SQLAlchemyError, RuntimeError, OSError):
+            raise UploadError(
+                503, "database_unavailable", "Database unavailable. Retry later."
+            ) from None
         return {"status": "ok"}
 
     return app

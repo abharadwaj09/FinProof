@@ -10,6 +10,33 @@ if (
   );
 }
 export default {
+  async headers() {
+    const origin = new URL(api || "http://127.0.0.1:8000").origin;
+    const dev = process.env.NODE_ENV === "development";
+    const policy = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "form-action 'self'",
+      "img-src 'self' blob: data:",
+      "worker-src 'self' blob:",
+      "style-src 'self' 'unsafe-inline'",
+      "script-src 'self' 'unsafe-inline'" + (dev ? " 'unsafe-eval'" : ""),
+      "connect-src 'self' " + origin + (dev ? " ws: wss:" : ""),
+    ].join("; ");
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "Content-Security-Policy", value: policy },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
+  },
   devIndicators: false,
   outputFileTracingRoot: fileURLToPath(new URL("..", import.meta.url)),
   outputFileTracingIncludes: {

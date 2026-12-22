@@ -1,5 +1,5 @@
 import localFont from "next/font/local";
-import Rail, { Footer } from "@/components/rail";
+import Rail, { Footer, WakeNotice } from "@/components/rail";
 import "./globals.css";
 import "./workspace.css";
 
@@ -33,6 +33,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           }}
         />
         <Rail />
+        <WakeNotice />
         <main className="workspace w-full min-w-0">{children}</main>
         <Footer />
       </body>

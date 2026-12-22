@@ -1,0 +1,17 @@
+**
+!backend/
+!backend/app/
+!backend/app/**
+!backend/requirements.txt
+!evaluation/
+!evaluation/custom_tests/
+!evaluation/custom_tests/**
+!evaluation/results/
+!evaluation/results/*.json
+**/__pycache__
+**/.env*
+**/*.db*
+**/*.sqlite*
+**/*.pdf
+**/node_modules
+**/uploads

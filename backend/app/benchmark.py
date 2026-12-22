@@ -12,8 +12,10 @@ from time import monotonic
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
-from .documents import SessionID
+from .documents import DB, SessionID, demo
 from .pipeline import UploadError
+from .seed import REPORT
+from .storage import pdf_source
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "evaluation/results"
@@ -118,8 +120,9 @@ def results(session_id: SessionID) -> list[SummaryRun]:
     return latest()
 
 
-def local_worker():
+def local_worker(path=REPORT):
     env = {**os.environ, "LLM_API_KEY": "", "LLM_MODEL": "", "LLM_PROVIDER": ""}
+    env["BENCHMARK_PDF"] = str(path)
     env["STORAGE_BACKEND"] = "local"
     env["DATABASE_URL"] = "sqlite://"
     for key in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "SUPABASE_BUCKET"):
@@ -130,11 +133,12 @@ def local_worker():
         env=env,
         check=True,
         timeout=120,
+        stderr=subprocess.DEVNULL,
     )
 
 
 @router.post("/run")
-def run(body: Demo, session_id: SessionID) -> list[SummaryRun]:
+def run(body: Demo, session_id: SessionID, db: DB) -> list[SummaryRun]:
     global next_run
     if not lock.acquire(blocking=False):
         raise UploadError(429, "busy", "A demo run is already in progress.")
@@ -145,10 +149,19 @@ def run(body: Demo, session_id: SessionID) -> list[SummaryRun]:
             )
         next_run = monotonic() + 60
         try:
-            local_worker()
+            if REPORT.is_file():
+                local_worker()
+            else:
+                doc = demo(session_id, db)
+                if doc is None:
+                    raise UploadError(
+                        503, "demo_unavailable", "Seed the Apple demo first."
+                    )
+                with pdf_source(doc.document_id) as path:
+                    local_worker(path)
         except (subprocess.SubprocessError, OSError) as exc:
             raise UploadError(
-                503, "run_failed", "Demo run failed. Check the server log and retry."
+                503, "run_failed", "Demo run failed. Check the Apple seed and retry."
             ) from exc
         return latest()
     finally:

@@ -1,3 +1,4 @@
+import { ready } from "./readiness";
 import type { components } from "./schema";
 type Schemas = components["schemas"];
 export type Doc = Schemas["Summary"];
@@ -31,6 +32,7 @@ export function explain(e: unknown) {
   return e instanceof Error ? e.message : "Request failed. Try again.";
 }
 async function request(path: string, options: RequestInit = {}) {
+  await ready(base);
   const headers = new Headers(options.headers);
   headers.set("X-Session-Id", session());
   const response = await fetch(base + path, {
@@ -68,15 +70,24 @@ const demo: Doc = {
 };
 export async function documents(): Promise<Doc[]> {
   if (mock) return localStorage.getItem(demoKey) ? [demo] : [];
-  return (await request("/documents")).json();
+  const [list, shared]: [Doc[], Doc | null] = await Promise.all([
+    request("/documents").then((r) => r.json()),
+    localStorage.getItem(demoKey)
+      ? request("/documents/demo").then((r) => r.json())
+      : null,
+  ]);
+  return shared ? [...list, shared] : list;
 }
 export async function stage(id: string): Promise<Stage> {
   return (
     await request("/documents/" + encodeURIComponent(id) + "/status")
   ).json();
 }
+export function sharedDemo(id: string) {
+  return !mock && localStorage.getItem(demoKey) === id;
+}
 export async function remove(id: string) {
-  if (mock) localStorage.removeItem(demoKey);
+  if (mock || sharedDemo(id)) localStorage.removeItem(demoKey);
   else
     await request("/documents/" + encodeURIComponent(id), { method: "DELETE" });
   sessionStorage.removeItem(storage + ".history." + id);
@@ -90,6 +101,11 @@ export async function upload(file?: File): Promise<Doc> {
   const form = new FormData();
   if (file) form.append("file", file);
   else {
+    const seeded: Doc | null = await (await request("/documents/demo")).json();
+    if (seeded) {
+      localStorage.setItem(demoKey, seeded.document_id);
+      return seeded;
+    }
     const res = await fetch(demoFile);
     if (!res.ok) throw Error("Apple demo unavailable. Try uploading a report.");
     form.append("file", await res.blob(), demo.filename);
@@ -135,16 +151,22 @@ export async function ask(
 export type Cell = Schemas["Cell"];
 export type LineItem = Schemas["Line"];
 export type Calculation = Schemas["Answer"];
-export type Filing = { data: Schemas["Statements"]; results: Calculation[] };
+export type Filing = {
+  data: Schemas["Statements"];
+  results: Calculation[];
+  pending?: boolean;
+};
 export async function statements(
   id: string,
   signal: AbortSignal,
+  onFacts: (data: Filing["data"]) => void,
 ): Promise<Filing> {
   if (mock)
     return (await import("../../docs/apple_statements.json")).default as Filing;
   const data: Schemas["Statements"] = await (
     await request("/documents/" + encodeURIComponent(id) + "/facts", { signal })
   ).json();
+  onFacts(data);
   const programs = data.statements.flatMap((s) =>
     s.sections.flatMap((section) =>
       section.rows.flatMap((row) =>
