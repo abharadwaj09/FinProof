@@ -151,16 +151,22 @@ export async function ask(
 export type Cell = Schemas["Cell"];
 export type LineItem = Schemas["Line"];
 export type Calculation = Schemas["Answer"];
-export type Filing = { data: Schemas["Statements"]; results: Calculation[] };
+export type Filing = {
+  data: Schemas["Statements"];
+  results: Calculation[];
+  pending?: boolean;
+};
 export async function statements(
   id: string,
   signal: AbortSignal,
+  onFacts: (data: Filing["data"]) => void,
 ): Promise<Filing> {
   if (mock)
     return (await import("../../docs/apple_statements.json")).default as Filing;
   const data: Schemas["Statements"] = await (
     await request("/documents/" + encodeURIComponent(id) + "/facts", { signal })
   ).json();
+  onFacts(data);
   const programs = data.statements.flatMap((s) =>
     s.sections.flatMap((section) =>
       section.rows.flatMap((row) =>

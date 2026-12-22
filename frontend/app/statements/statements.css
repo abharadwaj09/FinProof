@@ -352,3 +352,19 @@
     width: 38vw;
   }
 }
+
+.chartSpace {
+  min-height: 332px;
+  background: var(--surface);
+  padding: 20px;
+  color: var(--slate);
+}
+@media (max-width: 1050px) {
+  .chartSpace {
+    min-height: 551px;
+  }
+}
+.statements .skeleton {
+  margin: 0;
+  min-height: 85dvh;
+}

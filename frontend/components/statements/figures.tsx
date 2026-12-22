@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { CheckCircle2, TriangleAlert, CircleMinus } from "lucide-react";
 import type { Cell, Calculation, LineItem } from "@/lib/api";
 import type { Selection } from "@/components/trail";
@@ -75,12 +76,15 @@ export function Percentage({
     </NumberChip>
   );
 }
+const TableFigure = memo(Figure);
 export function StatementRow({
+  pending,
   line,
   years,
   choose,
   results,
 }: {
+  pending?: boolean;
   line: LineItem;
   years: string[];
   choose: Choose;
@@ -110,14 +114,16 @@ export function StatementRow({
       </th>
       {years.map((year) => (
         <td key={year} data-year={year}>
-          <Figure
+          <TableFigure
             cell={line.cells.find((c) => c.period === year)}
             choose={choose}
           />
         </td>
       ))}
       <td>
-        {line.change_program ? (
+        {line.change_program && pending ? (
+          <span className="absent">Checking…</span>
+        ) : line.change_program ? (
           <Percentage
             result={results.get(line.change_program)}
             choose={choose}

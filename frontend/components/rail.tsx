@@ -76,6 +76,7 @@ export default function Rail() {
         {pages.map(([title, url, Icon]) => (
           <Link
             key={url}
+            prefetch={false}
             href={url}
             aria-current={
               (path === "/analyst" ? "/" : path) === url ? "page" : undefined

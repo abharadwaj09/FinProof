@@ -1,13 +1,29 @@
 "use client";
-import { useState, useEffect } from "react";
+import { startTransition, useState, useEffect } from "react";
 import { FileText } from "lucide-react";
 import { statements, explain, mock, type Doc, type Filing } from "@/lib/api";
 import { useReports } from "@/lib/reports";
-import { Source, type Selection } from "@/components/trail";
+import dynamic from "next/dynamic";
+import type { Selection } from "@/components/trail";
 import { StatementRow } from "@/components/statements/figures";
-import { Charts } from "@/components/statements/charts";
+
 import { EmptyState } from "@/components/evidence";
 import "./statements.css";
+
+const Source = dynamic(() =>
+  import("@/components/trail").then((m) => m.Source),
+);
+function PendingCharts() {
+  return (
+    <div role="status" className="chartSpace">
+      Checking chart figures…
+    </div>
+  );
+}
+const Charts = dynamic(
+  () => import("@/components/statements/charts").then((m) => m.Charts),
+  { loading: PendingCharts },
+);
 
 const tabs = [
   ["income", "Income statement"],
@@ -23,9 +39,14 @@ function Report({ doc }: { doc: Doc }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    statements(doc.document_id, controller.signal)
+    // Download the chart code alongside the facts. Keep PDF controls off the critical path.
+    void import("@/components/statements/charts");
+    statements(doc.document_id, controller.signal, (data) => {
+      if (!controller.signal.aborted)
+        setFiling({ data, results: [], pending: true });
+    })
       .then((data) => {
-        if (!controller.signal.aborted) setFiling(data);
+        if (!controller.signal.aborted) startTransition(() => setFiling(data));
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(explain(e));
@@ -105,14 +126,18 @@ function Report({ doc }: { doc: Doc }) {
           />
         ) : (
           <>
-            <Charts
-              kind={kind}
-              sections={statement.sections}
-              years={years}
-              results={answers}
-              margins={data.margins}
-              choose={choose}
-            />
+            {filing.pending ? (
+              kind === "income" && <PendingCharts />
+            ) : (
+              <Charts
+                kind={kind}
+                sections={statement.sections}
+                years={years}
+                results={answers}
+                margins={data.margins}
+                choose={choose}
+              />
+            )}
             <h2>{title}</h2>
             <p className="sub">
               USD millions, except per-share amounts and shares (in thousands)
@@ -159,6 +184,7 @@ function Report({ doc }: { doc: Doc }) {
                       {s.rows.map((line, j) => (
                         <StatementRow
                           key={j}
+                          pending={filing.pending}
                           line={line}
                           years={years}
                           results={answers}
@@ -221,7 +247,9 @@ export default function Statements() {
           {error} <button onClick={reload}>Retry</button>
         </p>
       ) : !docs ? (
-        <p role="status">Loading reports…</p>
+        <div className="skeleton" role="status">
+          Loading reports…
+        </div>
       ) : current?.status === "ready" ? (
         <Report key={current.document_id} doc={current} />
       ) : (
