@@ -5,9 +5,9 @@ from collections import OrderedDict
 from ipaddress import ip_address
 from time import monotonic
 
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.middleware.gzip import GZipMiddleware
 
 from .config import max_upload_bytes
 

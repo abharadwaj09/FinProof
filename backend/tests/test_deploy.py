@@ -1,7 +1,8 @@
 import pytest
+
+from app.config import max_upload_bytes
 from app.main import create_app
 from app.security import LIMITS
-from app.config import max_upload_bytes
 
 
 def test_probes(client, monkeypatch):
@@ -41,11 +42,13 @@ def test_deploy_bounds(monkeypatch):
 
 
 def test_seed_twice(client, monkeypatch, capsys):
-    import httpx
     import runpy
     from pathlib import Path
+
+    import httpx
     from sqlalchemy.orm import Session
-    from app.models import Fact, Document
+
+    from app.models import Document, Fact
     from app.seed import REPORT
 
     script = Path(__file__).resolve().parents[2] / "scripts/seed_demo.py"
@@ -94,3 +97,44 @@ def test_seed_twice(client, monkeypatch, capsys):
     assert client.get(f"/documents/{key}/pdf", headers=headers).content == uploads[0]
     assert client.get("/facts/" + next(iter(ids)), headers=headers).status_code == 200
     assert client.get("/documents", headers=headers).json() == []
+    body = {
+        "document_id": key,
+        "question": "What was Apple's operating margin for FY2026?",
+    }
+    for reader, hit in [("one", False), ("one", True), ("two", False)]:
+        answer = client.post("/ask", headers={"X-Session-Id": reader}, json=body).json()
+        assert answer["cache_hit"] is hit
+        assert answer["status"] == "verified" and "33.01%" in answer["answer"]
+
+
+def test_smoke_deletes_even_on_bad_readback(monkeypatch, capsys):
+    import httpx
+
+    from scripts.smoke_deployed import smoke
+
+    deleted = False
+
+    def respond(request):
+        nonlocal deleted
+        path = request.url.path
+        if path == "/documents":
+            return httpx.Response(202, json={"document_id": "temp"})
+        if request.method == "DELETE":
+            deleted = True
+            return httpx.Response(204)
+        if deleted:
+            return httpx.Response(404)
+        if path.endswith("/status"):
+            return httpx.Response(200, json={"stage": "ready"})
+        return httpx.Response(200, text="unexpected sensitive response")
+
+    monkeypatch.setattr(
+        httpx, "get", lambda *a, **kw: httpx.Response(200, text="FinProof")
+    )
+    with httpx.Client(
+        base_url="https://fake.example", transport=httpx.MockTransport(respond)
+    ) as api:
+        assert smoke(api, "https://frontend.example") == 1
+    output = capsys.readouterr().out
+    assert deleted and "FAIL Read back" in output and "PASS Confirm removal" in output
+    assert "sensitive" not in output

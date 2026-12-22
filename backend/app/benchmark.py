@@ -13,9 +13,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
 from .documents import DB, SessionID, demo
-from .storage import pdf_source
-from .seed import REPORT
 from .pipeline import UploadError
+from .seed import REPORT
+from .storage import pdf_source
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "evaluation/results"

@@ -6,6 +6,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from .ask import PlanCache
 from .ask import router as questions
@@ -86,7 +87,7 @@ def create_app() -> FastAPI:
         try:
             with app.state.engine.connect() as connection:
                 connection.execute(text("SELECT 1"))
-        except Exception:
+        except (SQLAlchemyError, RuntimeError, OSError):
             raise UploadError(
                 503, "database_unavailable", "Database unavailable. Retry later."
             ) from None

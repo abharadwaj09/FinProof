@@ -31,7 +31,7 @@ test("readiness times out with an actionable message", async ({ page }) => {
   await page.goto("/library");
   await expect(page.locator(".wakeNotice")).toBeVisible();
   await page.clock.fastForward(61000);
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.locator(".library").getByRole("alert")).toContainText(
     "did not respond within a minute",
   );
 });

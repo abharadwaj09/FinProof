@@ -21,7 +21,7 @@ def main():
         from app.seed import seed
 
         seed()
-    except Exception:
+    except Exception:  # noqa: BLE001 - redact database and provider errors
         print(
             "Seed failed. Check the session pooler, schema and private documents bucket."
         )

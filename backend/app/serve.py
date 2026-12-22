@@ -20,7 +20,7 @@ def main():
             access_log=False,
             log_config=None,
         )
-    except (Exception, SystemExit):
+    except (Exception, SystemExit):  # noqa: BLE001 - redact startup failures
         raise SystemExit(
             "API failed. Check backend configuration and service health."
         ) from None
