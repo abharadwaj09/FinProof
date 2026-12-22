@@ -57,6 +57,8 @@ def test_models(client):
         assert fact.bbox == [1, 2, 3, 4]
         assert db.query(FactRelation).one().target_id == "b"
         assert db.query(QueryTrace).one().result == {"operands": ["a"]}
+        if client.app.state.engine.dialect.name == "postgresql":
+            prove_anon_is_denied(client.app.state.engine)
         fact.pdf_page_index = -1
         with pytest.raises(IntegrityError):
             db.flush()
@@ -64,3 +66,64 @@ def test_models(client):
         fact.document_id = "missing"
         with pytest.raises(IntegrityError):
             db.flush()
+
+
+def prove_anon_is_denied(engine):
+    from app.models import Base
+
+    tables = sorted([*Base.metadata.tables, "alembic_version"])
+    # All tables have rows from test_models. Grant ordinary read privileges
+    # in a rolled-back transaction so only RLS can account for zero rows.
+    with engine.connect() as conn:
+        schema = conn.scalar(text("SELECT current_schema()"))
+        assert schema.startswith("test_")
+        conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA {schema} TO anon")
+        for table in tables:
+            assert conn.scalar(text(f"SELECT count(*) FROM {table}")) > 0
+            assert not conn.scalar(
+                text(
+                    "SELECT count(*) FROM pg_policies WHERE schemaname=current_schema() AND tablename=:name"
+                ),
+                {"name": table},
+            )
+            conn.exec_driver_sql(f"GRANT SELECT ON {table} TO anon")
+        conn.exec_driver_sql("SET LOCAL ROLE anon")
+        assert conn.scalar(text("SELECT current_user")) == "anon"
+        for table in tables:
+            assert conn.scalar(
+                text("SELECT row_security_active(:name)"), {"name": table}
+            )
+            assert conn.scalar(text(f"SELECT count(*) FROM {table}")) == 0
+            print(f"{table}: RLS active, no policies, anon sees 0 rows")
+
+
+def test_migration_roundtrip(database_target):
+    from alembic import command
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import inspect
+    from app.config import make_engine
+
+    cfg = Config("alembic.ini")
+    revisions = list(reversed(list(ScriptDirectory.from_config(cfg).walk_revisions())))
+    engine = make_engine()
+    try:
+        for revision in revisions:
+            command.upgrade(cfg, revision.revision)
+            with engine.connect() as conn:
+                assert (
+                    conn.scalar(text("SELECT version_num FROM alembic_version"))
+                    == revision.revision
+                )
+            print(engine.dialect.name, "up", revision.revision)
+        for revision in reversed(revisions):
+            command.downgrade(cfg, revision.down_revision or "base")
+            with engine.connect() as conn:
+                assert (
+                    conn.scalar(text("SELECT version_num FROM alembic_version"))
+                    == revision.down_revision
+                )
+            print(engine.dialect.name, "down", revision.revision)
+        assert set(inspect(engine).get_table_names()) == {"alembic_version"}
+    finally:
+        engine.dispose()

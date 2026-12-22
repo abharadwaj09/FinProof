@@ -8,11 +8,15 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 
 def database_url():
-    return os.getenv("DATABASE_URL", "sqlite:///./finproof.db")
+    url = os.getenv("DATABASE_URL", "sqlite:///./finproof.db")
+    for prefix in ("postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    return url
 
 
 def make_engine():
-    engine = create_engine(database_url())
+    engine = create_engine(database_url(), pool_pre_ping=True)
     if engine.dialect.name == "sqlite":
 
         @event.listens_for(engine, "connect")
