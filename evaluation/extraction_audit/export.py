@@ -17,8 +17,9 @@ from app.config import make_engine
 from app.extraction import index_statements
 from app.metrics import DASHES, parse_value
 from app.models import Document, Fact
-from app.pipeline import pdf_path, session_key
+from app.pipeline import session_key
 from app.seed import REPORT
+from app.storage import pdf_source
 from evaluation.extraction_audit.review import review
 from evaluation.extraction_audit.score import coverage
 
@@ -200,7 +201,7 @@ def main():
         if not doc or doc.status != "ready":
             parser.error("Choose a ready document or run make seed-demo")
         key = doc.document_id
-        with pymupdf.open(pdf_path(key)) as pdf:
+        with pdf_source(key) as path, pymupdf.open(path) as pdf:
             if args.reindex:
                 db.commit()
                 index_statements(engine, key, pdf, [p.get_text() for p in pdf])

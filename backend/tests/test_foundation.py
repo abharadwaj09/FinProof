@@ -102,6 +102,7 @@ def test_migration_roundtrip(database_target):
     from alembic.config import Config
     from alembic.script import ScriptDirectory
     from sqlalchemy import inspect
+
     from app.config import make_engine
 
     cfg = Config("alembic.ini")

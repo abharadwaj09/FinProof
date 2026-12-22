@@ -4,6 +4,7 @@ import hashlib
 import logging
 import re
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import BinaryIO
 from uuid import uuid4
@@ -16,6 +17,16 @@ from sqlalchemy.orm import Session
 from .config import max_upload_bytes, upload_dir
 from .extraction import index_statements
 from .models import Document
+from .storage import pdf_path, pdf_source, storage_backend
+
+__all__ = [
+    "UploadError",
+    "pdf_path",
+    "process",
+    "register",
+    "session_key",
+    "upload_dir",
+]
 
 # MuPDF does not support concurrent calls from multiple threads.
 _pdf_lock = Lock()
@@ -31,11 +42,6 @@ class UploadError(Exception):
 
 def session_key(session_id: str) -> str:
     return hashlib.sha256(session_id.encode()).hexdigest()
-
-
-def pdf_path(document_id: str) -> Path:
-    # Only server-generated UUIDs are used on disk.
-    return upload_dir() / f"{document_id}.pdf"
 
 
 def safe_name(filename: str) -> str:
@@ -100,15 +106,15 @@ def register(
         filename=safe_name(filename),
         company=company,
     )
-    path = pdf_path(doc.document_id)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
+    storage = storage_backend()
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "incoming.pdf"
         doc.sha256 = write_pdf(source, path)
         doc.page_count = validate_pdf(path)
         with Session(engine, expire_on_commit=False) as db:
             db.add(doc)
             try:
-                db.commit()
+                db.flush()
             except IntegrityError as exc:
                 db.rollback()
                 if (
@@ -120,12 +126,12 @@ def register(
                         409, "duplicate", "This PDF is already in your library."
                     ) from exc
                 raise
-    except FileExistsError:
-        # Exclusive creation failed, so the existing file is not ours.
-        raise
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise
+            storage.put(doc.document_id, path)
+            try:
+                db.commit()
+            except Exception:
+                storage.delete(doc.document_id)
+                raise
     return doc
 
 
@@ -144,7 +150,7 @@ def process(engine: Engine, document_id: str) -> None:
     try:
         stage = "processing"
         pages = []
-        with _pdf_lock, pymupdf.open(pdf_path(document_id)) as pdf:
+        with pdf_source(document_id) as path, _pdf_lock, pymupdf.open(path) as pdf:
             for page in pdf:
                 pages.append(page.get_text())
                 if len(pages) % 10 == 0 and not advance(

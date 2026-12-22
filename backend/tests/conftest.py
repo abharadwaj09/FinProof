@@ -22,6 +22,7 @@ def pytest_addoption(parser):
 def database_target(request, tmp_path, monkeypatch):
     monkeypatch.setenv("STORAGE_BACKEND", "local")
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path / "uploads"))
+    (tmp_path / "uploads").mkdir()
     monkeypatch.setenv("MAX_UPLOAD_BYTES", "1048576")
     if not request.config.getoption("--postgres"):
         monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")

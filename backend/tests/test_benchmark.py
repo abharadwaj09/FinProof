@@ -102,6 +102,7 @@ def test_local_only_rate_limit(client, monkeypatch, tmp_path):
     monkeypatch.setattr(benchmark, "RESULTS", tmp_path)
     monkeypatch.setattr(benchmark, "next_run", 0)
     monkeypatch.setenv("LLM_API_KEY", "test-only")
+    monkeypatch.setenv("SUPABASE_SERVICE_KEY", "mock-only")
     launch = Mock()
     monkeypatch.setattr(benchmark.subprocess, "run", launch)
 
@@ -117,6 +118,10 @@ def test_local_only_rate_limit(client, monkeypatch, tmp_path):
     assert post({}).status_code == 200
     assert post({}).status_code == 429
     launch.assert_called_once()
+    env = launch.call_args.kwargs["env"]
+    assert env["STORAGE_BACKEND"] == "local"
+    assert env["DATABASE_URL"] == "sqlite://"
+    assert not env["SUPABASE_SERVICE_KEY"]
     assert launch.call_args.args[0] == [
         sys.executable,
         "-m",
