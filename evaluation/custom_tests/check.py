@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 from decimal import Decimal
 from pathlib import Path
@@ -9,7 +10,9 @@ from pathlib import Path
 import pymupdf
 
 HERE = Path(__file__).resolve().parent
-PDF = HERE.parents[1] / "datasets/reports/apple-10k.pdf"
+PDF = Path(
+    os.getenv("BENCHMARK_PDF") or HERE.parents[1] / "datasets/reports/apple-10k.pdf"
+)
 KEY = HERE / "questions.jsonl"
 
 
