@@ -22,9 +22,10 @@ alembic upgrade head
 cd ..
 ```
 
-SQLite defaults to backend/finproof.db. For PostgreSQL, set DATABASE_URL
-in the root .env to a postgresql+psycopg URL for an existing database
-before migrating. Exported variables take precedence.
+Local development defaults to SQLite in `backend/finproof.db` and local
+PDF storage. For hosted PostgreSQL and private object storage, follow
+[Supabase setup and verification](docs/supabase.md). Inject credentials
+only into the backend host environment.
 
 ## Development
 
