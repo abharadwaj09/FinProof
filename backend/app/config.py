@@ -16,7 +16,7 @@ def database_url():
 
 
 def make_engine():
-    engine = create_engine(database_url(), pool_pre_ping=True)
+    engine = create_engine(database_url(), pool_pre_ping=True, hide_parameters=True)
     if engine.dialect.name == "sqlite":
 
         @event.listens_for(engine, "connect")
@@ -34,7 +34,7 @@ def max_upload_bytes() -> int:
     limit = int(os.getenv("MAX_UPLOAD_BYTES", "26214400"))
     if limit <= 0:
         raise ValueError("MAX_UPLOAD_BYTES must be positive")
-    return limit
+    return min(limit, 25 * 1024 * 1024)
 
 
 def calculation_depth() -> int:

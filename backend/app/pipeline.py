@@ -161,7 +161,7 @@ def process(engine: Engine, document_id: str) -> None:
                 stage = "extracting"
                 index_statements(engine, document_id, pdf, pages)
     except Exception:
-        logger.exception("Indexing failed for %s", document_id)
+        logger.error("PDF indexing failed")
         advance(
             stage,
             status="failed",
