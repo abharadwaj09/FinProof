@@ -15,3 +15,4 @@
 **/*.pdf
 **/node_modules
 **/uploads
+!datasets/reports/apple-10k.pdf
