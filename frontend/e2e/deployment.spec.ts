@@ -19,7 +19,7 @@ test("cold start retries readiness before loading the library", async ({
     "The backend is waking up, this can take up to a minute",
   );
   await expect(notice).toBeVisible();
-  await expect(page.getByText("Load the Apple demo")).toBeVisible();
+  await expect(page.getByText("Try the Apple sample")).toBeVisible();
   await expect(notice).toBeHidden();
   expect(count).toBe(2);
 });

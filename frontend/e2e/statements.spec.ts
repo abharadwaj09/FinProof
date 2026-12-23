@@ -27,7 +27,7 @@ for (const width of [1280, 375]) {
         throw Error("Individual calculation request");
     });
     await page.goto("/library");
-    await page.getByText("Load the Apple demo").click();
+    await page.getByText("Try the Apple sample").click();
     await expect(page.getByText("Ready", { exact: true })).toBeVisible({
       timeout: 45000,
     });

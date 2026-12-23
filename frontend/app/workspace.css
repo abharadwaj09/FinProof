@@ -663,3 +663,8 @@ body:has(.source[open]) {
   height: 32px;
   margin-top: 16px;
 }
+
+.analyst h1,
+.filing button {
+  overflow-wrap: anywhere;
+}

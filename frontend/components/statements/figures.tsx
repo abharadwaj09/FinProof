@@ -107,10 +107,19 @@ export function StatementRow({
         {!line.metric && <small>Unmapped</small>}
         {sample?.fact_type === "count" && (
           <small>
-            Shares ({sample.scale === 1000 ? "thousands" : "units"})
+            Shares (
+            {new Map([
+              [1, "units"],
+              [1000, "thousands"],
+              [1000000, "millions"],
+              [1000000000, "billions"],
+            ]).get(sample.scale) ?? "scale unclear"}
+            )
           </small>
         )}
-        {sample?.fact_type === "per_share" && <small>USD per share</small>}
+        {sample?.fact_type === "per_share" && (
+          <small>{sample.currency || "Currency unclear"} per share</small>
+        )}
       </th>
       {years.map((year) => (
         <td key={year} data-year={year}>

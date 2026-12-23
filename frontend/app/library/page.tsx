@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef } from "react";
 import { upload, sharedDemo, remove, explain, mock, type Doc } from "@/lib/api";
+import { noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
 import {
   UploadCloud,
@@ -73,7 +74,9 @@ export default function Library() {
         <UploadCloud size={35} strokeWidth={1.5} />
         <div>
           <h2>{busy ? "Uploading report…" : "Drop a PDF here"}</h2>
-          <p className="sub">Choose a report with selectable text.</p>
+          <p className="sub">
+            Choose a report with selectable text. Scanned PDFs aren’t supported.
+          </p>
         </div>
         <input
           hidden
@@ -95,9 +98,9 @@ export default function Library() {
           {error || message} {error && <button onClick={reload}>Retry</button>}
         </p>
       )}
-      {docs && !docs.some((d) => d.filename === "apple-10k.pdf") && (
+      {docs && !docs.some((d) => d.is_sample) && (
         <button className="demo" disabled={busy} onClick={() => add()}>
-          <BookOpen size={20} /> Load the Apple demo <ArrowRight size={16} />
+          <BookOpen size={20} /> Try the Apple sample <ArrowRight size={16} />
         </button>
       )}
       <section className="reports">
@@ -126,7 +129,11 @@ export default function Library() {
                   {d.page_count} pages{selected === id ? " · Selected" : ""}
                 </small>
               </button>
-              {ready ? (
+              {ready && d.has_facts === false ? (
+                <p role="status" className="sub">
+                  {noFigures}
+                </p>
+              ) : ready ? (
                 <>
                   <span className="ready">
                     <CheckCircle2 size={16} /> Ready
