@@ -36,6 +36,7 @@ class Status(BaseModel):
 
 
 class Summary(BaseModel):
+    form: str | None = None
     has_facts: bool | None = None
     is_sample: bool = False
     document_id: str
@@ -137,16 +138,19 @@ def documents(session_id: SessionID, db: DB):
         select(Fact.fact_id).where(Fact.document_id == Document.document_id).exists()
     )
     rows = db.execute(
-        select(Document, found).where(Document.session_hash == session_key(session_id))
+        select(Document, found, Document.statements[0]["form"].as_string()).where(
+            Document.session_hash == session_key(session_id)
+        )
     )
     return [
         Summary.model_validate(doc, from_attributes=True).model_copy(
             update={
+                "form": form,
                 "has_facts": has_facts if doc.status == "ready" else None,
                 "is_sample": doc.sha256 == DIGEST,
             }
         )
-        for doc, has_facts in rows
+        for doc, has_facts, form in rows
     ]
 
 

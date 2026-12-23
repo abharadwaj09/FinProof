@@ -212,7 +212,7 @@ function Chat({ doc }: { doc: Doc }) {
     return () => controller.abort();
   }, [doc.document_id]);
   const company = doc.company.trim().replace(/,? (inc\.?|corporation)$/i, "");
-  const subject = doc.is_sample ? "10-K" : "annual report";
+  const subject = doc.form || (doc.is_sample ? "10-K" : "annual report");
   const [question, edit] = useState("");
   const [history, setHistory] = useState<Entry[]>(() =>
     JSON.parse(
