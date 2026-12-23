@@ -27,7 +27,7 @@ from .storage import pdf_source
 from .verification.checks import Check, verify_lookup
 from .verification.question import question_check
 
-TAXONOMY_VERSION = "v3"
+TAXONOMY_VERSION = sha256(repr(taxonomy).encode()).hexdigest()
 PARSER_VERSION = "ask-v2"
 KNOWN = set().union(*taxonomy.values())
 router = APIRouter(
@@ -127,6 +127,18 @@ class PlanCache:
         parsed = parser.parse(question, catalog)
         issuers = {row.company for row in rows if row.company}
         issuer = doc.company or (next(iter(issuers)) if len(issuers) == 1 else "")
+        if (
+            re.search(r"\bnet sales\b", normalize(question))
+            and "net_sales_excluding_other_income" in catalog.metrics
+        ):
+            parsed = parsed.model_copy(
+                update={
+                    "metrics": [
+                        "net_sales_excluding_other_income" if m == "revenue" else m
+                        for m in parsed.metrics
+                    ]
+                }
+            )
         plan = resolve(question, parsed, rows, issuer)
         with self.lock:
             self.entries[key] = (parsed, plan, parser.trace)
@@ -191,7 +203,11 @@ def explain_outflow(answer, question, operation, facts):
 def sentence(parsed, data, question):
     years = [x["period"] if isinstance(x, dict) else x.period for x in data["operands"]]
     periods = " and ".join(dict.fromkeys(years))
-    names = {"eps_diluted": "diluted EPS", "eps_basic": "basic EPS"}
+    names = {
+        "net_sales_excluding_other_income": "net sales",
+        "eps_diluted": "diluted EPS",
+        "eps_basic": "basic EPS",
+    }
     labels = [names.get(m, m.replace("_", " ")) for m in parsed.metrics]
     label = labels[0]
     value = data["answer"]
@@ -275,6 +291,10 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     refusal = plan.clarification or (
         match.detail if match and not match.passed else None
     )
+    if not rows:
+        refusal = "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported."
+    elif not doc.company:
+        refusal = "Cannot identify the issuer. Upload the full report including its registration cover."
     if refusal:
         data = {
             "answer": refusal,

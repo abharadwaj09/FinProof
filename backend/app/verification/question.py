@@ -1,5 +1,7 @@
 """Verify an /ask selection against the original text, including cache hits."""
 
+import re
+
 from app.metrics import normalize, taxonomy
 from app.question_parser.rules import STATEMENT, STATEMENTS, Catalog, RuleParser
 from app.question_parser.scope import company_names, scope_problem
@@ -33,6 +35,12 @@ def question_check(question, company, rows, ids, formula):
         return failed(request.reason)
     periods = request.periods
     metrics = request.metrics
+    if re.search(r"\bnet sales\b", normalize(question)) and any(
+        f.metric_normalized == "net_sales_excluding_other_income" for f in rows
+    ):
+        metrics = [
+            "net_sales_excluding_other_income" if m == "revenue" else m for m in metrics
+        ]
     operation = request.operation
     if len(periods) == 2 and len(metrics) == 1:
         wanted = [
