@@ -11,6 +11,7 @@ COPY backend/app backend/app
 COPY evaluation/custom_tests evaluation/custom_tests
 RUN chmod -R a+rX backend/app evaluation/custom_tests
 COPY --chown=finproof evaluation/results evaluation/results
+RUN mkdir -p -m 0755 /srv/datasets/reports
 COPY --chmod=0444 datasets/reports/apple-10k.pdf /srv/datasets/reports/apple-10k.pdf
 WORKDIR /srv/backend
 USER finproof
