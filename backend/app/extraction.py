@@ -12,6 +12,7 @@ from .filing import caption as statement_caption
 from .filing import cover, currency
 from .metrics import DASHES, lookup, parse_value, units
 from .models import Document, Fact
+from .question_parser.scope import company_names
 
 TITLES = {
     "income": r"income statements?|statements? of (?:operations|income|earnings|profit and loss)",
@@ -24,6 +25,10 @@ METHOD = "pymupdf.tables.v1"
 def locate(text: str):
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     for i, line in enumerate(lines[:8]):
+        if re.search(
+            r"\b(?:notes? to|index to|analysis of|unaudited)\b", line, re.IGNORECASE
+        ):
+            continue
         # Permit a company prefix only at a consolidated title boundary.
         title = re.sub(
             r"^.*?\bconsolidated ", "consolidated ", line, flags=re.IGNORECASE
@@ -214,6 +219,16 @@ def extract(page, text, statement, doc, form=None):
         table_id = f"{statement}:{page.number}:{number}"
         for row, items in enumerate(group):
             label = " ".join((items[0][0] or "").split())
+            # Supplementary tables may repeat the fiscal header on the same
+            # page. Do not blend those rows into the primary statement.
+            if (
+                facts
+                and len(columns) >= 2
+                and {c[2][2:] for c in columns}.issubset(
+                    {str(value).strip() for value, _ in items}
+                )
+            ):
+                return record, facts
             if statement == "cash_flow":
                 activity = cash_section(activity, label)
             if label.endswith(":"):
@@ -257,13 +272,10 @@ def extract(page, text, statement, doc, form=None):
                         r"(?:consolidated )?net income(?: \(loss\))? attributable to .+",
                         clean,
                         re.IGNORECASE,
+                    ) and company_names(doc.company) & company_names(
+                        re.split("attributable to ", clean, flags=re.IGNORECASE)[1]
                     ):
-                        from .question_parser.scope import company_names
-
-                        if company_names(doc.company) & company_names(
-                            re.split("attributable to ", clean, flags=re.IGNORECASE)[1]
-                        ):
-                            metric = "net_income"
+                        metric = "net_income"
                     if re.fullmatch("consolidated net income", clean, re.IGNORECASE):
                         metric = "income_including_noncontrolling_interests"
                 kind, scale = units(caption, metric, raw)
@@ -330,6 +342,23 @@ def index_statements(engine, document_id, pdf, pages):
                 if not re.search(r"^consolidated ", text.lstrip(), re.IGNORECASE):
                     continue
             statement = locate(text)
+            if (
+                not statement
+                and form
+                and re.search(
+                    r"consolidated (?:statements?|balance sheets?|income statements?)",
+                    text,
+                    re.IGNORECASE,
+                )
+                and re.search(
+                    r"\b(?:thousands|millions|billions)\b", text, re.IGNORECASE
+                )
+            ):
+                # Content-stream order may put a footer or the table first.
+                top = pdf[index].get_text(sort=True)
+                if locate(top):
+                    statement = locate(top)
+                    text = top
             if statement:
                 record, rows = extract(pdf[index], text, statement, doc, form)
                 if not rows:
