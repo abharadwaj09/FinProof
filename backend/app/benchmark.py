@@ -124,6 +124,7 @@ def local_worker(path=REPORT):
     env = {**os.environ, "LLM_API_KEY": "", "LLM_MODEL": "", "LLM_PROVIDER": ""}
     env["BENCHMARK_PDF"] = str(path)
     env["STORAGE_BACKEND"] = "local"
+    env["SEED_ON_START"] = "false"
     env["DATABASE_URL"] = "sqlite://"
     for key in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "SUPABASE_BUCKET"):
         env[key] = ""

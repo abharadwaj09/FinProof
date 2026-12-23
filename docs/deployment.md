@@ -32,6 +32,7 @@ off and allow PDF uploads up to at least 25 MiB. Leave RLS enabled.
 | SUPABASE_URL | No, backend only | `https://<project-ref>.supabase.co` |
 | SUPABASE_BUCKET | No | `documents` |
 | STORAGE_BACKEND | No | `supabase` |
+| SEED_ON_START | No | Leave unset except for the one-time seed below |
 | TRUST_PROXY | No | `true` only behind trusted Render ingress |
 | ALLOWED_ORIGINS | No | Comma-separated exact browser origins, no paths, trailing slashes or wildcards |
 | MAX_UPLOAD_BYTES | No | `26214400`. Can lower the 25 MiB ceiling |
@@ -44,11 +45,35 @@ off and allow PDF uploads up to at least 25 MiB. Leave RLS enabled.
 
 Do not set legacy `CORS_ORIGINS` (fallback only), `BENCHMARK_PDF`
 (internal offline worker path) or `PYTHON_DOTENV_DISABLED` (set by image).
-The image excludes all PDFs. The worker checks the temporary private
-demo copy against the frozen hash. New run files live on ephemeral disk.
+The build context is the repository root. The only PDF exception in
+`.dockerignore` is `datasets/reports/apple-10k.pdf`. The Dockerfile copies
+that exact file to `/srv/datasets/reports/apple-10k.pdf`. Both the seed
+and offline benchmark check its checksum. New run files live on ephemeral disk.
 The recorded results ship with the image.
 
-## 2. Seed once from your own computer
+## 2. Seed once on Render
+
+1. After the new image is live, open the service in Render. Go to
+   **Environment → Edit → Add Environment Variable**. Set `SEED_ON_START`
+   to `true` once. Save and deploy. Keep the existing database and
+   private storage settings in place.
+2. In **Logs** look for `demo seed started`, then `demo seed done`.
+   Seeding runs on a background thread. A healthy server can still be
+   indexing. If you see `demo seed failed`, check the database schema,
+   session pooler and private bucket settings before redeploying.
+3. Verify the PDF in Supabase **Storage → documents** and the rows in
+   **Table Editor → documents** and **facts**. Then delete `SEED_ON_START`
+   in Render and save. The next deployment keeps the stored demo.
+
+Overlapping starts serialize on a PostgreSQL transaction advisory lock.
+If a server stops during extraction, a later enabled start can resume by
+restarting extraction on the existing document. A completed seed checks
+the stored file and facts without repeating extraction. The offline
+benchmark worker always disables startup seeding.
+
+### Alternative for a trusted computer
+
+Skip this alternative if the Render seed succeeded.
 
 After the backend is live, open Bash in a trusted checkout of the same
 revision with Python 3.12. The three prompts use hidden input in a
