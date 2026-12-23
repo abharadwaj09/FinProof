@@ -18,7 +18,7 @@ try {
   const page = context.pages()[0];
   const base = "http://localhost:3000";
   await page.goto(base + "/library");
-  await page.getByText("Load the Apple demo").click();
+  await page.getByText("Try the Apple sample").click();
   await page.getByText("Ready", { exact: true }).waitFor({ timeout: 45000 });
   await page.goto(base + "/statements");
   await page.locator('tr[data-metric="revenue"]').waitFor();

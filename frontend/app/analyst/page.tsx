@@ -1,28 +1,23 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, createContext, useContext } from "react";
 import { ArrowUp, ArrowUpRight, FileText } from "lucide-react";
 import {
   ask,
   explain,
   mock,
   storage,
-  stage,
+  filingFacts,
   upload,
   type Answer,
   type Doc,
 } from "@/lib/api";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
 import { EmptyState, StatusBadge } from "@/components/evidence";
 import { Source, name, type Selection } from "@/components/trail";
-const starters = [
-  "What was net income in FY2026?",
-  "What were total assets in FY2026?",
-  "What was operating cash flow in FY2026?",
-  "What was diluted EPS in FY2026?",
-  "What was operating margin in FY2026?",
-  "What was revenue growth from FY2025 to FY2026?",
-  "What was revenue?",
-];
+const Suggestions = createContext<string[]>([]);
 type Entry = { question: string; answer: Answer };
 
 // Interpolate fixed-point digits only for presentation. Always announce the final value.
@@ -129,6 +124,7 @@ function Response({
   send: (q: string) => void;
   animate?: boolean;
 }) {
+  const starters = useContext(Suggestions);
   const { answer: a, question } = entry;
   const value = a.answer.replace(" (percentage)", "");
   const split = a.result
@@ -185,7 +181,8 @@ function Response({
       {a.operands.length > 0 ? (
         <Working a={a} choose={choose} />
       ) : (
-        !years?.length && (
+        !years?.length &&
+        starters.length > 0 && (
           <div className="suggestions">
             <p className="sub">What you could ask instead</p>
             {starters.slice(0, 2).map((q) => (
@@ -200,13 +197,26 @@ function Response({
     </article>
   );
 }
-function Chat({ initial }: { initial?: Doc }) {
-  const [doc, setDoc] = useState(initial);
+function Chat({ doc }: { doc: Doc }) {
+  const [starters, setStarters] = useState<string[]>([]);
+  const [suggestionError, setSuggestionError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    filingFacts(doc.document_id, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setStarters(questions(data));
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setSuggestionError(explain(e));
+      });
+    return () => controller.abort();
+  }, [doc.document_id]);
+  const company = doc.company.trim().replace(/,? (inc\.?|corporation)$/i, "");
+  const subject = doc.form || (doc.is_sample ? "10-K" : "annual report");
   const [question, edit] = useState("");
   const [history, setHistory] = useState<Entry[]>(() =>
     JSON.parse(
-      sessionStorage.getItem(storage + ".history." + initial?.document_id) ||
-        "[]",
+      sessionStorage.getItem(storage + ".history." + doc.document_id) || "[]",
     ),
   );
   const [pending, setPending] = useState(""),
@@ -222,24 +232,7 @@ function Chat({ initial }: { initial?: Doc }) {
     setError("");
     reveal(false);
     try {
-      const report = doc ?? (await upload());
-      if (!doc) {
-        setDoc(report);
-        localStorage.setItem(storage + ".selected", report.document_id);
-        localStorage.setItem(storage + ".filename", report.filename);
-        window.dispatchEvent(new Event("reportchange"));
-      }
-      if (report.status !== "ready") {
-        let status = await stage(report.document_id);
-        while (status.stage !== "failed" && status.stage !== "ready") {
-          await new Promise((resolve) => setTimeout(resolve, 800));
-          status = await stage(report.document_id);
-        }
-        if (status.stage !== "ready")
-          throw Error(
-            "Could not prepare the report. Open the library to try another PDF.",
-          );
-      }
+      const report = doc;
       const answer = await ask(report.document_id, q);
       const next = [...history, { question: q, answer }];
       setHistory(next);
@@ -256,25 +249,16 @@ function Chat({ initial }: { initial?: Doc }) {
     }
   }
   return (
-    <>
+    <Suggestions.Provider value={starters}>
       <div className="filing">
         <FileText size={16} />
-        {doc ? (
-          <button onClick={() => open({})}>{doc.filename}</button>
-        ) : (
-          "Apple Inc. · Form 10-K"
-        )}
+        <button onClick={() => open({})}>{doc.filename}</button>
         {mock && " · Recorded demo data"}
       </div>
       <h1>
-        {!doc || doc.filename === "apple-10k.pdf" ? (
-          <>
-            Ask Apple&apos;s <span className="whitespace-nowrap">10-K</span>{" "}
-            anything.
-          </>
-        ) : (
-          "Ask about this filing."
-        )}
+        {company
+          ? `Ask ${company}'s ${subject} anything.`
+          : "Ask about this annual report."}
       </h1>
       <form
         onSubmit={(e) => {
@@ -324,17 +308,24 @@ function Chat({ initial }: { initial?: Doc }) {
       </div>
       {!pending && (
         <>
-          <details className="suggestions" open={!latest} key={history.length}>
-            <summary>
-              {latest ? "Suggested questions" : "Try a question"}
-            </summary>
-            {starters.map((q) => (
-              <button key={q} onClick={() => send(q)}>
-                {q}
-                <ArrowUpRight size={16} />
-              </button>
-            ))}
-          </details>
+          {suggestionError && <p role="alert">{suggestionError}</p>}
+          {starters.length > 0 && (
+            <details
+              className="suggestions"
+              open={!latest}
+              key={history.length}
+            >
+              <summary>
+                {latest ? "Suggested questions" : "Try a question"}
+              </summary>
+              {starters.map((q) => (
+                <button key={q} onClick={() => send(q)}>
+                  {q}
+                  <ArrowUpRight size={16} />
+                </button>
+              ))}
+            </details>
+          )}
           {history.length > 1 && (
             <details>
               <summary>Earlier questions</summary>
@@ -369,11 +360,26 @@ function Chat({ initial }: { initial?: Doc }) {
           )}
         </Source>
       )}
-    </>
+    </Suggestions.Provider>
   );
 }
 export default function Analyst() {
-  const { docs, error, current, reload } = useReports();
+  const { docs, error, current, reload, select, progress } = useReports();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  async function sample() {
+    setBusy(true);
+    setProblem("");
+    try {
+      const report = docs?.find((d) => d.is_sample) ?? (await upload());
+      select(report.document_id);
+      reload();
+    } catch (e) {
+      setProblem(explain(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="analyst">
       {error ? (
@@ -387,12 +393,42 @@ export default function Analyst() {
           <i />
           <i />
         </div>
-      ) : !docs.length || current?.status === "ready" ? (
-        <Chat key={current?.document_id} initial={current} />
+      ) : !current ? (
+        <>
+          <h1>Ask about an annual report.</h1>
+          <p className="sub">
+            Choose a PDF with selectable text. Scanned PDFs aren’t supported.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-5">
+            <Button asChild>
+              <Link href="/library">
+                {docs.length
+                  ? "Choose or upload a report"
+                  : "Upload an annual report"}
+              </Link>
+            </Button>
+            <button className="demo" disabled={busy} onClick={sample}>
+              Try the Apple sample <ArrowUpRight size={16} />
+            </button>
+          </div>
+          {busy && <p role="status">Opening the sample…</p>}
+          {problem && <p role="alert">{problem}</p>}
+        </>
+      ) : current.status === "ready" && current.has_facts === false ? (
+        <EmptyState
+          title="No statement figures available"
+          description={noFigures}
+          showLibrary
+        />
+      ) : current.status === "ready" ? (
+        <Chat key={current.document_id} doc={current} />
       ) : (
         <EmptyState
-          title={current ? "Report " + current.status : "No report selected"}
-          description="Choose a ready report in the library to ask questions."
+          title={"Report " + current.status}
+          description={
+            progress[current.document_id]?.error ||
+            "Check progress in the library."
+          }
           showLibrary
         />
       )}

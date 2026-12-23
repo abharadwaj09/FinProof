@@ -18,3 +18,7 @@ frontend/public/apple-10k.pdf
 frontend/test-results/
 frontend/playwright-report/
 frontend/public/pdf.min.mjs
+
+# Reports are only tracked under the explicit dataset path.
+*.[pP][dD][fF]
+!/datasets/reports/*.[pP][dD][fF]

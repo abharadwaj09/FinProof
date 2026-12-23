@@ -62,6 +62,8 @@ async function request(path: string, options: RequestInit = {}) {
 const demoFile = "/apple-10k.pdf";
 const demoKey = storage + ".demo";
 const demo: Doc = {
+  is_sample: true,
+  has_facts: true,
   document_id: "apple",
   company: "Apple Inc.",
   filename: "apple-10k.pdf",
@@ -156,6 +158,18 @@ export type Filing = {
   results: Calculation[];
   pending?: boolean;
 };
+export async function filingFacts(
+  id: string,
+  signal: AbortSignal,
+): Promise<Filing["data"]> {
+  if (mock)
+    return (
+      (await import("../../docs/apple_statements.json")).default as Filing
+    ).data;
+  return (
+    await request("/documents/" + encodeURIComponent(id) + "/facts", { signal })
+  ).json();
+}
 export async function statements(
   id: string,
   signal: AbortSignal,
@@ -163,9 +177,7 @@ export async function statements(
 ): Promise<Filing> {
   if (mock)
     return (await import("../../docs/apple_statements.json")).default as Filing;
-  const data: Schemas["Statements"] = await (
-    await request("/documents/" + encodeURIComponent(id) + "/facts", { signal })
-  ).json();
+  const data = await filingFacts(id, signal);
   onFacts(data);
   const programs = data.statements.flatMap((s) =>
     s.sections.flatMap((section) =>

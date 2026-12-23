@@ -2,6 +2,7 @@
 import { startTransition, useState, useEffect } from "react";
 import { FileText } from "lucide-react";
 import { statements, explain, mock, type Doc, type Filing } from "@/lib/api";
+import { units } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
 import dynamic from "next/dynamic";
 import type { Selection } from "@/components/trail";
@@ -140,7 +141,11 @@ function Report({ doc }: { doc: Doc }) {
             )}
             <h2>{title}</h2>
             <p className="sub">
-              USD millions, except per-share amounts and shares (in thousands)
+              {units(
+                statement.sections.flatMap((section) =>
+                  section.rows.flatMap((row) => row.cells),
+                ),
+              )}
             </p>
             <p className="cue">Scroll for more years →</p>
             <div className="sheetWrap">

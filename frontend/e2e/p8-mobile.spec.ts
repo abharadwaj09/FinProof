@@ -127,6 +127,10 @@ test("375px bottom tabs clear the last line on Ask, Statements and Benchmark", a
   await page.setViewportSize({ width: 375, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Upload an annual report" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Try the Apple sample" }).click();
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
     "content",
     /viewport-fit=cover/,

@@ -36,12 +36,7 @@ export function Footer() {
   return (
     <footer>
       <span>
-        {path === "/benchmark"
-          ? "apple-10k.pdf"
-          : file ||
-            (path === "/" || path === "/analyst"
-              ? "apple-10k.pdf · Demo"
-              : "No filing selected")}
+        {path === "/benchmark" ? "apple-10k.pdf" : file || "No filing selected"}
       </span>
       <p>Answers are checked against the filing. Not investment advice.</p>
     </footer>

@@ -158,6 +158,15 @@ export function Charts({
   }
   if (kind === "balance")
     return <Composition latest={years[0]} get={get} choose={choose} />;
+  if (
+    !years.some(
+      (year) =>
+        get("revenue", year)?.usd_millions &&
+        get("net_income", year)?.usd_millions &&
+        results.get(margins[year])?.result,
+    )
+  )
+    return null;
   const data = years
     .slice()
     .reverse()

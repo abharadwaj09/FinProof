@@ -56,7 +56,17 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                     continue
                 try:
                     page = pdf.load_page(index)
-                    captions[index] = " ".join(page.get_text().splitlines()[:6]).lower()
+                    source_text = page.get_text()
+                    header = [s.strip() for s in source_text.splitlines() if s.strip()][
+                        :10
+                    ]
+                    captions[index] = " ".join(header).lower()
+                    if "₹" in source_text:
+                        captions[index] = " ".join(
+                            page.get_text(sort=True).split()[:150]
+                        ).lower()
+                    if "$" in source_text:
+                        captions[index] += " $"
                 except PDF_ERRORS:
                     continue
                 for f in cells:
@@ -85,14 +95,40 @@ def valid_unit(f, caption):
         "[A-Z]{3}", f.currency or ""
     ):
         return False
+    if f.currency == "INR":
+        return (
+            f.fact_type == "monetary"
+            and f.scale == 10000000
+            and bool(re.search(r"(?:₹|inr)\s*crore\b", caption))
+            and not re.search(r"usd|\$", caption)
+        )
+    if f.fact_type in {"monetary", "per_share"} and (
+        f.currency != "USD"
+        or re.search(
+            r"\b(?:cad|aud|eur|gbp|inr|canadian|australian|crore|lakh)\b|[₹€£]", caption
+        )
+    ):
+        return False
+    extracted = (f.extraction_method or "").startswith("pymupdf.")
+    if (
+        extracted
+        and f.fact_type in {"per_share", "monetary"}
+        and not re.search(r"\$|\busd\b|dollars", caption)
+    ):
+        return False
     if f.fact_type in {"percent", "ratio", "per_share"}:
         return f.scale == 1
-    if f.fact_type == "count" and "shares" in caption:
+    if (
+        f.fact_type == "count"
+        and "shares" in caption
+        and len(re.findall(r"\b(?:thousands|millions|billions)\b", caption)) > 1
+    ):
         caption = caption.partition("shares")[2]
-    match = re.search(r"\bin\s+(thousands|millions|billions)\b", caption)
+    match = re.search(r"\b(thousands|millions|billions)\b", caption)
     return (
-        not match
-        or f.scale
+        (not match and not extracted)
+        or match is not None
+        and f.scale
         == {"thousands": 1000, "millions": 1000000, "billions": 1000000000}[match[1]]
     )
 

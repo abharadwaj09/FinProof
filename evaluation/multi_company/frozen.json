@@ -1,0 +1,8 @@
+{
+  "datasets/reports/exxonmobil-2024.pdf": "81c87dce4f606bd5d953c010b2a08fb36f64b5fb4a5463ffd517260c2e89ab72",
+  "datasets/reports/jnj-2024.pdf": "021e9e39e4b4b1c71f308b761ce684a92ff55c784f72b3309dc6b61ce1839de6",
+  "datasets/reports/jpmorgan-2024.pdf": "4df8c8007381845715ad56955a4f16c34bdc9e6df6b39a2e7e1c878c2fe0c566",
+  "evaluation/multi_company/exxonmobil-2024.jsonl": "a2f8b5e058e11c1743fa8acefc14a8e8741c536510d802a001b1d7e23e63c1b5",
+  "evaluation/multi_company/jnj-2024.jsonl": "c35eb47bdf7129f3c34eea71e901d19d7784644c2dac43be95c62753b2c77c8b",
+  "evaluation/multi_company/jpmorgan-2024.jsonl": "cd15293332d4db2e8c21e35ccb7622b7c56d263dbb23e4d2e9a5d0b0fd9b8295"
+}

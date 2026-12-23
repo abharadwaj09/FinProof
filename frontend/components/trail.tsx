@@ -160,6 +160,7 @@ export function Trail({
                 : (
                     {
                       1000000: "million",
+                      10000000: "crore",
                       1000: "thousand",
                       1000000000: "billion",
                     } as Record<number, string>

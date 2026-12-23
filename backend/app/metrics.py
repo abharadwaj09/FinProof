@@ -15,6 +15,12 @@ for statement, additions in json.loads(
 ).items():
     taxonomy[statement].update(additions)
 
+for statement, additions in json.loads(
+    Path(__file__).with_name("metrics.v4.json").read_text()
+).items():
+    for metric, names in additions.items():
+        taxonomy[statement].setdefault(metric, []).extend(names)
+
 aliases = {
     (statement, normalize(label)): metric
     for statement, metrics in taxonomy.items()
@@ -47,6 +53,8 @@ def parse_value(raw: str) -> Decimal | None:
     if negative:
         text = text[1:-1].strip()
     text = text.replace("−", "-")
+    if re.fullmatch(r"[+-]?\d{1,2}(?:,\d{2})+,\d{3}", text):
+        text = text.replace(",", "")
     if not re.fullmatch(r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?", text):
         return None
     if negative and text.startswith(("+", "-")):
@@ -59,6 +67,8 @@ def units(caption: str, metric: str | None, raw: str):
         return "percent", 1
     if metric and metric.startswith("eps_"):
         return "per_share", 1
+    if re.search(r"(?:₹|INR)\s*crore\b", caption, re.IGNORECASE):
+        return "monetary", 10000000
     count = bool(metric and metric.startswith("shares_"))
     scales = re.findall(r"\b(?:thousands|millions|billions)\b", caption.lower())
     exponent = {"thousands": 3, "millions": 6, "billions": 9}

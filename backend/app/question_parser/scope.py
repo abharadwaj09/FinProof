@@ -162,7 +162,11 @@ def normalize_name(name):
 
 def company_names(company):
     full = normalize_name(company)
-    return {name for name in (full, _SUFFIX.sub("", full)) if name}
+    base = _SUFFIX.sub("", full)
+    names = {name for name in (full, base) if name}
+    if len(base.split()) > 1:
+        names.add(base.replace(" ", ""))
+    return names
 
 
 def scope_problem(question, company, entity=None):

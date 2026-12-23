@@ -35,7 +35,8 @@ export function useReports() {
         list.forEach((d, i) => {
           const status = states[i];
           if (status) {
-            d.status = status.stage;
+            // A newly ready document needs a fresh summary with issuer and form.
+            if (status.stage !== "ready") d.status = status.stage;
             updates[d.document_id] = status;
           }
         });

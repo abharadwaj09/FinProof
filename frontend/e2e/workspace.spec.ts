@@ -18,7 +18,7 @@ async function capture(page: Page, label: string) {
 }
 async function open(page: Page) {
   await page.goto("/library");
-  await page.getByText("Load the Apple demo").click();
+  await page.getByText("Try the Apple sample").click();
   await expect(page.getByText("Ready", { exact: true })).toBeVisible({
     timeout: 45000,
   });
