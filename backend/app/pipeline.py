@@ -135,7 +135,7 @@ def register(
     return doc
 
 
-def process(engine: Engine, document_id: str) -> None:
+def process(engine: Engine, document_id: str, *, quiet: bool = False) -> None:
     def advance(expected: str, **values) -> bool:
         with engine.begin() as connection:
             result = connection.execute(
@@ -161,7 +161,8 @@ def process(engine: Engine, document_id: str) -> None:
                 stage = "extracting"
                 index_statements(engine, document_id, pdf, pages)
     except Exception:  # noqa: BLE001 - untrusted PDF failures must not leak tracebacks
-        logger.error("PDF indexing failed")
+        if not quiet:
+            logger.error("PDF indexing failed")
         advance(
             stage,
             status="failed",

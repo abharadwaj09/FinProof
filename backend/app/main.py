@@ -16,6 +16,7 @@ from .config import make_engine
 from .documents import router, upload_error
 from .pipeline import UploadError
 from .security import Guard
+from .startup_seed import start_if_enabled
 from .statements import router as statements
 from .storage import StorageError, storage_backend
 
@@ -25,6 +26,7 @@ def create_app() -> FastAPI:
     async def lifespan(app):
         storage_backend()  # Fail startup on invalid configuration.
         app.state.engine = make_engine()
+        app.state.seed_worker = start_if_enabled()
         try:
             yield
         finally:
