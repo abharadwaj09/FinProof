@@ -7,7 +7,7 @@ figures and links each figure to its place in the PDF.
 (both links are placeholders) · [Deploy](docs/deployment.md) · [Run locally](#local-setup)
 
 **[Benchmark](docs/benchmark.md)** — 22 of 24 numerical on the pre-registered v2 set (frozen before implementation, written and seen by the developer).
-The v1 results were tuned on v1. These results cover a single Apple filing.
+The v1 results were tuned on v1. These benchmark results cover a single Apple filing.
 LLM baselines A and B were not run. Parsing defaults to rules. Provider
 adapters have been tested with mocks.
 
@@ -18,14 +18,19 @@ image-only PDFs are unsupported. A searchable PDF can still have
 unreadable tables. If no statement figures were indexed, try a different
 text-based export.
 
-The only real filing evaluated so far is the Apple FY2026 Form 10-K.
-Accuracy on other companies is unknown. The current parser targets
-English annual statements, dollar amounts interpreted as USD, thousands,
-millions and billions, per-share values, share counts and percentages.
-Verify the printed currency and scale before relying on an answer.
-Non-US currencies, lakh and crore scales are unvalidated. See the
-[assumption audit](docs/filing-audit.md) and
-[multi-company evaluation status](evaluation/multi_company/README.md).
+The Apple sample is a FY2026 Form 10-K. Development filings were
+Microsoft and Walmart FY2025. On the separate pre-registered FY2024
+test set, written by the developer, JPMorgan Chase and ExxonMobil
+answered all sampled questions correctly. Johnson & Johnson refused
+all eight answerable questions. Overall the test run scored 16 of 24
+numerical and 8 of 8 expected refusals. See [all misses and limits](evaluation/multi_company/report.md).
+
+The parser targets English annual statements with identifiable issuers,
+USD thousands, millions and billions, per-share values, share counts and
+percentages. A separate Infosys FY2025 stretch run covered selected
+consolidated INR crore amounts. There is no currency conversion or lakh
+support. Check the source and units. Accuracy on untested filings is
+unknown. See the [assumption audit](docs/filing-audit.md).
 
 ## Local setup
 

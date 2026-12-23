@@ -1,8 +1,10 @@
 # Multi-company evaluation
 
-Status **BLOCKED** pending the source PDFs. No answer keys or results have
-been produced. Use the full text-based US Form 10-K for each fiscal year.
-Keep files under `datasets/reports/`.
+Pre-registered, written by the developer. The test questions and PDF
+hashes were committed in `d6c12cf` before the first extraction change
+in `c46d7ce`. Their author saw the labels and layouts. The questions
+share templates and are not a blind measure of generalization.
+The [run report](report.md) separates development, test and stretch.
 
 | Role | Filing | Filename |
 | --- | --- | --- |
@@ -56,6 +58,29 @@ results and disclose any later tuning as loss of held-out status.
 
 ## Optional Infosys evaluation
 
-After the US reports, treat the FY2024–25 integrated annual report
-(`infosys-2025.pdf`) as separate work. The US checker does not establish
-support for rupees or crore-based amounts.
+The stretch set uses explicit INR crore captions and a separate
+`infosys.sha256`. The independent checker accepts Indian digit grouping
+for that unit. Poppler emitted a bell control character in XML on an
+unrelated page. The reader replaces XML-invalid control bytes with spaces.
+
+## Reproduction
+
+From the root with backend dependencies and Poppler installed, verify the
+frozen set with `python evaluation/multi_company/freeze.py`. The three
+recorded runs used the following commands. Output is create-only. Reproduce
+in a separate checkout of the commit recorded in each result, before the
+corresponding result file was committed.
+
+```sh
+PYTHONPATH=backend python evaluation/multi_company/run.py development
+PYTHONPATH=backend python evaluation/multi_company/run.py test
+PYTHONPATH=backend python evaluation/multi_company/run.py stretch
+```
+
+The runner disables LLM settings and uses a temporary SQLite database
+and local storage. It uploads each report through the application, then
+calls /ask for each question. Only the question and uploaded document ID
+are passed to the application. Each numeric response must match the unit
+and supplied tolerance after base-unit conversion. A correct refusal
+requires insufficient evidence without a result. This scores the decision,
+not the quality of the explanation.
