@@ -1,0 +1,26 @@
+{
+  "income": {
+    "revenue": ["total revenues", "total net revenue", "sales to customers"],
+    "net_sales_excluding_other_income": [],
+    "income_including_noncontrolling_interests": ["net income including noncontrolling interests"],
+    "product_revenue": ["revenue product"],
+    "service_revenue": ["revenue service and other"],
+    "product_cost": ["cost of revenue product"],
+    "service_cost": ["cost of revenue service and other"],
+    "research_and_development": ["research and development expense"],
+    "pretax_income": ["income before income taxes", "income (loss) before income taxes"],
+    "net_interest_income": [],
+    "provision_for_credit_losses": [],
+    "total_revenues_and_other_income": [],
+    "sales_and_other_operating_revenue": [],
+    "eps_basic": ["total net earnings per share basic"],
+    "eps_diluted": ["total net earnings per share diluted"],
+    "shares_basic": ["weighted average common shares outstanding basic"],
+    "shares_diluted": ["weighted average common shares outstanding diluted"]
+  },
+  "cash_flow": {
+    "operating_cash_flow": ["net cash from operations"],
+    "investing_cash_flow": ["net cash used in investing"],
+    "financing_cash_flow": ["net cash used in financing"]
+  }
+}

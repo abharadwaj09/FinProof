@@ -8,24 +8,32 @@ from uuid import NAMESPACE_URL, uuid5
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .filing import caption as statement_caption
+from .filing import cover, currency
 from .metrics import DASHES, lookup, parse_value, units
 from .models import Document, Fact
 
 TITLES = {
     "income": r"income statements?|statements? of (?:operations|income|earnings|profit and loss)",
     "balance": r"balance sheets?|statements? of financial position",
-    "cash_flow": r"cash flow statements?|statements? of cash flows?",
+    "cash_flow": r"cash flows? statements?|statements? of cash flows?",
 }
 METHOD = "pymupdf.tables.v1"
 
 
 def locate(text: str):
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    for line in lines[:8]:
+    for i, line in enumerate(lines[:8]):
+        # Permit a company prefix only at a consolidated title boundary.
+        title = re.sub(
+            r"^.*?\bconsolidated ", "consolidated ", line, flags=re.IGNORECASE
+        )
+        if re.search(r"statements? of$", title, re.IGNORECASE) and i + 1 < len(lines):
+            title += " " + lines[i + 1]
         for name, pattern in TITLES.items():
             if re.fullmatch(
                 r"(?:(?:condensed|consolidated) )*(?:" + pattern + r")",
-                line,
+                title,
                 re.IGNORECASE,
             ):
                 return name
@@ -59,6 +67,10 @@ def periods(page):
         ([w for w in candidates if abs(w[1] - anchor[1]) < 4] for anchor in candidates),
         key=len,
     )
+    if len({w[4][-4:] for w in band}) != len(band):
+        return []
+    shared = " ".join(v[4] for v in words if band[0][1] - 28 <= v[1] <= band[0][1] + 3)
+    dates = re.findall(r"([A-Za-z]+) (\d{1,2}),", shared)
     result = []
     for w in sorted(band):
         year = w[4][-4:]
@@ -78,6 +90,11 @@ def periods(page):
                 ).date()
             except ValueError:
                 continue
+        if not end and len(dates) == 1:
+            try:
+                end = datetime.strptime(" ".join((*dates[0], year)), "%B %d %Y").date()
+            except ValueError:
+                pass
         result.append((center, w[3], "FY" + year, end))
     return result
 
@@ -115,12 +132,60 @@ def cash_section(previous, label):
     return previous
 
 
-def extract(page, text, statement, doc):
+def aligned_rows(page, columns, bottom):
+    # Fragmented grids often contain only the shaded rows. Match a complete
+    # band of amounts to ordered year columns, excluding note references.
+    centers = [c[0] for c in columns]
+    gap = min(b - a for a, b in itertools.pairwise(centers))
+    lines = []
+    for word in sorted(page.get_text("words"), key=lambda w: w[1]):
+        if word[1] < bottom - 2:
+            continue
+        if not lines or word[1] - lines[-1][0][1] > 2:
+            lines.append([])
+        lines[-1].append(word)
+    for line in lines:
+        line.sort()
+        nums = [
+            w
+            for w in line
+            if w[2] > centers[0] - gap * 0.45 and parse_value(w[4]) is not None
+        ]
+        if nums:
+            if len(nums) != len(columns) or any(
+                abs((w[0] + w[2]) / 2 - x) > gap * 0.49 for w, x in zip(nums, centers)
+            ):
+                continue
+            label = [w for w in line if w[2] <= nums[0][0] and w[4] != "$"]
+        else:
+            label = line
+        if not label or not re.search("[A-Za-z]", label[0][4]):
+            continue
+        box = [
+            min(w[0] for w in label),
+            min(w[1] for w in label),
+            max(w[2] for w in label),
+            max(w[3] for w in label),
+        ]
+        yield [
+            (" ".join(w[4] for w in label), box),
+            *((w[4], list(w[:4])) for w in nums),
+        ]
+
+
+def grid_rows(table):
+    for row, items in zip(table.rows, table.extract()):
+        yield list(zip(items, row.cells))
+
+
+def extract(page, text, statement, doc, form=None):
     columns = periods(page)
-    caption = " ".join(text.splitlines()[:6])
+    caption = statement_caption(text)
+    denomination = currency(caption, text, form)
     printed = footer(page)
     record = {
         "statement": statement,
+        "form": form,
         "pdf_page_index": page.number,
         "printed_page_number": printed,
         "caption": caption,
@@ -131,16 +196,28 @@ def extract(page, text, statement, doc):
     bottom = max((col[1] for col in columns), default=0)
     section = ""
     activity = None
-    for number, table in enumerate(grids(page, bottom)):
+    if not columns or not re.search(
+        r"\b(thousands|millions|billions)\b", caption, re.IGNORECASE
+    ):
+        return record, []
+    tables = grids(page, bottom)
+    if len(columns) > 1 and (
+        not tables
+        or max(t.row_count for t in tables) < 4
+        or re.search(r"note\s+reference", caption, re.IGNORECASE)
+    ):
+        groups = [aligned_rows(page, columns, bottom)]
+    else:
+        groups = [grid_rows(table) for table in tables]
+    for number, group in enumerate(groups):
         table_id = f"{statement}:{page.number}:{number}"
-        for row, items in enumerate(table.extract()):
-            label = " ".join((items[0] or "").split())
+        for row, items in enumerate(group):
+            label = " ".join((items[0][0] or "").split())
             if statement == "cash_flow":
                 activity = cash_section(activity, label)
             if label.endswith(":"):
                 section = label
-            for col, raw in enumerate(items):
-                box = table.rows[row].cells[col]
+            for col, (raw, box) in enumerate(items):
                 if box is None:
                     continue
                 cell = {
@@ -162,7 +239,30 @@ def extract(page, text, statement, doc):
                 value = parse_value(raw)
                 if value is None:
                     continue
-                metric = lookup(statement, section, label)
+                clean = re.sub(
+                    r"\s*\((?:notes? [^)]*|[a-z])\)$", "", label, flags=re.IGNORECASE
+                )
+                if re.search(r"note\s+reference", caption, re.IGNORECASE):
+                    clean = re.sub(r"\s+\d{1,2}$", "", clean)
+                metric = lookup(statement, section, clean)
+                if statement == "income":
+                    if clean.lower() == "net sales" and re.search(
+                        r"\btotal revenues?\b", text, re.IGNORECASE
+                    ):
+                        metric = "net_sales_excluding_other_income"
+                    if re.fullmatch(
+                        r"(?:consolidated )?net income(?: \(loss\))? attributable to .+",
+                        clean,
+                        re.IGNORECASE,
+                    ):
+                        from .question_parser.scope import company_names
+
+                        if company_names(doc.company) & company_names(
+                            re.split("attributable to ", clean, flags=re.IGNORECASE)[1]
+                        ):
+                            metric = "net_income"
+                    if re.fullmatch("consolidated net income", clean, re.IGNORECASE):
+                        metric = "income_including_noncontrolling_interests"
                 kind, scale = units(caption, metric, raw)
                 center = (box[0] + box[2]) / 2
                 _, _, period, end = min(columns, key=lambda h: abs(h[0] - center))
@@ -182,7 +282,7 @@ def extract(page, text, statement, doc):
                         **cell,
                         fact_id=str(uuid5(NAMESPACE_URL, identity)),
                         document_id=doc.document_id,
-                        company=doc.company or text.splitlines()[0],
+                        company=doc.company,
                         statement=statement,
                         section=activity
                         if statement == "cash_flow"
@@ -191,8 +291,8 @@ def extract(page, text, statement, doc):
                         metric_normalized=metric,
                         value=value,
                         scale=scale,
-                        currency="USD"
-                        if "$" in text and kind in ("monetary", "per_share")
+                        currency=denomination
+                        if kind in ("monetary", "per_share")
                         else None,
                         fact_type=kind,
                         period=period,
@@ -216,12 +316,15 @@ def index_statements(engine, document_id, pdf, pages):
         doc = db.get(Document, document_id)
         if doc is None:
             return
+        doc.company, form = cover(pages)
         records = []
         facts = []
         for index, text in enumerate(pages):
             statement = locate(text)
             if statement:
-                record, rows = extract(pdf[index], text, statement, doc)
+                record, rows = extract(pdf[index], text, statement, doc, form)
+                if not rows:
+                    continue
                 records.append(record)
                 facts.extend(rows)
         # Retain stable primary keys for relations and citations on a repeat run.

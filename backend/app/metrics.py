@@ -15,6 +15,12 @@ for statement, additions in json.loads(
 ).items():
     taxonomy[statement].update(additions)
 
+for statement, additions in json.loads(
+    Path(__file__).with_name("metrics.v4.json").read_text()
+).items():
+    for metric, names in additions.items():
+        taxonomy[statement].setdefault(metric, []).extend(names)
+
 aliases = {
     (statement, normalize(label)): metric
     for statement, metrics in taxonomy.items()
