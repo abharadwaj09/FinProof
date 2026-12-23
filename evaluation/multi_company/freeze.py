@@ -22,6 +22,7 @@ def pages(pdf):
         check=True,
         timeout=120,
     ).stdout
+    output = re.sub(rb"[\x00-\x08\x0b\x0c\x0e-\x1f]", b" ", output)
     return list(ElementTree.fromstring(output).iterfind(".//{*}page"))
 
 
@@ -57,7 +58,10 @@ def amount(source, pdf):
         raise ValueError("Caption mismatch")
     caption = source["caption"].lower()
     unit = source["unit"]
-    if unit == "USD per share":
+    if unit == "INR crore":
+        if "₹" not in caption or "crore" not in caption:
+            raise ValueError("Missing rupee scale")
+    elif unit == "USD per share":
         if "per share" not in source["label"].lower() and "per share" not in caption:
             raise ValueError("Missing per-share evidence")
     elif (
@@ -68,6 +72,8 @@ def amount(source, pdf):
     raw = read(page, source["cell"]).replace("$", "").replace("−", "-").strip()
     if raw.startswith("(") and raw.endswith(")"):
         raw = "-" + raw[1:-1]
+    if unit == "INR crore" and re.fullmatch(r"-?\d{1,2}(?:,\d{2})+,\d{3}", raw):
+        raw = raw.replace(",", "")
     if not re.fullmatch(r"-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?", raw):
         raise ValueError("Expected one numeric cell")
     return Decimal(raw.replace(",", ""))
