@@ -23,7 +23,7 @@ METHOD = "pymupdf.tables.v1"
 
 
 def locate(text: str):
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    lines = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
     for i, line in enumerate(lines[:8]):
         if re.search(
             r"\b(?:notes? to|index to|analysis of|unaudited)\b", line, re.IGNORECASE
@@ -33,15 +33,15 @@ def locate(text: str):
         title = re.sub(
             r"^.*?\bconsolidated ", "consolidated ", line, flags=re.IGNORECASE
         )
-        if re.search(r"statements? of$", title, re.IGNORECASE) and i + 1 < len(lines):
-            title += " " + lines[i + 1]
-        for name, pattern in TITLES.items():
-            if re.fullmatch(
-                r"(?:(?:condensed|consolidated) )*(?:" + pattern + r")",
-                title,
-                re.IGNORECASE,
-            ):
-                return name
+        for continuation in ["", *lines[i + 1 : i + 3]]:
+            title = (title + " " + continuation).strip()
+            for name, pattern in TITLES.items():
+                if re.fullmatch(
+                    r"(?:(?:condensed|consolidated) )*(?:" + pattern + r")",
+                    title,
+                    re.IGNORECASE,
+                ):
+                    return name
     return None
 
 
@@ -57,6 +57,13 @@ def footer(page):
     return None
 
 
+def column_radius(centers, width):
+    # Leave a gap around column midpoints so a tie never picks a year.
+    return 0.47 * min(
+        (b - a for a, b in itertools.pairwise(centers)), default=width / 6
+    )
+
+
 def periods(page):
     words = page.get_text("words", sort=True)
     candidates = [
@@ -67,13 +74,52 @@ def periods(page):
     ]
     if not candidates:
         return []
-    # Select the widest header band, excluding isolated years in preceding titles.
-    band = max(
-        ([w for w in candidates if abs(w[1] - anchor[1]) < 4] for anchor in candidates),
-        key=len,
-    )
-    if len({w[4][-4:] for w in band}) != len(band):
+    # Score a header only on complete, aligned rows below it. A date
+    # caption can contain the same years on the opposite side of the page.
+    bands = []
+    for word in sorted(candidates, key=lambda w: w[1]):
+        if not bands or word[1] - bands[-1][0][1] >= 4:
+            bands.append([])
+        bands[-1].append(word)
+    rows = []
+    for word in sorted(words, key=lambda w: w[1]):
+        if parse_value(word[4]) is None:
+            continue
+        if not rows or word[1] - rows[-1][0][1] > 3:
+            rows.append([])
+        rows[-1].append(word)
+    ranked = []
+    for group in bands:
+        group.sort()
+        if len({w[4][-4:] for w in group}) != len(group):
+            continue
+        centers = [(w[0] + w[2]) / 2 for w in group]
+        radius = column_radius(centers, page.rect.width)
+        support = 0
+        for row in rows:
+            if row[0][1] < group[0][3] - 2 or row[0] in candidates:
+                continue
+            points = [(w[0] + w[2]) / 2 for w in row]
+            if all(sum(abs(x - c) < radius for x in points) == 1 for c in centers):
+                support += 1
+        if support:
+            ranked.append(((len(group), support), group))
+    if not ranked:
         return []
+    best = max(score for score, _ in ranked)
+    winners = [group for score, group in ranked if score == best]
+    if len(winners) != 1:
+        return []
+    band = winners[0]
+    # Retain exact year-end dates when they are printed above the grid.
+    prefix = " ".join(w[4] for w in words if w[1] < band[0][1] - 4)
+    dated = {}
+    for match in re.finditer(r"\b[A-Za-z]+ \d{1,2}, (?:19|20)\d{2}\b", prefix):
+        try:
+            dt = datetime.strptime(match[0], "%B %d, %Y").date()
+        except ValueError:
+            continue
+        dated.setdefault(str(dt.year), set()).add(dt)
     shared = " ".join(v[4] for v in words if band[0][1] - 28 <= v[1] <= band[0][1] + 3)
     dates = re.findall(r"([A-Za-z]+) (\d{1,2}),", shared)
     result = []
@@ -95,6 +141,8 @@ def periods(page):
                 ).date()
             except ValueError:
                 continue
+        if not end and len(dated.get(year, ())) == 1:
+            end = next(iter(dated[year]))
         if not end and len(dates) == 1:
             try:
                 end = datetime.strptime(" ".join((*dates[0], year)), "%B %d %Y").date()
@@ -183,6 +231,31 @@ def grid_rows(table):
         yield list(zip(items, row.cells))
 
 
+def row_label(items, words):
+    # Read whole words across artificial grid cuts. Keep the underlying
+    # grid cells intact for the audit and for PDF highlights.
+    first, box = items[0]
+    label = " ".join((first or "").split())
+    if not box:
+        return label
+    fragments = [box]
+    for raw, rect in items[1:]:
+        if not rect or not raw:
+            continue
+        if raw.strip() == "$" or parse_value(raw) is not None:
+            break
+        fragments.append(rect)
+    if len(fragments) == 1:
+        return label
+    right = fragments[-1][2]
+    selected = [
+        w[4]
+        for w in words
+        if box[0] <= (w[0] + w[2]) / 2 < right and box[1] <= (w[1] + w[3]) / 2 < box[3]
+    ]
+    return " ".join(selected)
+
+
 def extract(page, text, statement, doc, form=None):
     columns = periods(page)
     caption = statement_caption(text)
@@ -205,6 +278,7 @@ def extract(page, text, statement, doc, form=None):
         r"\b(thousands|millions|billions|crore)\b", caption, re.IGNORECASE
     ):
         return record, []
+    radius = column_radius([c[0] for c in columns], page.rect.width)
     tables = grids(page, bottom)
     if len(columns) > 1 and (
         denomination == "INR"
@@ -215,10 +289,11 @@ def extract(page, text, statement, doc, form=None):
         groups = [aligned_rows(page, columns, bottom)]
     else:
         groups = [grid_rows(table) for table in tables]
+    words = page.get_text("words", sort=True)
     for number, group in enumerate(groups):
         table_id = f"{statement}:{page.number}:{number}"
         for row, items in enumerate(group):
-            label = " ".join((items[0][0] or "").split())
+            label = row_label(items, words)
             # Supplementary tables may repeat the fiscal header on the same
             # page. Do not blend those rows into the primary statement.
             if (
@@ -280,7 +355,10 @@ def extract(page, text, statement, doc, form=None):
                         metric = "income_including_noncontrolling_interests"
                 kind, scale = units(caption, metric, raw)
                 center = (box[0] + box[2]) / 2
-                _, _, period, end = min(columns, key=lambda h: abs(h[0] - center))
+                matches = [c for c in columns if abs(c[0] - center) < radius]
+                if len(matches) != 1:
+                    continue
+                _, _, period, end = matches[0]
                 confidence = (
                     100
                     - 20 * (metric is None)
