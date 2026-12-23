@@ -65,3 +65,24 @@ def test_development_upload(client, monkeypatch, name, issuer, revenue, month):
     assert ask("Apple revenue FY2025")["status"] == "insufficient_evidence"
     if issuer == "Walmart":
         assert Decimal(ask("Net sales FY2025")["result"]["value"]) == 674538000000
+
+
+def test_explicit_crore_and_indian_grouping():
+    from app.metrics import parse_value, units
+    from app.verification.checks import valid_unit
+
+    assert parse_value("(1,23,456)") == -123456
+    caption = "(in ₹ crore)"
+    assert currency(caption, "", None) == "INR"
+    assert units(caption, None, "1,23,456") == ("monetary", 10000000)
+    f = Fact(
+        value=Decimal(123456),
+        raw_text="1,23,456",
+        currency="INR",
+        fact_type="monetary",
+        scale=10000000,
+    )
+    assert valid_unit(f, caption)
+    assert not valid_unit(f, "USD millions")
+    f.scale = 1000000
+    assert not valid_unit(f, caption)

@@ -61,6 +61,10 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                         :10
                     ]
                     captions[index] = " ".join(header).lower()
+                    if "₹" in source_text:
+                        captions[index] = " ".join(
+                            page.get_text(sort=True).split()[:150]
+                        ).lower()
                     if "$" in source_text:
                         captions[index] += " $"
                 except PDF_ERRORS:
@@ -91,6 +95,13 @@ def valid_unit(f, caption):
         "[A-Z]{3}", f.currency or ""
     ):
         return False
+    if f.currency == "INR":
+        return (
+            f.fact_type == "monetary"
+            and f.scale == 10000000
+            and bool(re.search(r"(?:₹|inr)\s*crore\b", caption))
+            and not re.search(r"usd|\$", caption)
+        )
     if f.fact_type in {"monetary", "per_share"} and (
         f.currency != "USD"
         or re.search(

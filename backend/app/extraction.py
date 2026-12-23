@@ -197,12 +197,13 @@ def extract(page, text, statement, doc, form=None):
     section = ""
     activity = None
     if not columns or not re.search(
-        r"\b(thousands|millions|billions)\b", caption, re.IGNORECASE
+        r"\b(thousands|millions|billions|crore)\b", caption, re.IGNORECASE
     ):
         return record, []
     tables = grids(page, bottom)
     if len(columns) > 1 and (
-        not tables
+        denomination == "INR"
+        or not tables
         or max(t.row_count for t in tables) < 4
         or re.search(r"note\s+reference", caption, re.IGNORECASE)
     ):
@@ -244,6 +245,8 @@ def extract(page, text, statement, doc, form=None):
                 )
                 if re.search(r"note\s+reference", caption, re.IGNORECASE):
                     clean = re.sub(r"\s+\d{1,2}$", "", clean)
+                if denomination == "INR":
+                    clean = re.sub(r"\s+\d+(?:\.\d+)+$", "", clean)
                 metric = lookup(statement, section, clean)
                 if statement == "income":
                     if clean.lower() == "net sales" and re.search(
@@ -320,6 +323,12 @@ def index_statements(engine, document_id, pdf, pages):
         records = []
         facts = []
         for index, text in enumerate(pages):
+            if form == "integrated annual report":
+                if "crore" not in text.lower():
+                    continue
+                text = pdf[index].get_text(sort=True)
+                if not re.search(r"^consolidated ", text.lstrip(), re.IGNORECASE):
+                    continue
             statement = locate(text)
             if statement:
                 record, rows = extract(pdf[index], text, statement, doc, form)

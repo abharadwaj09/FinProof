@@ -59,6 +59,7 @@ const scales = new Map([
   [1, "units"],
   [1000, "thousands"],
   [1000000, "millions"],
+  [10000000, "crore"],
   [1000000000, "billions"],
 ]);
 export function units(cells: Cell[]) {

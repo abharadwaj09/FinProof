@@ -165,9 +165,12 @@ def lookup(fact):
                 "number": "number",
             }[value.result_type],
         )
-        scale = {1000: "thousand", 1000000: "million", 1000000000: "billion"}.get(
-            fact.scale
-        )
+        scale = {
+            1000: "thousand",
+            1000000: "million",
+            10000000: "crore",
+            1000000000: "billion",
+        }.get(fact.scale)
         if scale and fact.fact_type in {"monetary", "count"}:
             answer = f"{fact.currency or ''} {fact.value:,f} {scale}".strip()
         elif fact.fact_type == "per_share":
@@ -291,6 +294,10 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     refusal = plan.clarification or (
         match.detail if match and not match.passed else None
     )
+    if any(f.currency == "INR" for f in rows) and re.search(
+        r"\b(?:usd|dollars?)\b", normalize(question)
+    ):
+        refusal = "The filing reports rupees. Currency conversion is unavailable."
     if not rows:
         refusal = "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported."
     elif not doc.company:

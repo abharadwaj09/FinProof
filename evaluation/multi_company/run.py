@@ -11,6 +11,7 @@ from freeze import HERE, ROOT, TEST, manifest, pages, verify
 
 DEV = ("microsoft-2025", "walmart-2025")
 ISSUERS = {
+    "infosys": "infosys",
     "microsoft": "microsoft",
     "walmart": "walmart",
     "jpmorgan": "jpmorgan chase",
@@ -34,11 +35,18 @@ def preflight(split):
         if manifest() != json.loads((HERE / "frozen.json").read_text()):
             raise ValueError("Frozen files changed")
         return TEST
-    for name in DEV:
+    if split == "stretch":
+        subprocess.run(
+            ["sha256sum", "-c", str(HERE / "infosys.sha256")], cwd=ROOT, check=True
+        )
+        names = ("infosys-2025",)
+    else:
+        names = DEV
+    for name in names:
         pdf = pages(report(name))
         for row in questions(name):
             verify(row, pdf)
-    return DEV
+    return names
 
 
 def score(q, answer, issuer_ok):
@@ -50,7 +58,12 @@ def score(q, answer, issuer_ok):
     )
     correct = refused and not numeric
     if numeric and result and not wrong_company and not refused:
-        if q["expected_unit"] == "USD millions":
+        if q["expected_unit"] == "INR crore":
+            unit_ok = (
+                result["unit"] == "INR" and result["representation"] == "base_units"
+            )
+            actual = Decimal(result["value"]) / 10000000
+        elif q["expected_unit"] == "USD millions":
             unit_ok = (
                 result["unit"] == "USD" and result["representation"] == "base_units"
             )
@@ -136,7 +149,7 @@ def evaluate(client, name):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("split", choices=["development", "test"])
+    parser.add_argument("split", choices=["development", "test", "stretch"])
     args = parser.parse_args()
     names = preflight(args.split)
     commit = subprocess.check_output(

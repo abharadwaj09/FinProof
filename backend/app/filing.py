@@ -30,6 +30,13 @@ def cover(pages):
                     re.IGNORECASE,
                 ):
                     return name, form[1].upper()
+    for text in pages[:2]:
+        if re.search("integrated annual report", text, re.IGNORECASE):
+            signed = re.search(
+                r"^For ([A-Za-z][A-Za-z &.]+ Limited) *$", text, re.MULTILINE
+            )
+            if signed:
+                return signed[1], "integrated annual report"
     return "", None
 
 
@@ -40,6 +47,10 @@ def caption(text):
 
 
 def currency(header, text, form):
+    if re.search(r"(?:₹|INR)\s*crore\b", header, re.IGNORECASE) and not re.search(
+        r"USD|\$", header
+    ):
+        return "INR"
     if re.search(
         r"\b(?:CAD|AUD|EUR|GBP|INR|Canadian|Australian|crore|lakh)\b|[₹€£]",
         header,
