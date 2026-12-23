@@ -598,6 +598,13 @@ export interface components {
         };
         /** Summary */
         Summary: {
+            /** Has Facts */
+            has_facts?: boolean | null;
+            /**
+             * Is Sample
+             * @default false
+             */
+            is_sample: boolean;
             /** Document Id */
             document_id: string;
             /** Filename */

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from .models import Document, Fact, FactRelation, QueryTrace
 from .pipeline import UploadError, process, register, session_key
-from .seed import published
+from .seed import DIGEST, published
 from .storage import pdf_source, storage_backend
 
 
@@ -36,6 +36,8 @@ class Status(BaseModel):
 
 
 class Summary(BaseModel):
+    has_facts: bool | None = None
+    is_sample: bool = False
     document_id: str
     filename: str
     company: str
@@ -78,7 +80,10 @@ def demo(session_id: SessionID, db: DB):
             "demo_unavailable",
             "The Apple demo has not been seeded. Upload a report or ask the operator to run seed_demo.py.",
         )
-    return doc
+    if doc is not None:
+        return Summary.model_validate(doc, from_attributes=True).model_copy(
+            update={"is_sample": True}
+        )
 
 
 def owned(document_id: str, session_id: SessionID, db: DB) -> Document:
@@ -127,9 +132,22 @@ def upload(
 
 @router.get("", response_model=list[Summary])
 def documents(session_id: SessionID, db: DB):
-    return db.scalars(
-        select(Document).filter_by(session_hash=session_key(session_id))
-    ).all()
+    # A completed text index alone does not mean we found statement figures.
+    found = (
+        select(Fact.fact_id).where(Fact.document_id == Document.document_id).exists()
+    )
+    rows = db.execute(
+        select(Document, found).where(Document.session_hash == session_key(session_id))
+    )
+    return [
+        Summary.model_validate(doc, from_attributes=True).model_copy(
+            update={
+                "has_facts": has_facts if doc.status == "ready" else None,
+                "is_sample": doc.sha256 == DIGEST,
+            }
+        )
+        for doc, has_facts in rows
+    ]
 
 
 @router.get("/{document_id}/status", response_model=Status, responses=missing)
