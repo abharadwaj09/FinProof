@@ -12,7 +12,7 @@
 **/.env*
 **/*.db*
 **/*.sqlite*
-**/*.pdf
+**/*.[pP][dD][fF]
 **/node_modules
 **/uploads
 !datasets/reports/apple-10k.pdf
