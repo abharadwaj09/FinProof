@@ -11,6 +11,22 @@ The v1 results were tuned on v1. These results cover a single Apple filing.
 LLM baselines A and B were not run. Parsing defaults to rules. Provider
 adapters have been tested with mocks.
 
+## Filing support and limits
+
+Upload a complete annual report with selectable text. Scanned and
+image-only PDFs are unsupported. A searchable PDF can still have
+unreadable tables. If no statement figures were indexed, try a different
+text-based export.
+
+The only real filing evaluated so far is the Apple FY2026 Form 10-K.
+Accuracy on other companies is unknown. The current parser targets
+English annual statements, dollar amounts interpreted as USD, thousands,
+millions and billions, per-share values, share counts and percentages.
+Verify the printed currency and scale before relying on an answer.
+Non-US currencies, lakh and crore scales are unvalidated. See the
+[assumption audit](docs/filing-audit.md) and
+[multi-company evaluation status](evaluation/multi_company/README.md).
+
 ## Local setup
 
 Use Bash, Make, Python 3.12 with venv, Node.js 24 and npm. Run from the repository root.
@@ -42,9 +58,8 @@ check the API with `curl -fsS http://localhost:8000/health`. Expect
 
 ## Follow a figure to the filing
 
-Open [Library](http://localhost:3000/library) and choose **Load the Apple
-demo**. This selects the read-only seed when available. Local development can also upload the bundled filing into your session. Once
-ready, choose **Open in Analyst** and ask “What were total assets in
+Open [Library](http://localhost:3000/library) and choose **Try the Apple sample**. This selects the read-only seed when available. Local development can also upload the bundled filing into your session. Once
+ready, choose **Open in Ask** and ask “What were total assets in
 FY2026?” Select the figure to open PDF page 37 (printed page 34). Use
 the tabs below the PDF to inspect the raw text, calculation and checks.
 On narrow screens, select a figure to open the evidence panel. Pan
