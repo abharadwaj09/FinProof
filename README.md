@@ -166,6 +166,7 @@ for status polling, downloads and deletion.
 
 | Capability | Where to see it | Evidence and limits |
 | --- | --- | --- |
+| Python download | In Ask, expand **Show Python calculation** and select **Download Python calculation**. | The browser saves the displayed Decimal template as `finproof-calculation.py`. FinProof never executes the file. Unsupported operations and refusals have no download. |
 | Filing analysis | Upload a selectable-text report in Library, then open Ask or Statements. | [Extraction](docs/extraction.md) and [filing support](#filing-support-and-limits) |
 | Reproducible calculation | In Ask, select **Show Python calculation** under an answered question. | The display uses fixed Decimal templates, the cited operands in order and their scales. The server runs the [calculation engine](docs/data_contract.md). It never runs the displayed Python. |
 | Source inspection | Select an operand to open its highlighted cell, then open a footnote in Evidence. | [Limited footnote links](docs/footnotes-audit.md) resolved 91 of 92 detected references across four filings. Ten inspected links matched. Note-only questions remain unsupported. |

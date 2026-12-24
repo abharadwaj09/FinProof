@@ -1,6 +1,6 @@
 import type { Answer } from "./api";
 
-// Display only. Keep all prose, PDF labels and program text out of Python.
+// Display and download only. Keep all prose, PDF labels and program text out of Python.
 export function calculationCode(answer: Answer): string | null {
   if (!answer.result || answer.status === "insufficient_evidence") return null;
   const op = answer.parsed.operation;
