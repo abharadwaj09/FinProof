@@ -71,8 +71,11 @@ def write_pdf(source: BinaryIO, path: Path) -> str:
 
 
 def validate_pdf(path: Path) -> int:
+    # Read bounded upload bytes from memory so a failing open/repair in MuPDF
+    # cannot hold an OS file lock on TemporaryDirectory cleanup on Windows.
+    data = path.read_bytes()
     try:
-        with _pdf_lock, pymupdf.open(path) as pdf:
+        with _pdf_lock, pymupdf.open(stream=data, filetype="pdf") as pdf:
             if pdf.needs_pass:
                 raise UploadError(
                     422, "password_protected", "Remove the PDF password and try again."

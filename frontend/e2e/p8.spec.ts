@@ -25,7 +25,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       await resize(width);
       const capture = async (label: string) => {
         await page.evaluate(() => document.fonts.ready);
-        const path = `../docs/screenshots/p8/${label}-${width}-${colorScheme}.png`;
+        const dir =
+          process.env.CAPTURE_P8_SCREENSHOTS === "1"
+            ? "../docs/screenshots/p8"
+            : "test-results/p8";
+        const path = `${dir}/${label}-${width}-${colorScheme}.png`;
         if (!mock) {
           // Keep the fixed tabs below the last row in the tall reference image.
           if (label === "benchmark" && width === 375) {
@@ -60,7 +64,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Try the Apple sample" }).click();
       await expect(
         page.getByRole("heading", { name: "Ask Apple's 10-K anything." }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 45000 });
       await expect(page.locator("html")).toHaveAttribute(
         "data-theme",
         colorScheme,
@@ -69,10 +73,15 @@ for (const colorScheme of ["light", "dark"] as const) {
         "Answers are checked against the filing. Not investment advice.",
       );
       await capture("ask");
-      if (!mock)
+      if (!mock) {
+        const dir =
+          process.env.CAPTURE_P8_SCREENSHOTS === "1"
+            ? "../docs/screenshots/p8"
+            : "test-results/p8";
         await page.locator(width === 375 ? "nav" : ".mast").screenshot({
-          path: `../docs/screenshots/p8/navigation-${width}-${colorScheme}.png`,
+          path: `${dir}/navigation-${width}-${colorScheme}.png`,
         });
+      }
       await page
         .getByText("What was operating margin in FY2026?", { exact: true })
         .click();

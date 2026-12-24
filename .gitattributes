@@ -1,0 +1,5 @@
+# Keep canonical LF line endings across OSes so frozen SHA-256 hashes match.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.woff2 binary
