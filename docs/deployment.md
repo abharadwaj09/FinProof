@@ -220,3 +220,76 @@ native semantics and a small set of rows for the selected statement.
 Local fonts already use swap. Neither baseline layout shift nor fonts
 showed a need for replacement. Main-thread work during chart rendering
 remains a cost. These measurements exclude hosted latency and cold starts.
+
+## Optional services
+
+The default remains anonymous sessions, in-process processing and local
+limits. Enable these options separately in staging. No migration is
+required. Do not use preview builds with production accounts.
+
+### Provider-managed accounts
+
+1. Register a public browser client with an HTTPS OpenID Connect issuer.
+   Use authorization code with PKCE and the exact frontend origin plus
+   trailing slash as the redirect URI. Allow that origin for discovery
+   and token requests. Use same-origin issuer and token endpoints for
+   the frontend content security policy.
+2. Register a separate API audience. Configure the provider to issue
+   short-lived RS256 JWT access tokens for that audience including sub,
+   iat and exp. Do not use the SPA client ID as the API audience.
+3. On the API set OIDC_ISSUER (exact issuer), OIDC_AUDIENCE (API)
+   and OIDC_JWKS_URL (trusted HTTPS key set). All are identifiers or
+   public endpoints. Configure all three together. Requests outside
+   health checks require a valid token. Anonymous libraries are separate
+   and do not migrate automatically.
+4. Build the frontend with NEXT_PUBLIC_OIDC_ISSUER,
+   NEXT_PUBLIC_OIDC_CLIENT_ID and NEXT_PUBLIC_OIDC_SCOPE (openid profile
+   plus the provider's API scope). These are public. Never add a client
+   secret. Keep mock mode off.
+5. Sign in, upload a filing and ask a question. Check saved answers
+   after signing back in. Verify a second account cannot access it.
+   Sign-out clears local FinProof state in this tab. End the provider
+   session separately on shared computers. Reauthenticate on expiry.
+   Account history stores questions and answer sentences on private
+   uploads until document deletion. The UI returns the latest 50.
+   The public demo has no shared history.
+
+Tests use signed local tokens and a simulated key service. Validate
+provider discovery, grants and logout on the intended host before use.
+
+### Job recovery and rate limits
+
+Drain active uploads before switching processing modes. Set
+DURABLE_PROCESSING=true on every API instance and worker. Run
+`python -m app.jobs` from backend as a separate long-running process
+with the same database, storage and extraction settings. Keep the worker
+running or uploads will stay queued. The worker scans document status
+and resumes interrupted processing. One processor holds a database lock
+at a time. Use a shared PostgreSQL database and storage in deployment.
+SQLite uses a local sidecar lock file. Failed jobs still require review.
+This protects the document pipeline, not benchmark runs.
+
+Set REDIS_URL (secret, use rediss with a dedicated Redis 7+ service)
+on every API replica for shared limits. The API returns 503 on Redis
+failure for limited routes. Leave it unset for per-process limits.
+Tests cover SQLite recovery and simulated shared limits. PostgreSQL
+worker failover and real Redis connectivity require staging validation.
+
+### Monitoring and checks
+
+Under GitHub Actions repository variables, optionally set
+FINPROOF_HEALTH_ORIGIN to the public HTTPS API origin without credentials.
+After merge the Service health workflow checks both probes hourly.
+Enable GitHub Actions failure notifications and verify delivery.
+Probing a sleeping host can wake it. Unset the variable to skip it.
+
+For a local concurrency check only, run
+`python scripts/check_service.py http://127.0.0.1:8000 --count 100 --workers 8`.
+The development run on port 8151 returned 100/100 for health and
+100/100 for readiness with p95 of 23.7 ms and 14.9 ms respectively.
+This exercises probes only and says nothing about upload or QA throughput.
+
+Application checks run on pushes and pull requests. They exercise the
+backend, frontend, OCR, browser flow and Docker build without deployment
+credentials. Configure required status checks separately. The workflow
+does not publish images or deploy services.
