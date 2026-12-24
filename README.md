@@ -19,11 +19,12 @@ unreadable tables. If no statement figures were indexed, try a different
 text-based export.
 
 The Apple sample is a FY2026 Form 10-K. Development filings were
-Microsoft and Walmart FY2025. On the separate pre-registered FY2024
-test set, written by the developer, JPMorgan Chase and ExxonMobil
-answered all sampled questions correctly. Johnson & Johnson refused
-all eight answerable questions. Overall the test run scored 16 of 24
-numerical and 8 of 8 expected refusals. See [all misses and limits](evaluation/multi_company/report.md).
+Microsoft and Walmart FY2025. The FY2024 test filings were
+JPMorgan Chase, ExxonMobil and Johnson & Johnson. J&J rose from 2/10
+to 10/10 after fixes for wrapped titles, split labels and fiscal columns.
+**J&J is no longer held-out.** The three-filing result rose from 24/32
+to 32/32 on the same questions. See the [original misses](evaluation/multi_company/report.md)
+and [before and after results](docs/benchmark.md#extraction-follow-up-on-the-frozen-filings).
 
 The parser targets English annual statements with identifiable issuers,
 USD thousands, millions and billions, per-share values, share counts and
