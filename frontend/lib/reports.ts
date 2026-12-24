@@ -16,7 +16,7 @@ export function useReports() {
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   function select(id: string) {
-    localStorage.setItem(key, id);
+    sessionStorage.setItem(key, id);
     setSelected(id);
   }
   useEffect(() => {
@@ -43,7 +43,10 @@ export function useReports() {
         setProgress(updates);
         setDocs(list);
         setError("");
-        setSelected(localStorage.getItem(key) || "");
+        const chosen = sessionStorage.getItem(key);
+        if (chosen && !list.some((d) => d.document_id === chosen))
+          sessionStorage.removeItem(key);
+        setSelected(sessionStorage.getItem(key) || "");
         if (list.some((d) => !["ready", "failed"].includes(d.status)))
           timer = setTimeout(refresh, 900);
       } catch (e) {
@@ -61,7 +64,7 @@ export function useReports() {
   const filename = docs?.find((d) => d.document_id === selected)?.filename;
   useEffect(() => {
     if (docs) {
-      localStorage.setItem(storage + ".filename", filename || "");
+      sessionStorage.setItem(storage + ".filename", filename || "");
       window.dispatchEvent(new Event("reportchange"));
     }
   }, [filename, docs]);
