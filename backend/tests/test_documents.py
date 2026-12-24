@@ -76,6 +76,15 @@ def test_rejection(client, monkeypatch, kind, status, code):
     assert client.get("/documents", headers=A).json() == []
 
 
+def test_corrupted_pdf_releases_temp_dir_on_rejection(tmp_path):
+    bad = tmp_path / "broken.pdf"
+    bad.write_bytes(b"%PDF-1.7\nbroken")
+    with pytest.raises(pipeline.UploadError) as exc:
+        pipeline.validate_pdf(bad)
+    assert exc.value.status == 422 and exc.value.code == "corrupted"
+    bad.unlink()
+
+
 def test_status_stream_and_filename(client, monkeypatch):
     data = fixture_pdf()
     monkeypatch.setenv("MAX_UPLOAD_BYTES", str(len(data)))
