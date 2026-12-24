@@ -145,7 +145,7 @@ def manifest():
             except (ValueError, ArithmeticError, KeyError, TypeError) as exc:
                 raise ValueError(f"{name} {row['id']}: {exc}") from exc
         for path in (report, key):
-            hashes[str(path.relative_to(ROOT))] = hashlib.sha256(
+            hashes[path.relative_to(ROOT).as_posix()] = hashlib.sha256(
                 path.read_bytes()
             ).hexdigest()
     return hashes
