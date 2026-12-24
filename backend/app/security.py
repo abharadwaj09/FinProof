@@ -11,7 +11,7 @@ from starlette.responses import JSONResponse
 
 from .config import max_upload_bytes
 
-LIMITS = {"/ask": 60, "/documents": 30, "/benchmark/run": 10}
+LIMITS = {"/research": 30, "/ask": 60, "/documents": 30, "/benchmark/run": 10}
 
 
 def client_address(request):

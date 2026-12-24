@@ -15,6 +15,7 @@ from .calculate import router as calculations
 from .config import make_engine
 from .documents import router, upload_error
 from .pipeline import UploadError
+from .research import router as research
 from .security import Guard
 from .startup_seed import start_if_enabled
 from .statements import router as statements
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
     app.state.plan_cache = PlanCache()
     app.include_router(questions)
     app.include_router(statements)
+    app.include_router(research)
     app.include_router(benchmark)
 
     @app.exception_handler(StorageError)
