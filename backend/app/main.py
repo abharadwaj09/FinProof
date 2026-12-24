@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from .accounts import configure
 from .ask import PlanCache
 from .ask import router as questions
 from .benchmark import router as benchmark
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
             app.state.engine.dispose()
 
     app = FastAPI(title="FinProof", lifespan=lifespan)
+    configure(app)
     app.add_middleware(Guard)
     origins = os.getenv(
         "ALLOWED_ORIGINS",
@@ -46,7 +48,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=allowed,
         allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Content-Type", "X-Session-Id"],
+        allow_headers=["Content-Type", "X-Session-Id", "Authorization"],
     )
     app.add_exception_handler(UploadError, upload_error)
     app.include_router(router)

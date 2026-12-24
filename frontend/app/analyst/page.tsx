@@ -13,6 +13,8 @@ import {
 } from "@/lib/api";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { History } from "@/components/history";
+import { accountMode } from "@/lib/account";
 import { calculationCode } from "@/lib/calculation-code";
 import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
@@ -202,7 +204,9 @@ function Response({
               <a
                 className="inline-flex min-h-12 items-center underline underline-offset-4"
                 download="finproof-calculation.py"
-                href={"data:text/plain;charset=utf-8," + encodeURIComponent(code)}
+                href={
+                  "data:text/plain;charset=utf-8," + encodeURIComponent(code)
+                }
               >
                 Download Python calculation
               </a>
@@ -245,7 +249,10 @@ function Chat({ doc }: { doc: Doc }) {
   const [question, edit] = useState("");
   const [history, setHistory] = useState<Entry[]>(() =>
     JSON.parse(
-      sessionStorage.getItem(storage + ".history." + doc.document_id) || "[]",
+      accountMode
+        ? "[]"
+        : sessionStorage.getItem(storage + ".history." + doc.document_id) ||
+            "[]",
     ),
   );
   const [pending, setPending] = useState(""),
@@ -266,10 +273,11 @@ function Chat({ doc }: { doc: Doc }) {
       const next = [...history, { question: q, answer }];
       setHistory(next);
       reveal(true);
-      sessionStorage.setItem(
-        storage + ".history." + report.document_id,
-        JSON.stringify(next),
-      );
+      if (!accountMode)
+        sessionStorage.setItem(
+          storage + ".history." + report.document_id,
+          JSON.stringify(next),
+        );
     } catch (e) {
       setError(explain(e));
       edit(q);
@@ -373,6 +381,7 @@ function Chat({ doc }: { doc: Doc }) {
           )}
         </>
       )}
+      {accountMode && !doc.is_sample && <History id={doc.document_id} />}
       {source && doc && (
         <Source
           doc={doc}

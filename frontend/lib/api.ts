@@ -1,3 +1,4 @@
+import { accountMode, bearer } from "./account";
 import { ready } from "./readiness";
 import type { components } from "./schema";
 type Schemas = components["schemas"];
@@ -34,7 +35,8 @@ export function explain(e: unknown) {
 async function request(path: string, options: RequestInit = {}) {
   await ready(base);
   const headers = new Headers(options.headers);
-  headers.set("X-Session-Id", session());
+  if (accountMode) headers.set("Authorization", await bearer());
+  else headers.set("X-Session-Id", session());
   const response = await fetch(base + path, {
     ...options,
     headers,
@@ -237,5 +239,11 @@ export async function research(body: Schemas["Research"]): Promise<Findings> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     })
+  ).json();
+}
+
+export async function savedAnswers(id: string): Promise<Schemas["Previous"][]> {
+  return (
+    await request("/documents/" + encodeURIComponent(id) + "/history")
   ).json();
 }
