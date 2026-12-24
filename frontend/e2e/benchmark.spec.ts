@@ -11,6 +11,19 @@ for (const width of [1280, 375]) {
   test(`Benchmark results agree with files at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 960 });
     await page.goto("/benchmark");
+    const archive = JSON.parse(
+      readFileSync("../evaluation/p7b/v2-D.json", "utf8"),
+    );
+    const citations = archive.rows
+      .filter(
+        (r: { refused: boolean; error?: string }) => !r.refused && !r.error,
+      )
+      .flatMap((r: { pages?: number[]; source_page: number }) =>
+        (r.pages ?? []).map((p) => p != null && p === r.source_page),
+      );
+    await expect(page.getByTestId("D-Citation precision")).toContainText(
+      `${citations.filter(Boolean).length} of ${citations.length}`,
+    );
     await page.getByLabel("Question set").selectOption("original");
     if (mock) await expect(page.getByText("Recorded demo data")).toBeVisible();
     const dir = "../evaluation/results";

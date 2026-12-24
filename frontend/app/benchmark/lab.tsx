@@ -75,6 +75,7 @@ const mobileMeasures = [
   ["Refusal precision", "Refusal precision"],
   ["Refusal recall", "Refusal recall"],
   ["Answer coverage", "Coverage"],
+  ["Citation precision", "Citation precision"],
   ["Citation accuracy", "Citation accuracy"],
   ["Median latency", "Median latency"],
 ] as const;
@@ -383,6 +384,11 @@ export default function Benchmark({
       {runs.length > 0 && (
         <>
           <Systems runs={runs} />
+          <p className="mt-3 max-w-prose">
+            Citation precision counts cited pages that match the reference
+            printed page. Each operand counts separately. A page match alone
+            cannot verify the cell or the answer.
+          </p>
           {["A", "B"].some((id) => !runs.some((run) => run.system === id)) && (
             <p className="mt-3">
               Blocked baselines require an LLM run from the command line.
