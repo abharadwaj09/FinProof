@@ -208,3 +208,33 @@ The second command reads files only. The original one-shot command
 was `python -m evaluation.custom_tests.compare` at c181c29. It requires
 the output directory to be absent and refuses to overwrite a comparison.
 The original Benchmark Lab dataset remains separate.
+
+## Extraction follow-up on the frozen filings
+
+Compared the merged PR #14 tree with `3c28cbb` using the original keys
+and scoring code. Each Apple version used a separate local test app to
+respect the request limit. Results went to temporary directories. We
+matched question IDs within each system and filing, preserving all 185
+previously passing pairs. The only gains were J&J questions 1–8.
+
+| Set | Before | After |
+| --- | ---: | ---: |
+| Apple v1, tuned on v1, C / D | 31/32 and 32/32 | 31/32 and 32/32 |
+| Apple v2, pre-registered, C / D | 33/37 and 35/37 | 33/37 and 35/37 |
+| Microsoft FY2025, development | 10/10 | 10/10 |
+| Walmart FY2025, development | 10/10 | 10/10 |
+| JPMorgan Chase FY2024 | 12/12 | 12/12 |
+| ExxonMobil FY2024 | 10/10 | 10/10 |
+| Johnson & Johnson FY2024 | 2/10 | 10/10 |
+| Three US test filings combined | 24/32 | 32/32 |
+| Infosys FY2025, separate stretch | 10/10 | 10/10 |
+
+**J&J is no longer held-out.** Its eight original over-refusals informed
+the fixes. On PDF page 57 the title wraps before “of earnings” and grid
+lines bisect row labels. On page 56 the date caption competed with the
+numeric columns. We now match wrapped titles, read whole label words
+across grid cells and reject ambiguous year assignments. The original
+source cells and their boxes remain available. Across the three US test
+filings, numerical answers rose from 16/24 to 24/24, correct refusals
+stayed at 8/8 and wrong-company answers stayed at 0/3. These are
+regression results on known questions. No new company was evaluated.
