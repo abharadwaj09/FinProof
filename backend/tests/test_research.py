@@ -106,3 +106,12 @@ def test_research_live(client, monkeypatch):
     b["fact_id"] = a["fact_id"]
     body["selections"] = [b]
     assert post().status_code == 404
+
+
+def test_reference_retrieval_does_not_consume_annotations():
+    from evaluation.finqa_retrieval import retrieve
+
+    results = retrieve(
+        "sales", [["Company", "Year"], ["Revenue", "12"]], ["Interest expense"]
+    )
+    assert results == ["table_1"]
