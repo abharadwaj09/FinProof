@@ -199,6 +199,13 @@ function Response({
               >
                 <code>{code}</code>
               </pre>
+              <a
+                className="inline-flex min-h-12 items-center underline underline-offset-4"
+                download="finproof-calculation.py"
+                href={"data:text/plain;charset=utf-8," + encodeURIComponent(code)}
+              >
+                Download Python calculation
+              </a>
             </details>
           )}
         </>

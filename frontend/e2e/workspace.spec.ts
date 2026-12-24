@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { aligned } from "./alignment";
 import { test, expect, type Page } from "@playwright/test";
 const mock = process.env.NEXT_PUBLIC_MOCK === "1";
@@ -72,6 +73,13 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
   await expect(code).toContainText('Decimal("158063") * 1000000');
   await expect(code).toContainText('Decimal("478834") * 1000000');
   await expect(code).toContainText("result = a / b * 100");
+  const pending = page.waitForEvent("download");
+  await last.getByRole("link", { name: "Download Python calculation" }).click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe("finproof-calculation.py");
+  expect(await readFile(await file.path())).toEqual(
+    Buffer.from(await code.innerText(), "utf8"),
+  );
   await python.click();
   await last.locator(".inlineValue").click();
   await page.getByLabel("Zoom").selectOption("75");
