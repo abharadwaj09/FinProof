@@ -60,7 +60,7 @@ def terms(text):
 
 
 def vector(tokens):
-    return Counter(CONCEPT.get(w, w) for w in tokens)
+    return {CONCEPT.get(w, w) for w in tokens}
 
 
 def rank(query, passages, limit=5):
@@ -83,7 +83,7 @@ def rank(query, passages, limit=5):
             if w in d
         )
         v = vector(d)
-        overlap = sum(v[k] for k in q)
+        overlap = len(v & q)
         if not overlap:
             continue
         cosine = overlap / math.sqrt(len(v) * len(q))

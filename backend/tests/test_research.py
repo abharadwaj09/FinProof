@@ -115,3 +115,9 @@ def test_reference_retrieval_does_not_consume_annotations():
         "sales", [["Company", "Year"], ["Revenue", "12"]], ["Interest expense"]
     )
     assert results == ["table_1"]
+
+
+def test_synonyms_count_once_in_concept_similarity():
+    from app.retrieval import rank
+
+    assert rank("turnover", ["revenue sales unrelated", "sales"]) == [1, 0]

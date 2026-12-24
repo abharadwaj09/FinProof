@@ -1,11 +1,11 @@
 {
   "sha256": "a847fb7e0d61a3125a1e2909852df6b89f1ee64d2c5ff1bf689e332214deee51",
   "reference_ids_at_5": [
-    1148,
+    1151,
     1513
   ],
   "complete_evidence_at_5": [
-    619,
+    620,
     883
   ],
   "missing": {
@@ -171,7 +171,6 @@
       "text_5"
     ],
     "ETR/2008/page_377.pdf-2": [
-      "table_1",
       "table_7"
     ],
     "ADBE/2018/page_86.pdf-2": [
@@ -655,9 +654,6 @@
       "table_2",
       "table_3"
     ],
-    "ETR/2008/page_377.pdf-1": [
-      "table_1"
-    ],
     "TROW/2010/page_22.pdf-1": [
       "text_22"
     ],
@@ -665,8 +661,7 @@
       "text_4"
     ],
     "LMT/2016/page_48.pdf-3": [
-      "table_1",
-      "table_2"
+      "table_1"
     ],
     "GS/2016/page_77.pdf-1": [
       "table_1"
