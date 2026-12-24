@@ -215,3 +215,15 @@ export async function benchmark(run = false): Promise<BenchmarkRun[]> {
     : await request("/benchmark/results");
   return response.json();
 }
+
+export async function footnotes(
+  id: string,
+  signal: AbortSignal,
+): Promise<Schemas["Footnote"][]> {
+  if (mock) return [];
+  const response = await request("/facts/" + encodeURIComponent(id), {
+    signal,
+  });
+  const detail: Schemas["Detail"] = await response.json();
+  return detail.footnotes ?? [];
+}

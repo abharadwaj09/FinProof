@@ -56,6 +56,8 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
       await expect(page.locator(".paper")).toHaveAttribute("data-zoom", zoom);
       await expect(page.locator(".paper")).toHaveCSS("visibility", "visible");
       await aligned(page, amount);
+      if (number === 37 && zoom === "100")
+        await expect(page.getByText("No footnote found")).toBeVisible();
       if (number === 37 && zoom === "100") await capture(page, "assets");
     }
     await page.keyboard.press("Escape");
@@ -167,4 +169,32 @@ test.describe("high-density display", () => {
     await page.getByLabel("Exit fullscreen").click();
     await expect(page.locator(".fullscreen")).toHaveCount(0);
   });
+});
+
+test("Source follows a real note and returns to the cited cell", async ({
+  page,
+}) => {
+  test.skip(mock, "Requires live filing upload");
+  await page.goto("/library");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles("../datasets/reports/exxonmobil-2024.pdf");
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 45000,
+  });
+  await page.getByText("Open in Ask").click();
+  await ask(
+    page,
+    "What was the reported sales and other operating revenue in FY2024?",
+  );
+  await page.locator(".reply .chip").click();
+  await expect(page.getByLabel("Footnotes")).toContainText(
+    "Disclosures about Segments",
+  );
+  await page.getByRole("button", { name: /Note 18 · PDF page 110/ }).click();
+  await expect(page.getByTestId("page")).toContainText("Page 110 of");
+  await expect(page.getByTestId("highlight")).toHaveCount(0);
+  await page.getByRole("button", { name: "Return to cited cell" }).click();
+  await expect(page.getByTestId("page")).toContainText("Page 79 of");
+  await aligned(page, "339,247");
 });

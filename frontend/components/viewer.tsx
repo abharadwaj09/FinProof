@@ -15,19 +15,25 @@ function loadLibrary(): Promise<typeof import("pdfjs-dist")> {
 export default function Viewer({
   id,
   citation,
+  jump,
 }: {
   id: string;
   citation?: Citation;
+  jump?: { page: number };
 }) {
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
   const [zoom, setZoom] = useState(100);
-  const [nav, setNav] = useState<{ citation?: Citation; page: number }>();
+  const [nav, setNav] = useState<{
+    citation?: Citation;
+    jump?: typeof jump;
+    page: number;
+  }>();
   const page =
-    nav && nav.citation === citation
+    nav && nav.citation === citation && nav.jump === jump
       ? nav.page
-      : (citation?.pdf_page_index ?? 0) + 1;
+      : (jump?.page ?? (citation?.pdf_page_index ?? 0) + 1);
   const [wide, setWide] = useState(false);
   const [rendered, setRendered] = useState<{
     doc: PDFDocumentProxy;
@@ -146,7 +152,7 @@ export default function Viewer({
         <button
           aria-label="Previous page"
           disabled={page <= 1}
-          onClick={() => setNav({ citation, page: page - 1 })}
+          onClick={() => setNav({ citation, jump, page: page - 1 })}
         >
           <ChevronLeft size={16} />
         </button>
@@ -156,7 +162,7 @@ export default function Viewer({
         <button
           aria-label="Next page"
           disabled={!doc || page >= doc.numPages}
-          onClick={() => setNav({ citation, page: page + 1 })}
+          onClick={() => setNav({ citation, jump, page: page + 1 })}
         >
           <ChevronRight size={16} />
         </button>
