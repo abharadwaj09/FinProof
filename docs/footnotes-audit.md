@@ -1,10 +1,49 @@
 # Financial statement footnotes
 
-FinProof answers from primary statements. The PDF viewer can navigate to
-notes. It does not resolve note references automatically or answer from
-note-only tables. A citation points to a statement cell, even when its row
-names a note. The system does not verify the completeness of the note or
-whether a policy in the note qualifies the answer.
+## Source links · limited
+
+Source → Evidence shows the filing's own excerpt. Click the note to open
+its PDF page, then choose **Return to cited cell**. Answers still use
+primary statements only. A missing link says “No footnote found”.
+That can mean the marker was absent from the extracted row label, the
+heading was ambiguous, or the note layout was unsupported.
+
+Run `PYTHONPATH=backend python evaluation/footnote_audit.py` from the root.
+Each distinct marker on an extracted row counts once across all years.
+A link requires a unique numbered heading or a unique local legend.
+Counts describe detected references, with no claim about missed markers.
+
+| Filing | Detected | Linked |
+| --- | ---: | ---: |
+| Apple FY2026 | 0 | 0 |
+| Johnson & Johnson FY2024 | 28 | 28 |
+| ExxonMobil FY2024 | 24 | 23 |
+| Infosys FY2025 | 40 | 40 |
+
+ExxonMobil PDF page 82 has a (1) marker on additions to long-term debt.
+The text stream separates the marker from the legend. No link was assigned.
+Apple has notes, but no detected row markers in this audit.
+
+### Spot check
+
+I inspected the following ten source rows and destination headings using
+`pdftotext -layout` independently of the app. Page numbers start at one.
+All ten matched, with zero link errors in this purposive sample. This was
+an assistant review of PDF text. It does not establish human sign-off,
+precision on uninspected links, excerpt completeness or note-only QA.
+
+| Filing | Row and PDF page | Note | Heading and PDF page |
+| --- | --- | --- | --- |
+| J&J | Inventories 56 | 3 | Inventories 70 |
+| J&J | Long-term debt 56 | 7 | Borrowings 78 |
+| J&J | Accrued taxes on income 56 | 8 | Income taxes 79 |
+| J&J | Restructuring 57 | 20 | Restructuring 116 |
+| ExxonMobil | Sales and other operating revenue 79 | 18 | Disclosures about Segments and Related Information 110 |
+| ExxonMobil | Income from equity affiliates 79 | 7 | Equity Company Information 92 |
+| ExxonMobil | Long-term debt 81 | 14 | Long-Term Debt 100 |
+| Infosys | Property, plant and equipment 275 | 2.2 | Property, plant and equipment 289 |
+| Infosys | Cash and cash equivalents 275 | 2.9 | Cash and cash equivalents 299 |
+| Infosys | Revenue from operations 277 | 2.18 | Revenue from operations 321 |
 
 ## Four source checks
 
@@ -31,6 +70,3 @@ Replace the page range and PDF with the corresponding row above.
 ```sh
 pdftotext -layout -f 70 -l 70 datasets/reports/jnj-2024.pdf -
 ```
-
-For a demo, show a cited statement value and then navigate to the note
-page manually. Treat note-only disclosures as outside automated coverage.

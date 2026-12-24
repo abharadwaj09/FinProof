@@ -17,6 +17,7 @@ from sqlalchemy import select
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
 from .documents import DB, Problem, SessionID, owned, readable
+from .footnotes import Footnote, links
 from .metrics import normalize, taxonomy
 from .models import Document, Fact, QueryTrace
 from .pipeline import UploadError, session_key
@@ -49,6 +50,7 @@ class Response(Answer):
 
 
 class Detail(Operand, Citation):
+    footnotes: list[Footnote]
     company: str
     scope: str
     period_type: str
@@ -70,7 +72,11 @@ def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
     )
     if not fact:
         raise UploadError(404, "not_found", "Fact not found.")
-    return Detail.model_validate({**vars(fact), "value": str(fact.value)})
+    doc = db.get(Document, fact.document_id)
+    notes = links(fact.metric_raw, fact.pdf_page_index, doc.page_text or [])
+    return Detail.model_validate(
+        {**vars(fact), "value": str(fact.value), "footnotes": notes}
+    )
 
 
 class PlanCache:

@@ -384,6 +384,8 @@ export interface components {
             statement: string | null;
             /** Section */
             section: string | null;
+            /** Footnotes */
+            footnotes: components["schemas"]["Footnote"][];
             /** Company */
             company: string;
             /** Scope */
@@ -408,6 +410,15 @@ export interface components {
             extraction_method: string;
             /** Extraction Confidence */
             extraction_confidence: number;
+        };
+        /** Footnote */
+        Footnote: {
+            /** Marker */
+            marker: string;
+            /** Pdf Page Index */
+            pdf_page_index?: number | null;
+            /** Excerpt */
+            excerpt?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

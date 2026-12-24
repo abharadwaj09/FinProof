@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useRef, useState } from "react";
 import { CheckCircle2, XCircle, X, FileText } from "lucide-react";
-import { type Answer, type Doc } from "@/lib/api";
+import { footnotes, type Answer, type Doc } from "@/lib/api";
 import { NumberChip } from "./evidence";
 import Viewer from "./viewer";
 const tabs = ["Evidence", "Calculation", "Verification"] as const;
@@ -71,6 +71,48 @@ export function chips(
     </NumberChip>
   ));
 }
+function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
+  const [notes, setNotes] = useState<Awaited<
+    ReturnType<typeof footnotes>
+  > | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    footnotes(id, controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setNotes(items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setNotes(null);
+      });
+    return () => controller.abort();
+  }, [id]);
+  return (
+    <section aria-label="Footnotes">
+      <strong>Footnotes · limited</strong>
+      {notes === null ? (
+        <p>Could not load footnotes. Reopen the source to retry.</p>
+      ) : !notes ? (
+        <p>Checking for footnotes…</p>
+      ) : !notes.length ? (
+        <p>No footnote found</p>
+      ) : (
+        notes.map(({ marker, excerpt, pdf_page_index: index }) =>
+          index == null || !excerpt ? (
+            <p key={marker}>{marker} · no footnote found</p>
+          ) : (
+            <div key={marker}>
+              <button className="inspect" onClick={() => go(index + 1)}>
+                {marker} · PDF page {index + 1} →
+              </button>
+              <p className="sub">{excerpt}</p>
+            </div>
+          ),
+        )
+      )}
+    </section>
+  );
+}
+
 export function Trail({
   doc,
   selection,
@@ -90,6 +132,8 @@ export function Trail({
     const cell = selection?.answer.citations[selection.index];
     return cell ? { ...cell } : undefined;
   }, [selection]);
+  const [jump, setJump] = useState<{ selection?: Selection; page: number }>();
+  const target = jump?.selection === selection ? jump : undefined;
   const [tab, setTab] = useState<{ selection?: Selection; index: number }>();
   const active =
     tab && tab.selection === selection
@@ -106,7 +150,7 @@ export function Trail({
           <X size={19} />
         </button>
       </div>
-      <Viewer id={doc.document_id} citation={cite} />
+      <Viewer id={doc.document_id} citation={cite} jump={target} />
       <div className="tabs" role="tablist" aria-label="Source details">
         {tabs.map((t, i) => (
           <button
@@ -185,6 +229,19 @@ export function Trail({
               {a.checks.filter((c) => c.passed).length} of {a.checks.length}{" "}
               checks passed →
             </button>
+            {target && selection && (
+              <button
+                className="inspect"
+                onClick={() => choose({ ...selection, calculation: false })}
+              >
+                Return to cited cell
+              </button>
+            )}
+            <Footnotes
+              key={op.fact_id}
+              id={op.fact_id}
+              go={(page) => setJump({ selection, page })}
+            />
           </>
         ) : active === 1 ? (
           <>
