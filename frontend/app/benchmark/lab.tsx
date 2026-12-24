@@ -76,6 +76,7 @@ const mobileMeasures = [
   ["Refusal recall", "Refusal recall"],
   ["Answer coverage", "Coverage"],
   ["Citation precision", "Citation precision"],
+  ["Cell precision", "Cell precision"],
   ["Citation accuracy", "Citation accuracy"],
   ["Median latency", "Median latency"],
 ] as const;
@@ -389,6 +390,14 @@ export default function Benchmark({
             printed page. Each operand counts separately. A page match alone
             cannot verify the cell or the answer.
           </p>
+          {version !== "original" && (
+            <p className="mt-3 max-w-prose">
+              Cell precision counts correct numerical answers checked on replay.
+              The archive saved pages and evidence text without boxes. Lookups
+              require a matching PDF cell. Calculations require operand cells
+              verified and result recomputed.
+            </p>
+          )}
           {["A", "B"].some((id) => !runs.some((run) => run.system === id)) && (
             <p className="mt-3">
               Blocked baselines require an LLM run from the command line.
