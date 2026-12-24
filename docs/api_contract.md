@@ -389,7 +389,10 @@ when available, parsed fields, program, status and latency in milliseconds.
 
 Use the same session header with a citation's fact ID. For example,
 `GET /facts/5fc6f9ee-a910-567c-babf-df80640a0fa1` returns the demo net
-income cell. Selected fields from the response follow.
+income cell. The additive `footnotes` list contains each detected marker,
+a zero-based `pdf_page_index` and a verbatim excerpt of up to 260 characters.
+Unresolved markers have null page and excerpt. No markers gives an empty list.
+Selected fields from the response follow.
 
 ```json
 {
