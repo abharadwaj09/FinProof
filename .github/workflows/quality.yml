@@ -1,0 +1,41 @@
+name: Application checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+      STORAGE_BACKEND: local
+      DATABASE_URL: sqlite:////tmp/quality.db
+      UPLOAD_DIR: /tmp/quality-files
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils ocrmypdf
+      - run: bash scripts/setup.sh
+      - run: .venv/bin/ruff check && .venv/bin/ruff format --check
+      - run: cd backend && ../.venv/bin/pytest
+      - working-directory: frontend
+        run: npm test && npm run lint && npm run type-check && npm run build
+      - run: cd frontend && npx playwright install --with-deps chromium
+      - name: Live browser tests
+        env:
+          ALLOWED_ORIGINS: http://localhost:3000
+        run: |
+          (cd backend && ../.venv/bin/alembic upgrade head && exec ../.venv/bin/uvicorn app.main:create_app --factory --port 8000) &
+          api=$!
+          (cd frontend && exec ./node_modules/.bin/next start -p 3000) &
+          web=$!
+          trap 'kill "$api" "$web" || true' EXIT
+          curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:8000/health/ready
+          curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://localhost:3000/library >/dev/null
+          cd frontend && npm run e2e
+      - run: docker build -f backend/Dockerfile -t finproof:check .
