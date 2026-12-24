@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { calculationCode } from "@/lib/calculation-code";
 import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
 import { EmptyState, StatusBadge } from "@/components/evidence";
@@ -126,6 +127,7 @@ function Response({
 }) {
   const starters = useContext(Suggestions);
   const { answer: a, question } = entry;
+  const code = calculationCode(a);
   const value = a.answer.replace(" (percentage)", "");
   const split = a.result
     ? value.match(/^(.*? (?:was|were) )(.+?)\.(?= |$)(.*)$/)
@@ -179,7 +181,27 @@ function Response({
         </button>
       ))}
       {a.operands.length > 0 ? (
-        <Working a={a} choose={choose} />
+        <>
+          <Working a={a} choose={choose} />
+          {code && (
+            <details className="my-3 min-w-0 text-sm">
+              <summary className="cursor-pointer underline underline-offset-4">
+                Show Python calculation
+              </summary>
+              <p className="sub my-2">
+                Inputs follow the source buttons in order. Output unit is{" "}
+                {a.result?.unit}.
+              </p>
+              <pre
+                className="max-w-full overflow-x-auto bg-muted p-3"
+                tabIndex={0}
+                aria-label="Python calculation"
+              >
+                <code>{code}</code>
+              </pre>
+            </details>
+          )}
+        </>
       ) : (
         !years?.length &&
         starters.length > 0 && (
