@@ -1,0 +1,225 @@
+{
+  "microsoft-2025": {
+    "correct": 10,
+    "total": 10,
+    "precision": "8/8",
+    "checks": {
+      "microsoft-2025-1": null,
+      "microsoft-2025-2": null,
+      "microsoft-2025-3": null,
+      "microsoft-2025-4": null,
+      "microsoft-2025-5": null,
+      "microsoft-2025-6": null,
+      "microsoft-2025-7": null,
+      "microsoft-2025-8": null
+    },
+    "replay_only": {},
+    "differences": {}
+  },
+  "walmart-2025": {
+    "correct": 10,
+    "total": 10,
+    "precision": "8/8",
+    "checks": {
+      "walmart-2025-1": null,
+      "walmart-2025-2": null,
+      "walmart-2025-3": null,
+      "walmart-2025-4": null,
+      "walmart-2025-5": null,
+      "walmart-2025-6": null,
+      "walmart-2025-7": null,
+      "walmart-2025-8": null
+    },
+    "replay_only": {},
+    "differences": {}
+  },
+  "jpmorgan-2024": {
+    "correct": 12,
+    "total": 12,
+    "precision": "8/8",
+    "checks": {
+      "jpmorgan-2024-1": null,
+      "jpmorgan-2024-2": null,
+      "jpmorgan-2024-3": null,
+      "jpmorgan-2024-4": null,
+      "jpmorgan-2024-5": null,
+      "jpmorgan-2024-6": null,
+      "jpmorgan-2024-7": null,
+      "jpmorgan-2024-8": null
+    },
+    "replay_only": {},
+    "differences": {}
+  },
+  "exxonmobil-2024": {
+    "correct": 10,
+    "total": 10,
+    "precision": "8/8",
+    "checks": {
+      "exxonmobil-2024-1": null,
+      "exxonmobil-2024-2": null,
+      "exxonmobil-2024-3": null,
+      "exxonmobil-2024-4": null,
+      "exxonmobil-2024-5": null,
+      "exxonmobil-2024-6": null,
+      "exxonmobil-2024-7": null,
+      "exxonmobil-2024-8": null
+    },
+    "replay_only": {},
+    "differences": {}
+  },
+  "jnj-2024": {
+    "correct": 10,
+    "total": 10,
+    "precision": "0/0",
+    "checks": {},
+    "replay_only": {
+      "jnj-2024-1": null,
+      "jnj-2024-2": null,
+      "jnj-2024-3": null,
+      "jnj-2024-4": null,
+      "jnj-2024-5": null,
+      "jnj-2024-6": null,
+      "jnj-2024-7": null,
+      "jnj-2024-8": null
+    },
+    "differences": {
+      "jnj-2024-1": {
+        "answer": [
+          "No matching net income for FY2024 in this filing. Try another metric or fiscal year.",
+          "Net income for FY2024 was USD 14,066 million."
+        ],
+        "result": [
+          null,
+          {
+            "value": "14066000000",
+            "result_type": "currency",
+            "unit": "USD",
+            "representation": "base_units"
+          }
+        ]
+      },
+      "jnj-2024-2": {
+        "answer": [
+          "No matching revenue for FY2024 in this filing. Try another metric or fiscal year.",
+          "Revenue for FY2024 was USD 88,821 million."
+        ],
+        "result": [
+          null,
+          {
+            "value": "88821000000",
+            "result_type": "currency",
+            "unit": "USD",
+            "representation": "base_units"
+          }
+        ]
+      },
+      "jnj-2024-3": {
+        "answer": [
+          "No matching gross profit for FY2024 in this filing. Try another metric or fiscal year.",
+          "Gross profit for FY2024 was USD 61,350 million."
+        ],
+        "result": [
+          null,
+          {
+            "value": "61350000000",
+            "result_type": "currency",
+            "unit": "USD",
+            "representation": "base_units"
+          }
+        ]
+      },
+      "jnj-2024-4": {
+        "answer": [
+          "No matching research and development for FY2024 in this filing. Try another metric or fiscal year.",
+          "Research and development for FY2024 was USD 17,232 million."
+        ],
+        "result": [
+          null,
+          {
+            "value": "17232000000",
+            "result_type": "currency",
+            "unit": "USD",
+            "representation": "base_units"
+          }
+        ]
+      },
+      "jnj-2024-5": {
+        "answer": [
+          "Several facts match. Which statement and scope do you mean?",
+          "Total assets for FY2023 were USD 167,558 million."
+        ],
+        "result": [
+          null,
+          {
+            "value": "167558000000",
+            "result_type": "currency",
+            "unit": "USD",
+            "representation": "base_units"
+          }
+        ]
+      },
+      "jnj-2024-6": {
+        "answer": [
+          "No matching total liabilities for FY2024 in this filing. Try another metric or fiscal year.",
+          "Total liabilities for FY2024 were USD 108,614 million."
+        ],
+        "result": [
+          null,
+          {
+            "value": "108614000000",
+            "result_type": "currency",
+            "unit": "USD",
+            "representation": "base_units"
+          }
+        ]
+      },
+      "jnj-2024-7": {
+        "answer": [
+          "No matching revenue for FY2024 in this filing. Try another metric or fiscal year.",
+          "Revenue growth for FY2024 compared with FY2023 was 4.30% (percentage)."
+        ],
+        "result": [
+          null,
+          {
+            "value": "4.300191406662830704916685259338414",
+            "result_type": "percent",
+            "unit": "%",
+            "representation": "percentage"
+          }
+        ]
+      },
+      "jnj-2024-8": {
+        "answer": [
+          "No matching total assets for FY2024 in this filing. Try another metric or fiscal year.",
+          "The difference in total assets for FY2024 compared with FY2023 was 12,546,000,000 USD."
+        ],
+        "result": [
+          null,
+          {
+            "value": "12546000000",
+            "result_type": "currency",
+            "unit": "USD",
+            "representation": "base_units"
+          }
+        ]
+      }
+    }
+  },
+  "infosys-2025": {
+    "correct": 10,
+    "total": 10,
+    "precision": "8/8",
+    "checks": {
+      "infosys-2025-1": null,
+      "infosys-2025-2": null,
+      "infosys-2025-3": null,
+      "infosys-2025-4": null,
+      "infosys-2025-5": null,
+      "infosys-2025-6": null,
+      "infosys-2025-7": null,
+      "infosys-2025-8": null
+    },
+    "replay_only": {},
+    "differences": {}
+  }
+}
