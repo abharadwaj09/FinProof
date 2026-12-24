@@ -105,6 +105,11 @@ export default function Library() {
       )}
       <section className="reports">
         <h2>Your reports</h2>
+        {!mock && docs?.some((d) => d.status === "ready") && (
+          <Link className="open py-3 underline" href="/research">
+            Inspect disclosures and compare reports <ArrowRight size={16} />
+          </Link>
+        )}
         {!docs && !error && <p role="status">Loading reports…</p>}
         {docs?.length === 0 && (
           <p className="sub">

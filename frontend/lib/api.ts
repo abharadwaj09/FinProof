@@ -227,3 +227,15 @@ export async function footnotes(
   const detail: Schemas["Detail"] = await response.json();
   return detail.footnotes ?? [];
 }
+
+export type Findings = Schemas["Findings"];
+export async function research(body: Schemas["Research"]): Promise<Findings> {
+  if (mock) throw Error("Research requires a live filing.");
+  return (
+    await request("/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+  ).json();
+}
