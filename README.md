@@ -168,7 +168,7 @@ for status polling, downloads and deletion.
 | --- | --- | --- |
 | Filing analysis | Upload a selectable-text report in Library, then open Ask or Statements. | [Extraction](docs/extraction.md) and [filing support](#filing-support-and-limits) |
 | Reproducible calculation | In Ask, select **Show Python calculation** under an answered question. | The display uses fixed Decimal templates, the cited operands in order and their scales. The server runs the [calculation engine](docs/data_contract.md). It never runs the displayed Python. |
-| Source inspection | Select an operand to open its highlighted cell, then inspect Verification. | [Footnotes audit](docs/footnotes-audit.md) documents statement references and the limits of note-only questions. |
+| Source inspection | Select an operand to open its highlighted cell, then open a footnote in Evidence. | [Limited footnote links](docs/footnotes-audit.md) resolved 91 of 92 detected references across four filings. Ten inspected links matched. Note-only questions remain unsupported. |
 | Citation precision | Open Benchmark Lab and select a recorded Apple question set. | Matching printed-page citations divided by all returned page citations for answers without errors. Repeated pages count per operand. Refusals are excluded. No citations yields n/a. |
 
 Citation precision checks page numbers only. A correct page can contain
