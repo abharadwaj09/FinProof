@@ -24,6 +24,12 @@ for (const width of [1280, 375]) {
     await expect(page.getByTestId("D-Citation precision")).toContainText(
       `${citations.filter(Boolean).length} of ${citations.length}`,
     );
+    const audit = JSON.parse(
+      readFileSync("../evaluation/cells/apple.json", "utf8"),
+    );
+    await expect(page.getByTestId("D-Cell precision")).toContainText(
+      audit["v2-D"].precision.replace("/", " of "),
+    );
     await page.getByLabel("Question set").selectOption("original");
     if (mock) await expect(page.getByText("Recorded demo data")).toBeVisible();
     const dir = "../evaluation/results";

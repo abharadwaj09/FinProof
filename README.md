@@ -170,7 +170,22 @@ for status polling, downloads and deletion.
 | Reproducible calculation | In Ask, select **Show Python calculation** under an answered question. | The display uses fixed Decimal templates, the cited operands in order and their scales. The server runs the [calculation engine](docs/data_contract.md). It never runs the displayed Python. |
 | Source inspection | Select an operand to open its highlighted cell, then inspect Verification. | [Footnotes audit](docs/footnotes-audit.md) documents statement references and the limits of note-only questions. |
 | Citation precision | Open Benchmark Lab and select a recorded Apple question set. | Matching printed-page citations divided by all returned page citations for answers without errors. Repeated pages count per operand. Refusals are excluded. No citations yields n/a. |
+| Cell precision | Benchmark Lab, recorded runs and multi-company replay | Correct numerical answers only. Lookup cells checked directly. Calculation operand cells verified and result recomputed. |
 
-Citation precision checks page numbers only. A correct page can contain
-a wrong cell or support a wrong calculation. Citation accuracy remains
-an answer-level check. See [benchmark methods and limits](docs/benchmark.md).
+**Cell precision on replay** counts one check per originally correct
+numerical answer. Lookups require a matching value in the cited box after
+scale conversion. For calculations the criterion is *operand cells verified and result recomputed*.
+Full FinProof passed 25 of 25 on Apple v1 (tuned on v1), 22 of 22 on
+Apple v2 and 40 of 40 across the other filings. The eight new J&J answers
+passed separately. The old J&J run had only correct refusals.
+These conditional counts do not measure overall accuracy or establish
+that the right row and period were chosen.
+
+Run `PYTHONPATH=.:backend:evaluation/multi_company python evaluation/cell_audit.py`
+with Poppler installed. The [audit files](evaluation/cells) record misses
+by ID (null means pass) and changes as before/after pairs. Poppler reads
+word centres inside replayed boxes. Apple C reconstructs the plan and
+checks its evidence against C's output. D uses returned citations.
+The Apple archives saved pages and evidence text without boxes. The other
+filings saved no citations, so historical box comparisons are unavailable.
+See [benchmark methods and limits](docs/benchmark.md).

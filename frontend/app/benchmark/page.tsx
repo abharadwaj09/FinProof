@@ -29,7 +29,21 @@ type SavedRun = Omit<
     error?: string | null;
   })[];
 };
-async function saved(version: string): Promise<LabRun[]> {
+type Audit = Record<
+  string,
+  { precision: string; replay_only: Record<string, string | null> }
+>;
+async function cells(group: string): Promise<Audit> {
+  const path = join(
+    process.cwd(),
+    "..",
+    "evaluation",
+    "cells",
+    group + ".json",
+  );
+  return JSON.parse(await readFile(path, "utf8"));
+}
+async function saved(version: string, audit: Audit): Promise<LabRun[]> {
   const runs: LabRun[] = [];
   for (const system of ["C", "D"]) {
     try {
@@ -51,6 +65,7 @@ async function saved(version: string): Promise<LabRun[]> {
           "Numerical accuracy": rate(counts.numeric),
           "Overall accuracy": rate(counts.overall),
           "Citation precision": additional["Citation precision"],
+          "Cell precision": rate(audit[version + "-" + system].precision),
           "Over-refusal": rate(counts.over_refusal),
         },
         additionalMetrics: additional,
@@ -70,6 +85,8 @@ async function saved(version: string): Promise<LabRun[]> {
 }
 export default async function Benchmark() {
   await connection();
+  const apple = await cells("apple");
+  const filings = await cells("filings");
   const recorded = mock
     ? JSON.parse(
         await readFile(
@@ -79,6 +96,32 @@ export default async function Benchmark() {
       )
     : null;
   return (
-    <Lab v2={await saved("v2")} v1={await saved("v1")} recorded={recorded} />
+    <>
+      <Lab
+        v2={await saved("v2", apple)}
+        v1={await saved("v1", apple)}
+        recorded={recorded}
+      />
+      <details className="mt-6">
+        <summary>Multi-company cell precision · replay</summary>
+        <p>
+          These archives saved answers without citations. Page comparisons are
+          unavailable. Refusals are excluded.
+        </p>
+        {Object.entries(filings).map(([name, row]) => {
+          const extra = Object.values(row.replay_only);
+          return (
+            <p key={name}>
+              {name} · {rate(row.precision)}
+              {extra.length > 0 &&
+                " · newly answered on replay " +
+                  rate(
+                    extra.filter((error) => !error).length + "/" + extra.length,
+                  )}
+            </p>
+          );
+        })}
+      </details>
+    </>
   );
 }
