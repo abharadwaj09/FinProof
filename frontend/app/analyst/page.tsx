@@ -7,12 +7,10 @@ import {
   mock,
   storage,
   filingFacts,
-  upload,
   type Answer,
   type Doc,
 } from "@/lib/api";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { ReportPicker, ReportSwitcher } from "@/components/report-picker";
 import { calculationCode } from "@/lib/calculation-code";
 import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
@@ -202,7 +200,9 @@ function Response({
               <a
                 className="inline-flex min-h-12 items-center underline underline-offset-4"
                 download="finproof-calculation.py"
-                href={"data:text/plain;charset=utf-8," + encodeURIComponent(code)}
+                href={
+                  "data:text/plain;charset=utf-8," + encodeURIComponent(code)
+                }
               >
                 Download Python calculation
               </a>
@@ -241,7 +241,7 @@ function Chat({ doc }: { doc: Doc }) {
     return () => controller.abort();
   }, [doc.document_id]);
   const company = doc.company.trim().replace(/,? (inc\.?|corporation)$/i, "");
-  const subject = doc.form || (doc.is_sample ? "10-K" : "annual report");
+  const subject = doc.form?.trim() || "annual report";
   const [question, edit] = useState("");
   const [history, setHistory] = useState<Entry[]>(() =>
     JSON.parse(
@@ -281,7 +281,7 @@ function Chat({ doc }: { doc: Doc }) {
     <Suggestions.Provider value={starters}>
       <div className="filing">
         <FileText size={16} />
-        <button onClick={() => open({})}>{doc.filename}</button>
+        <button onClick={() => open({})}>View source</button>
         {mock && " · Recorded demo data"}
       </div>
       <h1>
@@ -393,56 +393,21 @@ function Chat({ doc }: { doc: Doc }) {
   );
 }
 export default function Analyst() {
-  const { docs, error, current, reload, select, progress } = useReports();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-  async function sample() {
-    setBusy(true);
-    setProblem("");
-    try {
-      const report = docs?.find((d) => d.is_sample) ?? (await upload());
-      select(report.document_id);
-      reload();
-    } catch (e) {
-      setProblem(explain(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const reports = useReports();
+  const { current, error, reload, progress } = reports;
+  if (!current)
+    return (
+      <div className="analyst">
+        <ReportPicker reports={reports} />
+      </div>
+    );
   return (
     <div className="analyst">
+      <ReportSwitcher reports={reports} />
       {error ? (
         <p role="alert">
           {error} <button onClick={reload}>Retry</button>
         </p>
-      ) : !docs ? (
-        <div role="status" className="skeleton">
-          Loading filing…
-          <i />
-          <i />
-          <i />
-        </div>
-      ) : !current ? (
-        <>
-          <h1>Ask about an annual report.</h1>
-          <p className="sub">
-            Choose a PDF with selectable text. Scanned PDFs aren’t supported.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-5">
-            <Button asChild>
-              <Link href="/library">
-                {docs.length
-                  ? "Choose or upload a report"
-                  : "Upload an annual report"}
-              </Link>
-            </Button>
-            <button className="demo" disabled={busy} onClick={sample}>
-              Try the Apple sample <ArrowUpRight size={16} />
-            </button>
-          </div>
-          {busy && <p role="status">Opening the sample…</p>}
-          {problem && <p role="alert">{problem}</p>}
-        </>
       ) : current.status === "ready" && current.has_facts === false ? (
         <EmptyState
           title="No statement figures available"

@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useState, useEffect } from "react";
-import { FileText } from "lucide-react";
+import { ReportPicker, ReportSwitcher } from "@/components/report-picker";
 import { statements, explain, mock, type Doc, type Filing } from "@/lib/api";
 import { units } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
@@ -221,45 +221,30 @@ function Report({ doc }: { doc: Doc }) {
   );
 }
 export default function Statements() {
-  const { docs, error, reload, current, select } = useReports();
+  const reports = useReports();
+  const { error, reload, current } = reports;
+  if (!current)
+    return (
+      <div className="analyst">
+        <ReportPicker reports={reports} />
+      </div>
+    );
   return (
     <div className="statements">
       <header>
         <h1>Statements</h1>
         {mock && <small>Recorded mode</small>}
-        {docs?.length ? (
-          <label>
-            <FileText size={17} />
-            <select
-              aria-label="Selected report"
-              value={current?.document_id || ""}
-              onChange={(e) => select(e.target.value)}
-            >
-              <option disabled value="">
-                Select report
-              </option>
-              {docs.map((d) => (
-                <option key={d.document_id} value={d.document_id}>
-                  {d.filename}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        <ReportSwitcher reports={reports} />
       </header>
       {error ? (
         <p role="alert">
           {error} <button onClick={reload}>Retry</button>
         </p>
-      ) : !docs ? (
-        <div className="skeleton" role="status">
-          Loading reports…
-        </div>
       ) : current?.status === "ready" ? (
         <Report key={current.document_id} doc={current} />
       ) : (
         <EmptyState
-          title={current ? `Report ${current.status}` : "No report selected"}
+          title={`Report ${current.status}`}
           description="Choose a ready report in the library to view statements."
           showLibrary
         />
