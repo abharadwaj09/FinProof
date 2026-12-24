@@ -66,6 +66,13 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
   await expect(last.locator(".answer")).toHaveText(
     "Operating margin for FY2026 was 33.01%.",
   );
+  const python = last.getByText("Show Python calculation");
+  await python.click();
+  const code = last.getByLabel("Python calculation");
+  await expect(code).toContainText('Decimal("158063") * 1000000');
+  await expect(code).toContainText('Decimal("478834") * 1000000');
+  await expect(code).toContainText("result = a / b * 100");
+  await python.click();
   await last.locator(".inlineValue").click();
   await page.getByLabel("Zoom").selectOption("75");
   await aligned(page, "158,063");

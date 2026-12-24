@@ -161,3 +161,16 @@ curl -fsS -H "X-Session-Id: $session" -F file=@datasets/reports/apple-10k.pdf \
 Keep the session identifier private. Configure MAX_UPLOAD_BYTES and
 UPLOAD_DIR in the root .env. See the [Phase 2A contract](docs/api_contract.md#phase-2a--implemented-documents-api)
 for status polling, downloads and deletion.
+
+## PS05 feature mapping
+
+| Capability | Where to see it | Evidence and limits |
+| --- | --- | --- |
+| Filing analysis | Upload a selectable-text report in Library, then open Ask or Statements. | [Extraction](docs/extraction.md) and [filing support](#filing-support-and-limits) |
+| Reproducible calculation | In Ask, select **Show Python calculation** under an answered question. | The display uses fixed Decimal templates, the cited operands in order and their scales. The server runs the [calculation engine](docs/data_contract.md). It never runs the displayed Python. |
+| Source inspection | Select an operand to open its highlighted cell, then inspect Verification. | [Footnotes audit](docs/footnotes-audit.md) documents statement references and the limits of note-only questions. |
+| Citation precision | Open Benchmark Lab and select a recorded Apple question set. | Matching printed-page citations divided by all returned page citations for answers without errors. Repeated pages count per operand. Refusals are excluded. No citations yields n/a. |
+
+Citation precision checks page numbers only. A correct page can contain
+a wrong cell or support a wrong calculation. Citation accuracy remains
+an answer-level check. See [benchmark methods and limits](docs/benchmark.md).

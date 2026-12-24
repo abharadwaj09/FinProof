@@ -3,6 +3,8 @@ type ScoredRow = {
   expected_value: unknown;
   refused: boolean;
   citation_correct: boolean;
+  source_page?: number | null;
+  pages?: (number | null)[];
   latency_ms: number;
   error?: string | null;
 };
@@ -16,6 +18,9 @@ export function benchmarkRate(fraction: string) {
 /** Summarize archived rows using the same denominators as the local Bench API. */
 export function archivedMetrics(rows: ScoredRow[], calculationCount: string) {
   const answers = rows.filter((r) => !r.refused && !r.error);
+  const cited = answers.flatMap((r) =>
+    (r.pages ?? []).map((page) => page != null && page === r.source_page),
+  );
   const scoredRefusals = rows.filter(
     (r) => r.refused && (r.category !== "trap" || r.expected_value !== null),
   );
@@ -38,6 +43,7 @@ export function archivedMetrics(rows: ScoredRow[], calculationCount: string) {
     "Refusal precision": rate(correctRefusals.length, scoredRefusals.length),
     "Refusal recall": rate(correctRefusals.length, expectedRefusals.length),
     Coverage: rate(answers.length, rows.length),
+    "Citation precision": rate(cited.filter(Boolean).length, cited.length),
     "Citation accuracy": rate(
       answers.filter((r) => r.citation_correct).length,
       answers.length,

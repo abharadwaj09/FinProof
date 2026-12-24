@@ -171,3 +171,24 @@ def test_headline_equals_sum_of_numeric_category_counts():
         hits = sum(sum(group) for group in groups.values())
         headline = benchmark.summarize(path).metrics["Numerical accuracy"]
         assert headline == f"{hits} of {total} ({100 * hits / total:.1f}%)", path.name
+
+
+def test_citation_precision_is_per_page(tmp_path):
+    data = json.loads(
+        max((benchmark.ROOT / "evaluation/results").glob("*-D.json")).read_text()
+    )
+    row = next(
+        r for r in data["rows"] if r["correct"] and r["expected_value"] is not None
+    )
+    page = row["source_page"]
+    data["rows"] = [
+        dict(row, pages=[page, page + 1]),
+        dict(row, pages=[page]),
+        dict(row, refused=True, pages=[page]),
+    ]
+    path = tmp_path / "sample.json"
+    path.write_text(json.dumps(data))
+    assert benchmark.summarize(path).metrics["Citation precision"] == "2 of 3 (66.7%)"
+    data["rows"] = [dict(row, pages=[])]
+    path.write_text(json.dumps(data))
+    assert benchmark.summarize(path).metrics["Citation precision"] == "n/a"

@@ -47,3 +47,19 @@ test("Benchmark figures must come from result files", () => {
   ])
     assert.throws(() => check(source));
 });
+
+test("Citation precision counts individual references even on mixed-page answers", async () => {
+  const { archivedMetrics } = await import("../lib/benchmark-metrics.ts");
+  const row = {
+    source_page: 12,
+    pages: [12, 13],
+    refused: false,
+    latency_ms: 1,
+  };
+  const result = archivedMetrics(
+    [row, { ...row, pages: [12] }, { ...row, refused: true }],
+    "0/0",
+  );
+  assert.equal(result["Citation precision"], "2 of 3 (66.7%)");
+  assert.equal(archivedMetrics([], "0/0")["Citation precision"], "n/a");
+});

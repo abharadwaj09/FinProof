@@ -74,6 +74,13 @@ def summarize(path):
     def fraction(n, d):
         return f"{n} of {d} ({100 * n / d:.1f}%)" if d else "n/a"
 
+    # Count each returned printed-page citation, including repeated pages
+    # for different operands. Missing reference pages cannot earn credit.
+    cited = [
+        page is not None and page == row.get("source_page")
+        for row in answers
+        for page in row.get("pages", [])
+    ]
     metrics = {
         "Numerical accuracy": rate(numeric),
         "Calculation correctness": rate(
@@ -82,6 +89,7 @@ def summarize(path):
         "Refusal precision": fraction(hits, len(predicted)),
         "Refusal recall": fraction(hits, len(refusal_set)),
         "Coverage": fraction(len(answers), len(rows)),
+        "Citation precision": fraction(sum(cited), len(cited)),
         "Citation accuracy": rate(answers, "citation_correct")
         if not data["system"].startswith("A")
         else "n/a",
