@@ -2,7 +2,13 @@
 import { useState, useEffect, useRef } from "react";
 import { FpIcon } from "./fp-icon";
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from "pdfjs-dist";
-import { pdf, explain, type Citation } from "@/lib/api";
+import {
+  filingFacts,
+  type Filing,
+  pdf,
+  explain,
+  type Citation,
+} from "@/lib/api";
 import { rectangle } from "@/lib/rectangle";
 
 // Serve the matching ESM build and worker together. Rebundling PDF.js
@@ -12,6 +18,74 @@ function loadLibrary(): Promise<typeof import("pdfjs-dist")> {
   return import(/* webpackIgnore: true */ /* turbopackIgnore: true */ src);
 }
 
+function Excerpt({ id, citation }: { id: string; citation: Citation }) {
+  const [data, setData] = useState<Filing["data"]>();
+  useEffect(() => {
+    const controller = new AbortController();
+    if (matchMedia("(max-width:800px)").matches)
+      filingFacts(id, controller.signal)
+        .then((v) => {
+          if (!controller.signal.aborted) setData(v);
+        })
+        .catch(() => {});
+    return () => controller.abort();
+  }, [id]);
+  if (!data) return null;
+  const lines = data.statements.flatMap((s) =>
+    s.sections.flatMap((g) => g.rows),
+  );
+  const idx = lines.findIndex((r) =>
+    r.cells.some((c) => c.fact_id === citation.fact_id),
+  );
+  if (idx < 0) return null;
+  const current = lines[idx];
+  const selected = current.cells.find((c) => c.fact_id === citation.fact_id)!;
+  const nearby = lines.filter((r) =>
+    r.cells.some((c) => c.pdf_page_index === citation.pdf_page_index),
+  );
+  const start = Math.max(
+    0,
+    Math.min(nearby.indexOf(current) - 1, nearby.length - 3),
+  );
+  const years = [
+    selected.period,
+    ...data.periods.filter((y) => y !== selected.period),
+  ].slice(0, 2);
+  return (
+    <section className="mobileExcerpt">
+      <h3>
+        {current.label}
+        <strong>{selected.raw_text}</strong>
+      </h3>
+      <p>Statement excerpt · As reported</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Line item</th>
+            {years.map((y) => (
+              <th key={y}>{y}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {nearby.slice(start, start + 3).map((r) => (
+            <tr
+              key={r.cells[0].fact_id}
+              className={r === current ? "highlighted" : ""}
+            >
+              <th>{r.label}</th>
+              {years.map((y) => (
+                <td key={y}>
+                  {r.cells.find((c) => c.period === y)?.raw_text ?? "—"}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
 export default function Viewer({
   id,
   citation,
@@ -24,7 +98,8 @@ export default function Viewer({
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
-  const [zoom, setZoom] = useState(100);
+  const [zoom, setZoom] = useState(0);
+  const [width, measure] = useState(0);
   const [nav, setNav] = useState<{
     citation?: Citation;
     jump?: typeof jump;
@@ -43,6 +118,15 @@ export default function Viewer({
   }>();
   const paper = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scroll.current;
+    if (!el || zoom) return;
+    const observer = new ResizeObserver(([entry]) =>
+      measure(Math.floor(entry.contentRect.width)),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [zoom]);
   useEffect(() => {
     let closed = false,
       task: PDFDocumentLoadingTask | undefined;
@@ -63,7 +147,7 @@ export default function Viewer({
     };
   }, [id, attempt]);
   useEffect(() => {
-    if (!doc || !paper.current) return;
+    if (!doc || !paper.current || (!zoom && !width)) return;
     let cancelled = false,
       stop = () => {};
     async function draw(document: PDFDocumentProxy) {
@@ -72,7 +156,11 @@ export default function Viewer({
         loadLibrary(),
       ]);
       if (cancelled) return;
-      const viewport = p.getViewport({ scale: zoom / 100 });
+      const viewport = p.getViewport({
+        scale: zoom
+          ? zoom / 100
+          : Math.max(1, width - 2) / p.getViewport({ scale: 1 }).width,
+      });
       const canvas = window.document.createElement("canvas");
       const layer = window.document.createElement("div");
       layer.className = "textLayer";
@@ -130,7 +218,7 @@ export default function Viewer({
       cancelled = true;
       stop();
     };
-  }, [doc, page, zoom, citation]);
+  }, [doc, page, zoom, citation, width]);
   const ready =
     rendered &&
     rendered.doc === doc &&
@@ -171,6 +259,7 @@ export default function Viewer({
           value={zoom}
           onChange={(e) => setZoom(Number(e.target.value))}
         >
+          <option value={0}>Fit width</option>
           {[50, 75, 100, 125, 150, 200, 250].map((z) => (
             <option key={z} value={z}>
               {z}%
@@ -178,12 +267,21 @@ export default function Viewer({
           ))}
         </select>
         <button
+          disabled={!!error && !wide}
           aria-label={wide ? "Exit fullscreen" : "Fullscreen"}
           onClick={() => setWide(!wide)}
         >
           <FpIcon name={wide ? "fullscreen-exit" : "fullscreen"} size={16} />
         </button>
       </div>
+      {ready &&
+        !wide &&
+        !error &&
+        citation &&
+        citation.pdf_page_index === page - 1 &&
+        citation.source_kind !== "footnote" && (
+          <Excerpt id={id} citation={citation} />
+        )}
       <div
         ref={scroll}
         className="pdfScroll"
@@ -191,7 +289,8 @@ export default function Viewer({
         aria-label="Report page"
       >
         {error ? (
-          <p role="alert">
+          <p role="alert" className="pdfFailure">
+            <strong>PDF preview unavailable</strong>
             {error}{" "}
             <button
               onClick={() => {
@@ -200,7 +299,7 @@ export default function Viewer({
                 retry((a) => a + 1);
               }}
             >
-              Retry
+              Reload page
             </button>
           </p>
         ) : (

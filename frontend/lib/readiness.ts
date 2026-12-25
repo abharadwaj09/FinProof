@@ -2,6 +2,8 @@
 let pending: Promise<void> | undefined;
 let lastReady = 0;
 let waking = false;
+let unavailable = false;
+export const startupFailed = () => unavailable;
 const listeners = new Set<() => void>();
 export function subscribeWake(listener: () => void) {
   listeners.add(listener);
@@ -38,6 +40,7 @@ async function probe(base: string) {
         setTimeout(resolve, Math.min(2000, end - Date.now())),
       );
     }
+    if (!lastReady) unavailable = true;
     throw Error(
       "The backend did not respond within a minute. Check your connection and retry.",
     );

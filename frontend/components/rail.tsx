@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
-import { isWaking, subscribeWake } from "@/lib/readiness";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { isWaking, subscribeWake, startupFailed } from "@/lib/readiness";
 import { storage } from "@/lib/api";
 import { FpIcon, type FpIconName } from "./fp-icon";
 
 const primaryPages: ReadonlyArray<readonly [string, string, FpIconName]> = [
-  ["Ask", "/", "chat"],
+  ["Ask", "/analyst", "chat"],
   ["Statements", "/statements", "document"],
   ["Benchmark", "/benchmark", "bar-chart"],
 ];
@@ -20,18 +20,102 @@ const secondaryPages: ReadonlyArray<readonly [string, string, FpIconName]> = [
 function subscribe(update: () => void) {
   window.addEventListener("reportchange", update);
   window.addEventListener("storage", update);
+  window.addEventListener("themechange", update);
   return () => {
     window.removeEventListener("reportchange", update);
     window.removeEventListener("storage", update);
+    window.removeEventListener("themechange", update);
   };
 }
 
-function toggleTheme() {
-  const root = document.documentElement;
-  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-  localStorage.setItem("theme", root.dataset.theme);
+function Appearance({ mobile = false }: { mobile?: boolean }) {
+  const menu = useRef<HTMLDialogElement>(null);
+  const pref = useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem("theme") || "system",
+    () => "system",
+  );
+  function choose(value: string) {
+    if (value === "system") localStorage.removeItem("theme");
+    else localStorage.setItem("theme", value);
+    window.dispatchEvent(new Event("themechange"));
+    menu.current?.close();
+  }
+  return (
+    <>
+      <button
+        className="themeBtn"
+        aria-label="Appearance"
+        aria-haspopup="dialog"
+        onClick={() => menu.current?.showModal()}
+      >
+        <span className="themeBtnLeft">
+          <FpIcon name="sun" size={24} className="themeIconSun" />
+          <FpIcon name="moon" size={24} className="themeIconMoon" />
+          {!mobile && (
+            <>
+              <span className="themeLabelLight">Light</span>
+              <span className="themeLabelDark">Dark</span>
+            </>
+          )}
+        </span>
+        <FpIcon name="expand-more" size={22} />
+      </button>
+      <dialog
+        ref={menu}
+        className="appearanceMenu"
+        aria-label="Appearance"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) menu.current?.close();
+        }}
+      >
+        <div>
+          <strong>Appearance</strong>
+          {(["light", "dark", "system"] as const).map((v, i) => (
+            <button
+              type="button"
+              key={v}
+              onClick={() => choose(v)}
+              aria-pressed={pref === v}
+            >
+              <FpIcon
+                name={
+                  v === "light"
+                    ? "sun"
+                    : v === "dark"
+                      ? "moon"
+                      : "system-display"
+                }
+                size={21}
+              />
+              {["Light", "Dark", "Use system setting"][i]}
+              {pref === v && <FpIcon name="check" size={20} />}
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
 }
-
+function watchHash(update: () => void) {
+  window.addEventListener("hashchange", update);
+  window.addEventListener("popstate", update);
+  window.addEventListener("fpnav", update);
+  return () => {
+    window.removeEventListener("hashchange", update);
+    window.removeEventListener("popstate", update);
+    window.removeEventListener("fpnav", update);
+  };
+}
+export function useSavedView() {
+  const path = usePathname();
+  const hash = useSyncExternalStore(
+    watchHash,
+    () => location.hash,
+    () => "",
+  );
+  return path === "/library" && hash === "#saved";
+}
 export function Footer() {
   const path = usePathname();
   const file = useSyncExternalStore(
@@ -54,6 +138,36 @@ export function Footer() {
 
 export function WakeNotice() {
   const waking = useSyncExternalStore(subscribeWake, isWaking, () => false);
+  const failed = useSyncExternalStore(
+    subscribeWake,
+    startupFailed,
+    () => false,
+  );
+  if (failed)
+    return (
+      <div className="offlineScreen" role="alert">
+        <header>
+          <BrandLogo />
+        </header>
+        <section>
+          <span>
+            <FpIcon name="cloud-offline" size={44} />
+          </span>
+          <h1>Can’t connect to FinProof</h1>
+          <p>
+            We couldn’t reach the server. Check your connection and try again.
+            If it still doesn’t work, try again in a few minutes.
+          </p>
+          <button
+            className="primaryBtn"
+            onClick={() => window.location.reload()}
+          >
+            <FpIcon name="refresh" size={22} />
+            Try again
+          </button>
+        </section>
+      </div>
+    );
   return waking ? (
     <p role="status" className="wakeNotice">
       The backend is waking up, this can take up to a minute
@@ -92,11 +206,17 @@ export default function Rail() {
       document.documentElement.dataset.theme =
         localStorage.getItem("theme") || (scheme.matches ? "dark" : "light");
     };
+    window.addEventListener("themechange", update);
+    window.addEventListener("storage", update);
     scheme.addEventListener("change", update);
-    return () => scheme.removeEventListener("change", update);
+    return () => {
+      window.removeEventListener("themechange", update);
+      window.removeEventListener("storage", update);
+      scheme.removeEventListener("change", update);
+    };
   }, []);
 
-  const currentPrimary = path === "/analyst" ? "/" : path;
+  const saved = useSavedView();
 
   return (
     <>
@@ -104,26 +224,7 @@ export default function Rail() {
         <Link href="/" aria-label="FinProof">
           <BrandLogo />
         </Link>
-        <div className="mobileHeaderRight">
-          <Link
-            href="/library"
-            className="mobileIconBtn"
-            aria-label="My Reports"
-            title="My Reports"
-          >
-            <FpIcon name="folder" size={20} />
-          </Link>
-          <button
-            type="button"
-            className="mobileIconBtn"
-            aria-label="Toggle theme"
-            title="Toggle theme"
-            onClick={toggleTheme}
-          >
-            <FpIcon name="sun" size={19} className="themeIconSun" />
-            <FpIcon name="moon" size={19} className="themeIconMoon" />
-          </button>
-        </div>
+        <Appearance mobile />
       </header>
 
       <aside className="rail" aria-label="Primary navigation">
@@ -136,9 +237,9 @@ export default function Rail() {
               key={url}
               prefetch={false}
               href={url}
-              aria-current={currentPrimary === url ? "page" : undefined}
+              aria-current={path === url ? "page" : undefined}
             >
-              <FpIcon name={icon} size={19} />
+              <FpIcon name={icon} size={23} />
               {title}
             </Link>
           ))}
@@ -152,30 +253,24 @@ export default function Rail() {
               key={url}
               prefetch={false}
               href={url}
-              aria-current={path === url ? "page" : undefined}
+              aria-current={
+                (saved ? "/library#saved" : path) === url ? "page" : undefined
+              }
+              onClick={() =>
+                setTimeout(() => window.dispatchEvent(new Event("fpnav")), 50)
+              }
             >
-              <FpIcon name={icon} size={19} />
-              {title}
+              <FpIcon name={icon} size={23} />
+              <span className="wideLabel">{title}</span>
+              <span className="shortLabel">
+                {url.includes("#") ? "Saved" : "Reports"}
+              </span>
             </Link>
           ))}
         </nav>
 
         <div className="railFooter">
-          <button
-            type="button"
-            className="themeBtn"
-            aria-label="Toggle theme"
-            title="Toggle theme"
-            onClick={toggleTheme}
-          >
-            <span className="themeBtnLeft">
-              <FpIcon name="sun" size={19} className="themeIconSun" />
-              <FpIcon name="moon" size={19} className="themeIconMoon" />
-              <span className="themeLabelLight">Light</span>
-              <span className="themeLabelDark">Dark</span>
-            </span>
-            <FpIcon name="expand-more" size={16} />
-          </button>
+          <Appearance />
         </div>
       </aside>
     </>
