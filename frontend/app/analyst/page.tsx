@@ -10,7 +10,11 @@ import {
   type Answer,
   type Doc,
 } from "@/lib/api";
-import { ReportPicker, ReportSwitcher } from "@/components/report-picker";
+import {
+  ComparePicker,
+  ReportPicker,
+  ReportSwitcher,
+} from "@/components/report-picker";
 import { calculationCode } from "@/lib/calculation-code";
 import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
@@ -90,7 +94,9 @@ function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
   ));
   const op = a.parsed.operation;
   const steps = a.steps ?? [];
-  if (op === "multi_hop" || a.operands.length > 2) {
+  const multiDoc =
+    new Set(a.operands.map((o) => o.document_id).filter(Boolean)).size > 1;
+  if (op === "multi_hop" || a.operands.length > 2 || multiDoc) {
     return (
       <div className="working multiHopWorking">
         <div className="workingOperands">
@@ -99,6 +105,9 @@ function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
             const tag = operandSourceTag(operand);
             return (
               <span key={operand.fact_id} className="operandTag">
+                {multiDoc && operand.company && (
+                  <span className="sourceTag">{operand.company}</span>
+                )}{" "}
                 {tag !== "Statement" && (
                   <span className="sourceTag">{tag}</span>
                 )}{" "}
@@ -227,6 +236,11 @@ function Response({
           value
         )}
       </p>
+      {a.compatibility_notes && a.compatibility_notes.length > 0 && (
+        <p className="compatNote sub" role="note">
+          {a.compatibility_notes.join(" ")}
+        </p>
+      )}
       {years?.map((year) => (
         <button
           className="year"
@@ -339,7 +353,12 @@ function Response({
     </article>
   );
 }
-function Chat({ doc }: { doc: Doc }) {
+function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
+  const isCompare = docs.length > 1;
+  const sessionScopeKey = isCompare
+    ? "compare." +
+      [...docs.map((d) => d.document_id)].sort().join(",")
+    : doc.document_id;
   const [starters, setStarters] = useState<string[]>([]);
   const [suggestionError, setSuggestionError] = useState("");
   useEffect(() => {
@@ -358,7 +377,7 @@ function Chat({ doc }: { doc: Doc }) {
   const [question, edit] = useState("");
   const [history, setHistory] = useState<Entry[]>(() =>
     JSON.parse(
-      sessionStorage.getItem(storage + ".history." + doc.document_id) || "[]",
+      sessionStorage.getItem(storage + ".history." + sessionScopeKey) || "[]",
     ),
   );
   const [pending, setPending] = useState(""),
@@ -374,13 +393,13 @@ function Chat({ doc }: { doc: Doc }) {
     setError("");
     reveal(false);
     try {
-      const report = doc;
-      const answer = await ask(report.document_id, q);
+      const target = isCompare ? docs.map((d) => d.document_id) : doc.document_id;
+      const answer = await ask(target, q);
       const next = [...history, { question: q, answer }];
       setHistory(next);
       reveal(true);
       sessionStorage.setItem(
-        storage + ".history." + report.document_id,
+        storage + ".history." + sessionScopeKey,
         JSON.stringify(next),
       );
     } catch (e) {
@@ -394,13 +413,33 @@ function Chat({ doc }: { doc: Doc }) {
     <Suggestions.Provider value={starters}>
       <div className="filing">
         <FileText size={16} />
-        <button onClick={() => open({})}>View source</button>
+        <button onClick={() => open({})}>
+          {isCompare ? `View sources (${docs.length})` : "View source"}
+        </button>
         {mock && " · Recorded demo data"}
       </div>
+      {isCompare && (
+        <ul className="compareBadges" aria-label="Selected filings">
+          {docs.map((d) => (
+            <li key={d.document_id} className="compareBadge">
+              <strong>{d.company || d.filename}</strong>
+              <span className="sub">
+                {d.fiscal_year ? ` · ${d.fiscal_year}` : ""}
+                {d.currency ? ` · ${d.currency}` : ""}
+                {d.accounting_basis && d.accounting_basis !== "unspecified"
+                  ? ` · ${d.accounting_basis}`
+                  : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <h1>
-        {company
-          ? `Ask ${company}'s ${subject} anything.`
-          : "Ask about this annual report."}
+        {isCompare
+          ? `Compare across ${docs.length} selected filings.`
+          : company
+            ? `Ask ${company}'s ${subject} anything.`
+            : "Ask about this annual report."}
       </h1>
       <form
         onSubmit={(e) => {
@@ -489,6 +528,7 @@ function Chat({ doc }: { doc: Doc }) {
       {source && doc && (
         <Source
           doc={doc}
+          docs={docs}
           selection={source.selection}
           choose={(selection) => open({ ...source, selection })}
           close={() => open(undefined)}
@@ -507,16 +547,21 @@ function Chat({ doc }: { doc: Doc }) {
 }
 export default function Analyst() {
   const reports = useReports();
-  const { current, error, reload, progress } = reports;
+  const { current, compareDocs, error, reload, progress } = reports;
   if (!current)
     return (
       <div className="analyst">
         <ReportPicker reports={reports} />
       </div>
     );
+  const activeDocs = compareDocs.length >= 2 ? compareDocs : [current];
+  const chatKey = activeDocs.map((d) => d.document_id).join(",");
   return (
     <div className="analyst">
-      <ReportSwitcher reports={reports} />
+      <div className="reportBar">
+        <ReportSwitcher reports={reports} />
+        <ComparePicker reports={reports} />
+      </div>
       {error ? (
         <p role="alert">
           {error} <button onClick={reload}>Retry</button>
@@ -528,7 +573,7 @@ export default function Analyst() {
           showLibrary
         />
       ) : current.status === "ready" ? (
-        <Chat key={current.document_id} doc={current} />
+        <Chat key={chatKey} doc={current} docs={activeDocs} />
       ) : (
         <EmptyState
           title={"Report " + current.status}

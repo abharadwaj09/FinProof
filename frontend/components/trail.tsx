@@ -230,11 +230,13 @@ function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
 
 export function Trail({
   doc,
+  docs,
   selection,
   choose,
   close,
 }: {
   doc: Doc;
+  docs?: Doc[];
   selection?: Selection;
   choose: (s: Selection) => void;
   close: () => void;
@@ -249,7 +251,7 @@ export function Trail({
   const cite = useMemo(() => {
     if (narrative) {
       return {
-        document_id: doc.document_id,
+        document_id: narrative.document_id || doc.document_id,
         fact_id: narrative.disclosure_id,
         pdf_page_index: narrative.pdf_page_index,
         printed_page_number: narrative.printed_page_number ?? null,
@@ -260,6 +262,10 @@ export function Trail({
     const cell = selection?.answer.citations[selection.index];
     return cell ? { ...cell } : undefined;
   }, [selection, narrative, doc.document_id]);
+  const [previewDocId, setPreviewDocId] = useState<string>();
+  const targetDocId = cite?.document_id ?? previewDocId;
+  const activeDoc =
+    (targetDocId && docs?.find((d) => d.document_id === targetDocId)) || doc;
   const firstStatementIndex = a
     ? a.operands.findIndex(
         (item) => item.source_kind !== "footnote" && !item.fact_id.startsWith("d_"),
@@ -278,12 +284,34 @@ export function Trail({
     <>
       <div className="sourceHeader">
         <FileText size={16} />
-        <strong>{doc.filename}</strong>
+        <strong>
+          {activeDoc.company ? `${activeDoc.company} · ` : ""}
+          {activeDoc.filename}
+        </strong>
+        {docs && docs.length > 1 && !cite && (
+          <select
+            aria-label="Preview report"
+            className="sourceDocSelect"
+            value={activeDoc.document_id}
+            onChange={(e) => setPreviewDocId(e.target.value)}
+          >
+            {docs.map((d) => (
+              <option key={d.document_id} value={d.document_id}>
+                {d.company || d.filename}
+              </option>
+            ))}
+          </select>
+        )}
         <button className="close" aria-label="Close evidence" onClick={close}>
           <X size={19} />
         </button>
       </div>
-      <Viewer id={doc.document_id} citation={cite} jump={target} />
+      <Viewer
+        key={activeDoc.document_id}
+        id={activeDoc.document_id}
+        citation={cite}
+        jump={target}
+      />
       <div className="tabs" role="tablist" aria-label="Source details">
         {tabs.map((t, i) => (
           <button
@@ -437,6 +465,9 @@ export function Trail({
             <ol>
               {a.operands.map((item) => (
                 <li key={item.fact_id}>
+                  {item.company && (
+                    <span className="sourceTag">{item.company}</span>
+                  )}{" "}
                   <span className="sourceTag">{operandSourceTag(item)}</span>{" "}
                   {name(item)} · {item.period} · {item.raw_text} ×{" "}
                   {item.scale.toLocaleString("en-US")} = {baseAmount(item)}{" "}
@@ -512,12 +543,14 @@ export function Trail({
 
 export function Source({
   doc,
+  docs,
   selection,
   choose,
   close,
   children,
 }: {
   doc: Doc;
+  docs?: Doc[];
   selection?: Selection;
   choose: (s: Selection) => void;
   close: () => void;
@@ -566,7 +599,13 @@ export function Source({
         <button className="expand" onClick={() => expand(!expanded)}>
           {expanded ? "Collapse" : "Expand"}
         </button>
-        <Trail doc={doc} selection={selection} choose={choose} close={close} />
+        <Trail
+          doc={doc}
+          docs={docs}
+          selection={selection}
+          choose={choose}
+          close={close}
+        />
       </div>
     </dialog>
   );

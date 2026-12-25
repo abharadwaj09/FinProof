@@ -412,20 +412,20 @@ button:disabled {
   border-radius: 12px;
   padding: 12px 12px 12px 24px;
 }
-.analyst input {
+.analyst form input {
   font-size: 18px;
   min-width: 0;
   flex: 1;
   height: 48px;
 }
-.analyst input::placeholder {
+.analyst form input::placeholder {
   color: var(--slate);
 }
 .analyst form:focus-within {
   outline: 2px solid var(--emerald);
   outline-offset: 2px;
 }
-.analyst input:focus-visible {
+.analyst form input:focus-visible {
   outline: none;
 }
 .analyst form button {
@@ -666,7 +666,7 @@ body:has(.source[open]) {
   .analyst form {
     padding: 8px 8px 8px 16px;
   }
-  .analyst input,
+  .analyst form input,
   .analyst .suggestions button {
     font-size: 16px;
   }
@@ -806,4 +806,99 @@ body:has(.source[open]) {
   color: var(--ink);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.reportBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.comparePicker {
+  display: grid;
+  gap: 8px;
+}
+
+.compareBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.compareToggle,
+.compareClear {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--emerald);
+  background: var(--surface);
+}
+
+.compareClear {
+  color: var(--slate);
+}
+
+.compareList {
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+}
+
+.compareItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.compareItem input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--emerald);
+}
+
+.compareBadges {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.compareBadge {
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  font-size: 13px;
+  background: var(--surface);
+}
+
+.compatNote {
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
+.sourceDocSelect {
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  max-width: 40vw;
 }

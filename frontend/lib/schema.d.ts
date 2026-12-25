@@ -306,7 +306,7 @@ export interface components {
              * Narrative Status
              * @default not_requested
              */
-            narrative_status?: ("not_requested" | "supported" | "unavailable" | "unverified") | null;
+            narrative_status: ("not_requested" | "supported" | "unavailable" | "unverified") | null;
             /** Narrative Answer */
             narrative_answer?: string | null;
             /** Narrative Claims */
@@ -330,7 +330,7 @@ export interface components {
              * Company
              * @default
              */
-            company?: string;
+            company: string;
         };
         /** Cell */
         Cell: {
@@ -348,13 +348,15 @@ export interface components {
              * Source Kind
              * @default statement
              */
-            source_kind?: ("statement" | "footnote") | null;
+            source_kind: ("statement" | "footnote") | null;
             /** Note Number */
             note_number?: string | null;
             /** Note Title */
             note_title?: string | null;
             /** Subsection Title */
             subsection_title?: string | null;
+            /** Company */
+            company?: string | null;
             /** Metric Raw */
             metric_raw: string;
             /** Metric Normalized */
@@ -409,7 +411,7 @@ export interface components {
              * Source Kind
              * @default statement
              */
-            source_kind?: ("statement" | "footnote") | null;
+            source_kind: ("statement" | "footnote") | null;
             /** Note Number */
             note_number?: string | null;
             /** Note Title */
@@ -435,13 +437,15 @@ export interface components {
              * Source Kind
              * @default statement
              */
-            source_kind?: ("statement" | "footnote") | null;
+            source_kind: ("statement" | "footnote") | null;
             /** Note Number */
             note_number?: string | null;
             /** Note Title */
             note_title?: string | null;
             /** Subsection Title */
             subsection_title?: string | null;
+            /** Company */
+            company: string;
             /** Metric Raw */
             metric_raw: string;
             /** Metric Normalized */
@@ -464,8 +468,6 @@ export interface components {
             section: string | null;
             /** Footnotes */
             footnotes: components["schemas"]["Footnote"][];
-            /** Company */
-            company: string;
             /** Scope */
             scope: string;
             /** Period Type */
@@ -551,7 +553,7 @@ export interface components {
              * @default call
              * @constant
              */
-            kind?: "call";
+            kind: "call";
             /**
              * Op
              * @enum {string}
@@ -589,7 +591,7 @@ export interface components {
              * @default leaf
              * @constant
              */
-            kind?: "leaf";
+            kind: "leaf";
             /** Metric */
             metric: string;
             /** Period */
@@ -635,6 +637,10 @@ export interface components {
         NarrativeClaim: {
             /** Claim Id */
             claim_id: string;
+            /** Document Id */
+            document_id?: string | null;
+            /** Company */
+            company?: string | null;
             /**
              * Claim Type
              * @enum {string}
@@ -686,6 +692,10 @@ export interface components {
         Operand: {
             /** Fact Id */
             fact_id: string;
+            /** Document Id */
+            document_id?: string | null;
+            /** Company */
+            company?: string | null;
             /** Metric Raw */
             metric_raw: string;
             /** Metric Normalized */
@@ -710,7 +720,7 @@ export interface components {
              * Source Kind
              * @default statement
              */
-            source_kind?: ("statement" | "footnote") | null;
+            source_kind: ("statement" | "footnote") | null;
             /** Note Number */
             note_number?: string | null;
             /** Note Title */
@@ -756,14 +766,18 @@ export interface components {
         /** Program */
         Program: {
             /** Document Id */
-            document_id: string;
+            document_id?: string | null;
+            /** Document Ids */
+            document_ids?: string[] | null;
             /** Program */
             program: string;
         };
         /** Question */
         Question: {
             /** Document Id */
-            document_id: string;
+            document_id?: string | null;
+            /** Document Ids */
+            document_ids?: string[] | null;
             /** Question */
             question: string;
         };
@@ -792,7 +806,7 @@ export interface components {
              * Narrative Status
              * @default not_requested
              */
-            narrative_status?: ("not_requested" | "supported" | "unavailable" | "unverified") | null;
+            narrative_status: ("not_requested" | "supported" | "unavailable" | "unverified") | null;
             /** Narrative Answer */
             narrative_answer?: string | null;
             /** Narrative Claims */
@@ -804,6 +818,10 @@ export interface components {
             clarification?: string | null;
             /** Cache Hit */
             cache_hit: boolean;
+            /** Document Ids */
+            document_ids?: string[];
+            /** Compatibility Notes */
+            compatibility_notes?: string[];
         };
         /** Section */
         Section: {
@@ -876,7 +894,7 @@ export interface components {
              * Is Sample
              * @default false
              */
-            is_sample?: boolean;
+            is_sample: boolean;
             /** Document Id */
             document_id: string;
             /** Filename */
@@ -890,6 +908,20 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "processing" | "extracting" | "ready" | "failed";
+            /** Disclosure Status */
+            disclosure_status?: string | null;
+            /** Fiscal Year */
+            fiscal_year?: string | null;
+            /** Fiscal Period End */
+            fiscal_period_end?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Reporting Scope */
+            reporting_scope?: string | null;
+            /** Accounting Basis */
+            accounting_basis?: string | null;
+            /** Source Provenance */
+            source_provenance?: string | null;
         };
         /** SummaryRun */
         SummaryRun: {

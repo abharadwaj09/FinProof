@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -20,6 +21,7 @@ from .disclosures import ensure_disclosures_indexed
 from .models import (
     DisclosureItem,
     Document,
+    EvidenceEmbedding,
     Fact,
     FactDisclosureLink,
     FactRelation,
@@ -81,6 +83,13 @@ class Summary(BaseModel):
     company: str
     page_count: int
     status: Literal["queued", "processing", "extracting", "ready", "failed"]
+    disclosure_status: str | None = None
+    fiscal_year: str | None = None
+    fiscal_period_end: date | None = None
+    currency: str | None = None
+    reporting_scope: str | None = None
+    accounting_basis: str | None = None
+    source_provenance: str | None = None
 
 
 def upload_error(request: Request, exc: UploadError):
@@ -182,7 +191,7 @@ def documents(session_id: SessionID, db: DB):
     return [
         Summary.model_validate(doc, from_attributes=True).model_copy(
             update={
-                "form": form,
+                "form": form or doc.form,
                 "has_facts": has_facts if doc.status == "ready" else None,
                 "is_sample": doc.sha256 == DIGEST,
             }
@@ -327,6 +336,7 @@ def remove(doc: Owned, db: DB, session_id: SessionID):
                 )
             )
         )
+    db.execute(delete(EvidenceEmbedding).where(EvidenceEmbedding.document_id == key))
     if d_ids:
         db.execute(delete(DisclosureItem).where(DisclosureItem.document_id == key))
     if ids:
@@ -338,5 +348,8 @@ def remove(doc: Owned, db: DB, session_id: SessionID):
         db.execute(delete(Fact).where(Fact.document_id == key))
     db.delete(doc)
     db.flush()
+    from .hybrid_retrieval import get_vector_index
+
+    get_vector_index().remove_document(key)
     storage_backend().delete(key)
     db.commit()

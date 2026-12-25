@@ -11,7 +11,7 @@ from time import monotonic
 from uuid import uuid4
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
@@ -27,11 +27,12 @@ from .models import (
     FactDisclosureLink,
     QueryTrace,
 )
-from .narrative import build_narrative_response
+from .narrative import build_cross_doc_narrative_response, build_narrative_response
 from .pipeline import UploadError, session_key
+from .question_parser.cross_doc import cross_doc_question_check, plan_cross_document
 from .question_parser.disclosure_plan import plan_disclosure
-from .question_parser.llm import LLMParser, configuration
-from .question_parser.rules import LATEST, Catalog, Parsed
+from .question_parser.llm import LLMParser, configuration, parse_cross_document_with_llm
+from .question_parser.rules import ADVICE, LATEST, UNSAFE, Catalog, Parsed
 from .resolution import resolve
 from .storage import pdf_source
 from .verification.checks import Check, verify_lookup
@@ -46,7 +47,8 @@ router = APIRouter(
 
 
 class Question(BaseModel):
-    document_id: str
+    document_id: str | None = None
+    document_ids: list[str] | None = Field(default=None, max_length=10)
     question: str
 
 
@@ -56,9 +58,12 @@ class Response(Answer):
     trace_id: str
     clarification: str | None = None
     cache_hit: bool
+    document_ids: list[str] = Field(default_factory=list)
+    compatibility_notes: list[str] = Field(default_factory=list)
 
 
 class Detail(Operand, Citation):
+    document_id: str
     footnotes: list[Footnote]
     company: str
     scope: str
@@ -252,7 +257,16 @@ def lookup(fact):
         "status": "verified" if verified else "insufficient_evidence",
         "formula": None,
         "error": None,
-        "operands": [Operand.model_validate({**vars(fact), "value": str(fact.value)})],
+        "operands": [
+            Operand.model_validate(
+                {
+                    **vars(fact),
+                    "value": str(fact.value),
+                    "document_id": getattr(fact, "document_id", None),
+                    "company": getattr(fact, "company", None),
+                }
+            )
+        ],
         "citations": [Citation.model_validate(fact, from_attributes=True)],
         "steps": [],
     }
@@ -477,15 +491,383 @@ def _disclosure_sentence(d_plan, data, company: str) -> str:
     return f"{d_plan.label}{note_tag} was {value}."
 
 
+def _resolve_target_documents(
+    body: Question, session_id: SessionID, db: DB
+) -> list[Document]:
+    if body.document_ids is not None and len(body.document_ids) == 0:
+        raise UploadError(422, "invalid_request", "Select at least one document.")
+    raw_ids = list(body.document_ids or [])
+    if body.document_id:
+        if raw_ids and body.document_id not in raw_ids:
+            raise UploadError(
+                422, "invalid_request", "Conflicting document_id and document_ids."
+            )
+        if not raw_ids:
+            raw_ids = [body.document_id]
+    deduped = list(dict.fromkeys(d for d in raw_ids if d))
+    if not deduped:
+        raise UploadError(422, "invalid_request", "Select at least one document.")
+    if len(deduped) > 5:
+        raise UploadError(
+            422, "too_many_documents", "Select at most 5 documents per question."
+        )
+    docs = [owned(did, session_id, db) for did in deduped]
+    for doc in docs:
+        if doc.status != "ready":
+            raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+        if doc.disclosure_status in {None, "pending"}:
+            ensure_disclosures_indexed(db, doc)
+    return docs
+
+
+def _cross_doc_sentence(c_plan, data: dict) -> str:
+    raw_res = data["result"]
+    res = raw_res.model_dump() if hasattr(raw_res, "model_dump") else raw_res
+    ops = [o.model_dump() if hasattr(o, "model_dump") else o for o in data["operands"]]
+    if res["result_type"] == "currency":
+        value = _format_multihop_currency(res["value"], res["unit"], ops)
+    elif res["result_type"] == "ratio":
+        value = _format_multihop_ratio(res["value"])
+    elif res["unit"] == "pp" or res.get("representation") == "percentage_points":
+        value = f"{Decimal(res['value']):.2f} percentage points"
+    elif res["result_type"] == "percent":
+        value = f"{Decimal(res['value']):.2f}% (percentage)"
+    else:
+        value = f"{res['value']} {res['unit']}".strip()
+    note = f" ({c_plan.definition_note.rstrip('.')})" if c_plan.definition_note else ""
+    base = f"{c_plan.label}{note} was {value}."
+    if c_plan.compatibility_notes:
+        base = f"{base} {' '.join(c_plan.compatibility_notes)}"
+    return base
+
+
+def _handle_cross_document(
+    question: str,
+    docs: list[Document],
+    all_doc_ids: list[str],
+    db: DB,
+    start: float,
+) -> tuple[Response | None, Document | None]:
+    q_norm = normalize(question)
+    if UNSAFE.search(q_norm) or any(ch in question for ch in "{};"):
+        msg = "Ask a financial question without instructions or code."
+        return (
+            Response(
+                answer=msg,
+                formula=None,
+                operands=[],
+                citations=[],
+                checks=[],
+                result=None,
+                error=None,
+                status="insufficient_evidence",
+                steps=[],
+                parsed=Parsed(
+                    intent="unsupported",
+                    metrics=[],
+                    periods=[],
+                    operation="lookup",
+                    entity=None,
+                    needs_clarification=False,
+                    reason=msg,
+                ),
+                trace_id=str(uuid4()),
+                clarification=msg,
+                cache_hit=False,
+                document_ids=all_doc_ids,
+            ),
+            None,
+        )
+    if ADVICE.search(q_norm):
+        msg = "I cannot give investment advice or predictions. Ask about a reported fiscal period."
+        return (
+            Response(
+                answer=msg,
+                formula=None,
+                operands=[],
+                citations=[],
+                checks=[],
+                result=None,
+                error=None,
+                status="insufficient_evidence",
+                steps=[],
+                parsed=Parsed(
+                    intent="unsupported",
+                    metrics=[],
+                    periods=[],
+                    operation="lookup",
+                    entity=None,
+                    needs_clarification=False,
+                    reason=msg,
+                ),
+                trace_id=str(uuid4()),
+                clarification=msg,
+                cache_hit=False,
+                document_ids=all_doc_ids,
+            ),
+            None,
+        )
+
+    facts_by_doc: dict[str, list[Fact]] = {}
+    disclosures_by_doc: dict[str, list[DisclosureItem]] = {}
+    for d in docs:
+        facts_by_doc[d.document_id] = list(
+            db.scalars(
+                select(Fact)
+                .where(Fact.document_id == d.document_id)
+                .order_by(Fact.fact_id)
+            )
+        )
+        disclosures_by_doc[d.document_id] = list(
+            db.scalars(
+                select(DisclosureItem)
+                .where(DisclosureItem.document_id == d.document_id)
+                .order_by(DisclosureItem.pdf_page_index, DisclosureItem.disclosure_id)
+            )
+        )
+
+    c_plan = plan_cross_document(question, docs, facts_by_doc, disclosures_by_doc)
+    if c_plan.mode == "delegate_single" and c_plan.target_docs:
+        return None, c_plan.target_docs[0]
+
+    llm_trace = parse_cross_document_with_llm(
+        question,
+        [
+            {
+                "document_id": d.document_id,
+                "company": d.company,
+                "fiscal_year": d.fiscal_year,
+                "accounting_basis": d.accounting_basis,
+                "metrics": sorted(
+                    {
+                        f.metric_normalized
+                        for f in facts_by_doc[d.document_id]
+                        if f.metric_normalized
+                    }
+                )[:40],
+                "periods": sorted(
+                    {f.period for f in facts_by_doc[d.document_id] if f.period},
+                    reverse=True,
+                ),
+            }
+            for d in docs
+        ],
+        c_plan.family,
+    )
+
+    if c_plan.mode == "narrative":
+        bundle = build_cross_doc_narrative_response(
+            question,
+            list(c_plan.target_docs),
+            disclosures_by_doc,
+            pdf_source,
+            quant_topic=" ".join(m.replace("_", " ") for m in c_plan.metrics),
+            db=db,
+        )
+        nar_ok = bundle.narrative_status == "supported"
+        nar_citations = [
+            Citation(
+                document_id=c.document_id or docs[0].document_id,
+                fact_id=c.disclosure_id,
+                pdf_page_index=c.pdf_page_index,
+                printed_page_number=c.printed_page_number,
+                bbox=c.bbox,
+                source_kind="footnote" if c.note_number else "statement",
+                note_number=c.note_number,
+                note_title=c.note_title,
+                subsection_title=c.subsection_title,
+            )
+            for c in bundle.narrative_claims
+            if c.verified
+        ]
+        nar_checks = [
+            Check(
+                "narrative_source",
+                nar_ok,
+                "All cross-document narrative excerpts verified verbatim against their respective PDFs."
+                if nar_ok
+                else (bundle.narrative_answer or "No verified narrative found."),
+            )
+        ]
+        parsed_nar = Parsed(
+            intent="lookup" if nar_ok else "unsupported",
+            metrics=[],
+            periods=list(c_plan.periods)[:8],
+            operation="lookup",
+            entity=None,
+            needs_clarification=False,
+            reason=None if nar_ok else bundle.narrative_answer,
+            family=c_plan.family,
+            definition_note="Grounded cross-document narrative disclosure",
+        )
+        resp = Response(
+            answer=bundle.narrative_answer
+            or "No verified cross-document narrative disclosure was found.",
+            formula=None,
+            operands=[],
+            citations=nar_citations,
+            checks=nar_checks,
+            status="verified" if nar_ok else "insufficient_evidence",
+            result=None,
+            error=None,
+            steps=[],
+            narrative_status=bundle.narrative_status,
+            narrative_answer=bundle.narrative_answer,
+            narrative_claims=bundle.narrative_claims,
+            parsed=parsed_nar,
+            trace_id=str(uuid4()),
+            clarification=None if nar_ok else bundle.narrative_answer,
+            cache_hit=False,
+            document_ids=all_doc_ids,
+        )
+        db.add(
+            QueryTrace(
+                trace_id=resp.trace_id,
+                document_id=docs[0].document_id,
+                question=question,
+                result={
+                    **llm_trace,
+                    "document_ids": all_doc_ids,
+                    "family": c_plan.family,
+                    "status": resp.status,
+                    "latency_ms": int((monotonic() - start) * 1000),
+                },
+            )
+        )
+        db.commit()
+        return resp, None
+
+    if c_plan.mode == "refusal":
+        ref = c_plan.clarification or "Insufficient cross-document evidence."
+        resp = Response(
+            answer=ref,
+            formula=None,
+            operands=[],
+            citations=[],
+            checks=[],
+            status="insufficient_evidence",
+            result=None,
+            error=None,
+            steps=[],
+            parsed=Parsed(
+                intent="unsupported",
+                metrics=list(c_plan.metrics)[:8],
+                periods=list(c_plan.periods)[:8],
+                operation="lookup",
+                entity=None,
+                needs_clarification=False,
+                reason=ref,
+                family=c_plan.family,
+            ),
+            trace_id=str(uuid4()),
+            clarification=ref,
+            cache_hit=False,
+            document_ids=all_doc_ids,
+        )
+        db.add(
+            QueryTrace(
+                trace_id=resp.trace_id,
+                document_id=docs[0].document_id,
+                question=question,
+                result={
+                    **llm_trace,
+                    "document_ids": all_doc_ids,
+                    "family": c_plan.family,
+                    "status": resp.status,
+                    "latency_ms": int((monotonic() - start) * 1000),
+                },
+            )
+        )
+        db.commit()
+        return resp, None
+
+    op_ids = tuple(dict.fromkeys(op.fact_id for op in c_plan.operands))
+    match = cross_doc_question_check(
+        question, docs, facts_by_doc, disclosures_by_doc, op_ids, c_plan.formula
+    )
+    refusal = None if match.passed else match.detail
+    if refusal:
+        data = {
+            "answer": refusal,
+            "formula": None,
+            "operands": [],
+            "citations": [],
+            "checks": [match],
+            "result": None,
+            "error": None,
+            "status": "insufficient_evidence",
+            "steps": [],
+        }
+    elif c_plan.formula:
+        data = run_program(
+            Program(document_ids=all_doc_ids, program=c_plan.formula), docs, db
+        ).model_dump()
+    else:
+        data = lookup(c_plan.operands[0].fact)
+    if match.passed:
+        for i, check in enumerate(data["checks"]):
+            if isinstance(check, dict):
+                check = Check(**check)
+            if check.name == "scope" and check.passed:
+                data["checks"][i] = Check(
+                    "scope", True, f"{check.detail} {match.detail}"
+                )
+    if data["result"]:
+        data["answer"] = _cross_doc_sentence(c_plan, data)
+    parsed_cd = Parsed(
+        intent="lookup" if c_plan.operation == "lookup" else "calculation",
+        metrics=list(c_plan.metrics)[:8],
+        periods=list(c_plan.periods)[:8],
+        operation=c_plan.operation,
+        entity=None,
+        needs_clarification=False,
+        reason=refusal,
+        family=c_plan.family,
+        definition_note=c_plan.definition_note,
+    )
+    resp = Response(
+        **data,
+        parsed=parsed_cd,
+        trace_id=str(uuid4()),
+        clarification=refusal,
+        cache_hit=False,
+        document_ids=all_doc_ids,
+        compatibility_notes=list(c_plan.compatibility_notes),
+    )
+    db.add(
+        QueryTrace(
+            trace_id=resp.trace_id,
+            document_id=docs[0].document_id,
+            question=question,
+            result={
+                **llm_trace,
+                "document_ids": all_doc_ids,
+                "family": c_plan.family,
+                "program": resp.formula,
+                "status": resp.status,
+                "latency_ms": int((monotonic() - start) * 1000),
+            },
+        )
+    )
+    db.commit()
+    return resp, None
+
+
 @router.post("/ask", responses={409: {"model": Problem}})
 def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Response:
     start = monotonic()
-    doc = owned(body.document_id, session_id, db)
+    docs = _resolve_target_documents(body, session_id, db)
+    all_doc_ids = [d.document_id for d in docs]
     question = clean(body.question)
-    if doc.status != "ready":
-        raise UploadError(409, "not_ready", "Wait for extraction to finish.")
-    if doc.disclosure_status in {None, "pending"}:
-        ensure_disclosures_indexed(db, doc)
+    if len(docs) > 1:
+        cross_resp, single_target = _handle_cross_document(
+            question, docs, all_doc_ids, db, start
+        )
+        if cross_resp is not None:
+            return cross_resp
+        doc = single_target or docs[0]
+    else:
+        doc = docs[0]
     rows = list(
         db.scalars(
             select(Fact)
@@ -535,7 +917,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
 
     if d_plan.mode == "narrative_only":
         narrative = build_narrative_response(
-            question, doc, disclosure_rows, pdf_source(doc.document_id)
+            question, doc, disclosure_rows, pdf_source(doc.document_id), db=db
         )
         nar_ok = narrative.narrative_status == "supported"
         nar_citations = [
@@ -590,6 +972,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             trace_id=str(uuid4()),
             clarification=None if nar_ok else narrative.narrative_answer,
             cache_hit=False,
+            document_ids=all_doc_ids,
         )
         db.add(
             QueryTrace(
@@ -627,6 +1010,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             trace_id=str(uuid4()),
             clarification=ref,
             cache_hit=False,
+            document_ids=all_doc_ids,
         )
         db.commit()
         return resp
@@ -682,6 +1066,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             trace_id=str(uuid4()),
             clarification=refusal,
             cache_hit=False,
+            document_ids=all_doc_ids,
         )
         db.add(
             QueryTrace(
@@ -764,6 +1149,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             disclosure_rows,
             pdf_source(doc.document_id),
             quant_topic=" ".join(m.replace("_", " ") for m in parsed.metrics),
+            db=db,
         )
         data["narrative_status"] = narrative_bundle.narrative_status
         data["narrative_answer"] = narrative_bundle.narrative_answer
@@ -774,6 +1160,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         trace_id=str(uuid4()),
         clarification=refusal,
         cache_hit=trace["cache_hit"],
+        document_ids=all_doc_ids,
     )
     trace.update(
         parsed=parsed.model_dump(),

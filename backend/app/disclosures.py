@@ -781,7 +781,13 @@ def link_statement_facts(
 class FootnoteFactProxy:
     """Fact-compatible view over a verified numeric DisclosureItem for uniform verification."""
 
-    def __init__(self, item: DisclosureItem, company: str):
+    def __init__(
+        self,
+        item: DisclosureItem,
+        company: str,
+        reporting_basis: str = "unspecified",
+        period_end_date=None,
+    ):
         self.fact_id = item.disclosure_id
         self.document_id = item.document_id
         self.company = company
@@ -796,10 +802,10 @@ class FootnoteFactProxy:
         self.fact_type = "percent" if item.unit == "%" else "monetary"
         self.period = item.period or ""
         self.period_start_date = None
-        self.period_end_date = None
+        self.period_end_date = period_end_date
         self.period_type = "annual"
         self.scope = item.scope or "consolidated"
-        self.reporting_basis = "unspecified"
+        self.reporting_basis = reporting_basis or "unspecified"
         self.restated = False
         self.pdf_page_index = item.pdf_page_index
         self.printed_page_number = item.printed_page_number
@@ -838,6 +844,15 @@ def index_disclosures(
     )
 
     # Clear existing disclosure items & links safely on re-index
+    from .hybrid_retrieval import get_vector_index
+    from .models import EvidenceEmbedding
+
+    get_vector_index().remove_document(doc.document_id)
+    db.execute(
+        delete(EvidenceEmbedding).where(
+            EvidenceEmbedding.document_id == doc.document_id
+        )
+    )
     old_d_ids = list(
         db.scalars(
             select(DisclosureItem.disclosure_id).where(
@@ -1067,6 +1082,14 @@ def ensure_disclosures_indexed(
                 pymupdf.open(local) as pdf,
             ):
                 pages = [pg.get_text() for pg in pdf]
+                if not doc.accounting_basis:
+                    from .filing import basis as filing_basis
+                    from .filing import cover
+
+                    _, form = cover(pages)
+                    if not doc.form:
+                        doc.form = form
+                    doc.accounting_basis = filing_basis(pages, doc.form)
                 index_disclosures(db, doc, pdf, pages, fact_rows)
             doc.disclosure_status = "ready"
             db.commit()

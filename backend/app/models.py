@@ -48,6 +48,13 @@ class Document(Base):
     statements: Mapped[list[dict] | None] = mapped_column(sa.JSON, deferred=True)
     filename: Mapped[str]
     company: Mapped[str]
+    form: Mapped[str | None] = mapped_column(nullable=True)
+    fiscal_year: Mapped[str | None] = mapped_column(nullable=True)
+    fiscal_period_end: Mapped[date | None] = mapped_column(nullable=True)
+    currency: Mapped[str | None] = mapped_column(nullable=True)
+    reporting_scope: Mapped[str | None] = mapped_column(nullable=True)
+    accounting_basis: Mapped[str | None] = mapped_column(nullable=True)
+    source_provenance: Mapped[str | None] = mapped_column(nullable=True)
 
 
 class Fact(Base):
@@ -154,6 +161,21 @@ class FactDisclosureLink(Base):
     )
     link_type: Mapped[str] = mapped_column(primary_key=True)
     confidence: Mapped[float]
+
+
+class EvidenceEmbedding(Base):
+    __tablename__ = "evidence_embeddings"
+    __table_args__ = (
+        sa.Index("ix_evidence_embeddings_doc_model", "document_id", "model_version"),
+    )
+    embedding_id: Mapped[str] = primary_key()
+    document_id: Mapped[str] = mapped_column(
+        sa.ForeignKey("documents.document_id", ondelete="CASCADE"), index=True
+    )
+    evidence_id: Mapped[str]
+    evidence_kind: Mapped[str]
+    model_version: Mapped[str]
+    vector: Mapped[list[float]] = mapped_column(sa.JSON)
 
 
 class QueryTrace(Base):

@@ -2,8 +2,9 @@
 
 import re
 from collections import defaultdict
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal, DecimalException
 from pathlib import Path
 
@@ -28,6 +29,13 @@ class Check:
 class Sources:
     errors: dict[str, str]
     captions: dict[int, str]
+    doc_captions: dict[tuple[str, int], str] = field(default_factory=dict)
+
+    def caption_for(self, fact: Fact) -> str:
+        did = getattr(fact, "document_id", "") or ""
+        if (did, fact.pdf_page_index) in self.doc_captions:
+            return self.doc_captions[(did, fact.pdf_page_index)]
+        return self.captions.get(fact.pdf_page_index, "")
 
     def check(self, rows: list[Fact]) -> Check:
         for f in rows:
@@ -737,10 +745,120 @@ def _steps_match(expected_steps, recomputed_steps, valid_keys: set[str]) -> bool
     return True
 
 
+def resolve_sources(
+    path_or_resolver: PDFSource | Mapping[str, PDFSource] | Callable[[str], PDFSource],
+    rows: list[Fact],
+) -> Sources:
+    """Resolve and verify every operand against its own originating PDF."""
+    if not isinstance(path_or_resolver, Mapping) and (
+        isinstance(path_or_resolver, (Path, str, AbstractContextManager))
+        or not callable(path_or_resolver)
+    ):
+        src = read_sources(path_or_resolver, rows)
+        for f in rows:
+            did = getattr(f, "document_id", "") or ""
+            if f.pdf_page_index in src.captions:
+                src.doc_captions[(did, f.pdf_page_index)] = src.captions[
+                    f.pdf_page_index
+                ]
+        return src
+    grouped: dict[str, list[Fact]] = defaultdict(list)
+    for f in rows:
+        grouped[getattr(f, "document_id", "") or ""].append(f)
+    errors: dict[str, str] = {}
+    captions: dict[int, str] = {}
+    doc_captions: dict[tuple[str, int], str] = {}
+    for did, doc_rows in grouped.items():
+        pdf_src = (
+            path_or_resolver(did)
+            if callable(path_or_resolver)
+            else path_or_resolver[did]
+        )
+        part = read_sources(pdf_src, doc_rows)
+        errors.update(part.errors)
+        captions.update(part.captions)
+        for pg_idx, cap in part.captions.items():
+            doc_captions[(did, pg_idx)] = cap
+    return Sources(errors=errors, captions=captions, doc_captions=doc_captions)
+
+
+def _valid_cross_doc_period(
+    op: str,
+    rows: list[Fact],
+    *,
+    child_calls: bool = False,
+    compatible_children: bool = False,
+) -> bool:
+    if len(rows) < 2 or any(
+        not re.fullmatch(r"FY\d{4}", (f.period or "")) for f in rows
+    ):
+        return False
+    if child_calls and compatible_children:
+        return op in {"add", "subtract", "divide", "ratio", "percent_change"}
+    if op == "cagr" and len(rows) == 2:
+        # Cross-filing CAGR allowed only for same company across ascending fiscal years.
+        return len({f.company for f in rows}) == 1 and rows[0].period < rows[1].period
+    if op in {"add", "subtract", "percent_change", "divide", "ratio"}:
+        # Footnote table cells default to period_type="annual"; allow matching footnote
+        # balances against point-in-time balance sheet facts of the same concept.
+        ptypes = {
+            f.period_type
+            for f in rows
+            if getattr(f, "source_kind", "statement") != "footnote"
+        }
+        return len(ptypes) <= 1
+    return False
+
+
+def _equivalent_cross_doc_metric(metrics: set[str | None]) -> bool:
+    if None in metrics:
+        return False
+    if len(metrics) == 1:
+        return True
+    rev_group = {
+        "revenue",
+        "net_sales_excluding_other_income",
+        "revenue_from_operations",
+        "sales_and_other_operating_revenue",
+    }
+    ni_group = {"net_income", "profit_for_the_year"}
+    return metrics <= rev_group or metrics <= ni_group
+
+
+def _valid_cross_doc_scope(
+    op: str,
+    rows: list[Fact],
+    *,
+    child_calls: bool = False,
+    compatible_children: bool = False,
+) -> bool:
+    if not rows:
+        return False
+    scopes = {f.scope for f in rows}
+    if len(scopes) != 1 or not next(iter(scopes)):
+        return False
+    bases = {f.reporting_basis for f in rows}
+    if len(bases) != 1 or any(
+        b in {"unspecified", "disclosed", None, ""} for b in bases
+    ):
+        return False
+    if any(f.restated for f in rows):
+        return False
+    if len({f.company for f in rows}) > 1:
+        if op in {"margin", "cagr"}:
+            return False
+        if child_calls and compatible_children:
+            return op in {"add", "subtract", "divide", "ratio", "percent_change"}
+        if op not in {"add", "subtract", "percent_change", "divide", "ratio"}:
+            return False
+        return _equivalent_cross_doc_metric({f.metric_normalized for f in rows})
+    return True
+
+
 def verify(
     tree: Call,
     facts: dict[str, Fact],
-    path: PDFSource,
+    path: PDFSource | Mapping[str, PDFSource] | Callable[[str], PDFSource],
     result: Decimal | None,
     *,
     sources: Sources | None = None,
@@ -769,8 +887,8 @@ def verify(
             )
         ]
     rows = [facts[k] for k in keys]
-    evidence = sources or read_sources(path, rows)
-    source, captions = evidence.check(rows), evidence.captions
+    evidence = sources or resolve_sources(path, rows)
+    source = evidence.check(rows)
     checks.append(source)
     periods = True
     scopes = True
@@ -789,17 +907,25 @@ def verify(
                 all(isinstance(child, Call) for child in node.args)
                 and len(set(child_skels)) == 1
             )
-        periods &= valid_period(
-            node.op, inputs, child_calls=has_calls, compatible_children=compat
-        )
-        scopes &= valid_scope(
-            node.op, inputs, child_calls=has_calls, compatible_children=compat
-        )
+        if len({getattr(f, "document_id", "") for f in inputs}) > 1:
+            periods &= _valid_cross_doc_period(
+                node.op, inputs, child_calls=has_calls, compatible_children=compat
+            )
+            scopes &= _valid_cross_doc_scope(
+                node.op, inputs, child_calls=has_calls, compatible_children=compat
+            )
+        else:
+            periods &= valid_period(
+                node.op, inputs, child_calls=has_calls, compatible_children=compat
+            )
+            scopes &= valid_scope(
+                node.op, inputs, child_calls=has_calls, compatible_children=compat
+            )
         return dimension(node.op, [inspect(child) for child in node.args])
 
     output = inspect(tree)
     units = output is not None and all(
-        valid_unit(f, captions.get(f.pdf_page_index, "")) for f in rows
+        valid_unit(f, evidence.caption_for(f)) for f in rows
     )
     if units and result_units is not None:
         units = expected_units(output) == result_units
