@@ -56,6 +56,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{document_id}/disclosures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Disclosures */
+        get: operations["list_disclosures_documents__document_id__disclosures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{document_id}/pdf": {
         parameters: {
             query?: never;
@@ -247,30 +264,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** Step */
-        Step: {
-            /** Step Id */
-            step_id: string;
-            /** Op */
-            op: string;
-            /** Inputs */
-            inputs: string[];
-            /** Label */
-            label: string;
-            /** Value */
-            value: string;
-            /** Unit */
-            unit: string;
-            /**
-             * Result Type
-             * @enum {string}
-             */
-            result_type: "currency" | "percent" | "ratio" | "number";
-            /** Fact Ids */
-            fact_ids: string[];
-            /** Depends On */
-            depends_on?: string[];
-        };
         /** Answer */
         Answer: {
             /** Answer */
@@ -292,6 +285,15 @@ export interface components {
             error: components["schemas"]["Problem"] | null;
             /** Steps */
             steps?: components["schemas"]["Step"][];
+            /**
+             * Narrative Status
+             * @default not_requested
+             */
+            narrative_status?: ("not_requested" | "supported" | "unavailable" | "unverified") | null;
+            /** Narrative Answer */
+            narrative_answer?: string | null;
+            /** Narrative Claims */
+            narrative_claims?: components["schemas"]["NarrativeClaim"][];
         };
         /** Batch */
         Batch: {
@@ -311,7 +313,7 @@ export interface components {
              * Company
              * @default
              */
-            company: string;
+            company?: string;
         };
         /** Cell */
         Cell: {
@@ -325,6 +327,17 @@ export interface components {
             printed_page_number: number | null;
             /** Bbox */
             bbox: number[];
+            /**
+             * Source Kind
+             * @default statement
+             */
+            source_kind?: ("statement" | "footnote") | null;
+            /** Note Number */
+            note_number?: string | null;
+            /** Note Title */
+            note_title?: string | null;
+            /** Subsection Title */
+            subsection_title?: string | null;
             /** Metric Raw */
             metric_raw: string;
             /** Metric Normalized */
@@ -375,6 +388,17 @@ export interface components {
             printed_page_number: number | null;
             /** Bbox */
             bbox: number[];
+            /**
+             * Source Kind
+             * @default statement
+             */
+            source_kind?: ("statement" | "footnote") | null;
+            /** Note Number */
+            note_number?: string | null;
+            /** Note Title */
+            note_title?: string | null;
+            /** Subsection Title */
+            subsection_title?: string | null;
         };
         /** Demo */
         Demo: Record<string, never>;
@@ -390,6 +414,17 @@ export interface components {
             printed_page_number: number | null;
             /** Bbox */
             bbox: number[];
+            /**
+             * Source Kind
+             * @default statement
+             */
+            source_kind?: ("statement" | "footnote") | null;
+            /** Note Number */
+            note_number?: string | null;
+            /** Note Title */
+            note_title?: string | null;
+            /** Subsection Title */
+            subsection_title?: string | null;
             /** Metric Raw */
             metric_raw: string;
             /** Metric Normalized */
@@ -437,6 +472,65 @@ export interface components {
             /** Extraction Confidence */
             extraction_confidence: number;
         };
+        /** DisclosureRef */
+        DisclosureRef: {
+            /** Disclosure Id */
+            disclosure_id: string;
+            /** Document Id */
+            document_id: string;
+            /** Evidence Type */
+            evidence_type: string;
+            /** Source Section */
+            source_section: string;
+            /** Note Number */
+            note_number?: string | null;
+            /** Note Title */
+            note_title?: string | null;
+            /** Subsection Title */
+            subsection_title?: string | null;
+            /** Row Label */
+            row_label?: string | null;
+            /** Col Label */
+            col_label?: string | null;
+            /** Metric Key */
+            metric_key?: string | null;
+            /** Text */
+            text: string;
+            /** Numeric Value */
+            numeric_value?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Scale */
+            scale?: number | null;
+            /** Period */
+            period?: string | null;
+            /** Scope */
+            scope?: string | null;
+            /** Pdf Page Index */
+            pdf_page_index: number;
+            /** Printed Page Number */
+            printed_page_number?: number | null;
+            /** Bbox */
+            bbox: number[];
+        };
+        /** ExprNode */
+        ExprNode: {
+            /**
+             * Kind
+             * @default call
+             * @constant
+             */
+            kind?: "call";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "add" | "subtract" | "multiply" | "divide" | "percent_change" | "cagr" | "average" | "ratio" | "margin";
+            /** Args */
+            args: (components["schemas"]["ExprNode"] | components["schemas"]["LeafRef"])[];
+        };
         /** Footnote */
         Footnote: {
             /** Marker */
@@ -445,11 +539,36 @@ export interface components {
             pdf_page_index?: number | null;
             /** Excerpt */
             excerpt?: string | null;
+            /** Note Title */
+            note_title?: string | null;
+            /** Link Type */
+            link_type?: string | null;
+            /** Disclosure Id */
+            disclosure_id?: string | null;
+            /** Bbox */
+            bbox?: number[] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** LeafRef */
+        LeafRef: {
+            /**
+             * Kind
+             * @default leaf
+             * @constant
+             */
+            kind?: "leaf";
+            /** Metric */
+            metric: string;
+            /** Period */
+            period: string;
+            /** Statement */
+            statement?: ("income" | "balance" | "cash_flow") | null;
+            /** Role */
+            role?: string | null;
         };
         /** Line */
         Line: {
@@ -483,6 +602,38 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** NarrativeClaim */
+        NarrativeClaim: {
+            /** Claim Id */
+            claim_id: string;
+            /**
+             * Claim Type
+             * @enum {string}
+             */
+            claim_type: "management_attribution" | "direct_fact" | "disclosure_summary" | "unverified";
+            /** Text */
+            text: string;
+            /** Quote */
+            quote: string;
+            /** Source Section */
+            source_section: string;
+            /** Note Number */
+            note_number?: string | null;
+            /** Note Title */
+            note_title?: string | null;
+            /** Subsection Title */
+            subsection_title?: string | null;
+            /** Disclosure Id */
+            disclosure_id: string;
+            /** Pdf Page Index */
+            pdf_page_index: number;
+            /** Printed Page Number */
+            printed_page_number?: number | null;
+            /** Bbox */
+            bbox: number[];
+            /** Verified */
+            verified: boolean;
+        };
         /** Number */
         Number: {
             /** Value */
@@ -500,7 +651,7 @@ export interface components {
              */
             representation: "percentage" | "percentage_points" | "base_units" | "fraction" | "number";
             /** Semantic Kind */
-            semantic_kind?: string | null;
+            semantic_kind?: ("monetary" | "percentage" | "percentage_points" | "relative_percentage_change" | "ratio" | "number") | null;
         };
         /** Operand */
         Operand: {
@@ -526,6 +677,17 @@ export interface components {
             statement: string | null;
             /** Section */
             section: string | null;
+            /**
+             * Source Kind
+             * @default statement
+             */
+            source_kind?: ("statement" | "footnote") | null;
+            /** Note Number */
+            note_number?: string | null;
+            /** Note Title */
+            note_title?: string | null;
+            /** Subsection Title */
+            subsection_title?: string | null;
         };
         /** Parsed */
         Parsed: {
@@ -551,8 +713,7 @@ export interface components {
             reason: string | null;
             /** Family */
             family?: string | null;
-            /** Expression */
-            expression?: unknown;
+            expression?: components["schemas"]["ExprNode"] | null;
             /** Definition Note */
             definition_note?: string | null;
         };
@@ -596,6 +757,17 @@ export interface components {
             status: "verified" | "verified_with_caveats" | "insufficient_evidence";
             result: components["schemas"]["Number"] | null;
             error: components["schemas"]["Problem"] | null;
+            /** Steps */
+            steps?: components["schemas"]["Step"][];
+            /**
+             * Narrative Status
+             * @default not_requested
+             */
+            narrative_status?: ("not_requested" | "supported" | "unavailable" | "unverified") | null;
+            /** Narrative Answer */
+            narrative_answer?: string | null;
+            /** Narrative Claims */
+            narrative_claims?: components["schemas"]["NarrativeClaim"][];
             parsed: components["schemas"]["Parsed"];
             /** Trace Id */
             trace_id: string;
@@ -603,8 +775,6 @@ export interface components {
             clarification?: string | null;
             /** Cache Hit */
             cache_hit: boolean;
-            /** Steps */
-            steps?: components["schemas"]["Step"][];
         };
         /** Section */
         Section: {
@@ -643,6 +813,30 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /** Step */
+        Step: {
+            /** Step Id */
+            step_id: string;
+            /** Op */
+            op: string;
+            /** Inputs */
+            inputs: string[];
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Result Type
+             * @enum {string}
+             */
+            result_type: "currency" | "percent" | "ratio" | "number";
+            /** Fact Ids */
+            fact_ids: string[];
+            /** Depends On */
+            depends_on?: string[];
+        };
         /** Summary */
         Summary: {
             /** Form */
@@ -653,7 +847,7 @@ export interface components {
              * Is Sample
              * @default false
              */
-            is_sample: boolean;
+            is_sample?: boolean;
             /** Document Id */
             document_id: string;
             /** Filename */
@@ -872,6 +1066,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Status"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_disclosures_documents__document_id__disclosures_get: {
+        parameters: {
+            query?: {
+                note_number?: string | null;
+                source_section?: string | null;
+                evidence_type?: string | null;
+                period?: string | null;
+            };
+            header: {
+                "X-Session-Id": string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureRef"][];
                 };
             };
             /** @description Not Found */

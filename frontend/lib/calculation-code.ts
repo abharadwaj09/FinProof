@@ -163,16 +163,32 @@ export function calculationCode(answer: Answer): string | null {
       f.metric_normalized && /^[a-z0-9_]+$/.test(f.metric_normalized)
         ? f.metric_normalized
         : null;
-    const periodSlug = /^FY\d{4}$/.test(f.period) ? f.period : null;
+    const periodSlug = /^[A-Za-z0-9_-]{2,20}$/.test(f.period) ? f.period : null;
+    const noteSlug =
+      f.note_number && /^[A-Za-z0-9.]{1,12}$/.test(f.note_number)
+        ? f.note_number
+        : null;
+    const isFootnote =
+      f.source_kind === "footnote" ||
+      (typeof f.fact_id === "string" && f.fact_id.startsWith("d_"));
     const rawPage = f.fact_id ? citationPage.get(f.fact_id) : null;
     const page =
       typeof rawPage === "number" && Number.isInteger(rawPage) && rawPage > 0
         ? rawPage
         : null;
-    const comment =
-      op === "multi_hop" && metricSlug && periodSlug
-        ? `  # ${metricSlug} ${periodSlug}${page ? ` p.${page}` : ""}`
-        : "";
+    let comment = "";
+    if (isFootnote) {
+      const parts = [
+        "footnote",
+        noteSlug ? `Note ${noteSlug}` : null,
+        metricSlug,
+        periodSlug,
+        page ? `p.${page}` : null,
+      ].filter(Boolean);
+      comment = `  # ${parts.join(" ")}`;
+    } else if (op === "multi_hop" && metricSlug && periodSlug) {
+      comment = `  # ${metricSlug} ${periodSlug}${page ? ` p.${page}` : ""}`;
+    }
     factLines.push(`    ${name} = Decimal("${f.value}") * ${f.scale}${comment}`);
   }
 
