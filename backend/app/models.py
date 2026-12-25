@@ -107,6 +107,52 @@ class FactRelation(Base):
     relation: Mapped[str] = mapped_column(primary_key=True)
 
 
+class DisclosureItem(Base):
+    __tablename__ = "disclosure_items"
+    __table_args__ = (
+        sa.CheckConstraint("pdf_page_index >= 0"),
+        sa.CheckConstraint("extraction_confidence BETWEEN 0 AND 1"),
+    )
+    disclosure_id: Mapped[str] = primary_key()
+    document_id: Mapped[str] = mapped_column(
+        sa.ForeignKey("documents.document_id"), index=True
+    )
+    evidence_type: Mapped[str]
+    source_section: Mapped[str]
+    note_number: Mapped[str | None]
+    note_title: Mapped[str | None]
+    subsection_title: Mapped[str | None]
+    table_id: Mapped[str | None]
+    row_label: Mapped[str | None]
+    col_label: Mapped[str | None]
+    metric_key: Mapped[str | None] = mapped_column(index=True)
+    text: Mapped[str]
+    numeric_value: Mapped[Decimal | None] = mapped_column(DecimalString)
+    unit: Mapped[str | None]
+    currency: Mapped[str | None]
+    scale: Mapped[int | None] = mapped_column(sa.BigInteger)
+    period: Mapped[str | None]
+    scope: Mapped[str | None]
+    qualifiers: Mapped[dict | None] = mapped_column(sa.JSON)
+    pdf_page_index: Mapped[int]
+    printed_page_number: Mapped[int | None]
+    bbox: Mapped[list[float]] = mapped_column(sa.JSON)
+    extraction_method: Mapped[str]
+    extraction_confidence: Mapped[float]
+
+
+class FactDisclosureLink(Base):
+    __tablename__ = "fact_disclosure_links"
+    fact_id: Mapped[str] = mapped_column(
+        sa.ForeignKey("facts.fact_id"), primary_key=True
+    )
+    disclosure_id: Mapped[str] = mapped_column(
+        sa.ForeignKey("disclosure_items.disclosure_id"), primary_key=True
+    )
+    link_type: Mapped[str] = mapped_column(primary_key=True)
+    confidence: Mapped[float]
+
+
 class QueryTrace(Base):
     __tablename__ = "query_traces"
     trace_id: Mapped[str] = primary_key()

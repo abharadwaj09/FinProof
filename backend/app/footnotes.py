@@ -22,6 +22,10 @@ class Footnote(BaseModel):
     marker: str
     pdf_page_index: int | None = None
     excerpt: str | None = None
+    note_title: str | None = None
+    link_type: str | None = None
+    disclosure_id: str | None = None
+    bbox: list[float] | None = None
 
 
 def links(label: str, index: int, pages: list[str]) -> list[Footnote]:
