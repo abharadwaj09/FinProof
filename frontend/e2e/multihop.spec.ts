@@ -26,7 +26,9 @@ for (const width of [1280, 375]) {
       await expect(page.getByText("Verified").first()).toBeVisible({
         timeout: 30000,
       });
-      await expect(page.getByText(/1\.88 percentage points/)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /1\.88 percentage points, view source/i }),
+      ).toBeVisible({ timeout: 30000 });
       await expect(page.getByText("Calculation steps (3)")).toBeVisible();
       await expect(page.locator(".calcSteps").getByText(/S1 − S2/).first()).toBeVisible();
 
@@ -47,6 +49,7 @@ for (const width of [1280, 375]) {
       expect(preText).toContain("step_1 = a / b * 100");
       expect(preText).toContain("step_2 = c / d * 100");
       expect(preText).toContain("result = step_1 - step_2");
+      expect(preText).toContain("percentage points");
 
       const href = await page
         .getByRole("link", { name: "Download Python calculation" })
@@ -67,16 +70,43 @@ for (const width of [1280, 375]) {
       await expect(dialog.locator("#detail").getByText("Calculation inputs")).toBeVisible();
       await expect(dialog.locator("#detail").getByText("Intermediate steps")).toBeVisible();
       await expect(dialog.locator("#detail").getByText("S3", { exact: true })).toBeVisible();
+      await expect(dialog.locator("#detail").getByText(/1\.88 pp/)).toBeVisible();
+      await expect(dialog.locator("#detail").getByText(/Exact verified result:/)).toBeVisible();
+
+      // Ask corrected Apple Net Debt question and verify prominent definition + readable currency headline
+      await dialog.getByRole("button", { name: "Close evidence" }).click();
+      await expect(dialog).toBeHidden();
+
+      await page.getByRole("textbox", { name: "Question" }).fill("What was Apple net debt in FY2026?");
+      await page.getByRole("button", { name: "Ask question" }).click();
+      await expect(
+        page.getByRole("button", { name: /USD 43,806 million, view source/i }),
+      ).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText(/commercial paper/i).first()).toBeVisible();
+
+      // Also verify average revenue shows clean scaled presentation
+      await page
+        .getByRole("textbox", { name: "Question" })
+        .fill("What was the average revenue across FY2024, FY2025 and FY2026?");
+      await page.getByRole("button", { name: "Ask question" }).click();
+      await expect(
+        page.getByRole("button", { name: /USD 428,676\.67 million, view source/i }),
+      ).toBeVisible({ timeout: 30000 });
 
       fs.mkdirSync(shotDir, { recursive: true });
       await page.screenshot({
-        path: path.join(shotDir, `multihop-source-${width}-${theme}.png`),
+        path: path.join(shotDir, `multihop-analyst-${width}-${theme}.png`),
       });
 
-      await dialog.getByRole("button", { name: "Close evidence" }).click();
-      await expect(dialog).toBeHidden();
+      // Open source Calculation tab for exact inspection screenshot
+      await page.getByRole("button", { name: /USD 428,676\.67 million, view source/i }).click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("tab", { name: "Calculation" }).click();
+      await expect(
+        dialog.locator("#detail").getByText(/Exact verified result: 428676666666\.6666666666666666666667/),
+      ).toBeVisible();
       await page.screenshot({
-        path: path.join(shotDir, `multihop-analyst-${width}-${theme}.png`),
+        path: path.join(shotDir, `multihop-source-${width}-${theme}.png`),
       });
     });
   }

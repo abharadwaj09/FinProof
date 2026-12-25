@@ -67,9 +67,13 @@ test("Multi-hop Python generation emits intermediate steps and executes to exact
     status: "verified",
     formula: "subtract(margin(f1,f2),margin(f3,f4))",
     parsed: { operation: "multi_hop" },
-    result: { value: "1.88042755926256932890501507135716", representation: "percentage" },
+    result: {
+      value: "1.88042755926256932890501507135716",
+      representation: "percentage_points",
+      unit: "pp",
+    },
     operands: [
-      { fact_id: "f1", value: "233602", scale: 1000000, period: "FY2026", metric_normalized: "gross_profit", metric_raw: "Bad prose" },
+      { fact_id: "f1", value: "233602", scale: 1000000, period: "FY2026", metric_normalized: "gross_profit", metric_raw: 'Bad prose"; import os\n#' },
       { fact_id: "f2", value: "478834", scale: 1000000, period: "FY2026", metric_normalized: "revenue", metric_raw: "Net sales" },
       { fact_id: "f3", value: "195201", scale: 1000000, period: "FY2025", metric_normalized: "gross_profit", metric_raw: "Gross" },
       { fact_id: "f4", value: "416161", scale: 1000000, period: "FY2025", metric_normalized: "revenue", metric_raw: "Net sales" },
@@ -84,16 +88,18 @@ test("Multi-hop Python generation emits intermediate steps and executes to exact
   const code = calculationCode(multihop);
   assert.ok(code);
   assert.ok(!code.includes("Bad prose"));
+  assert.ok(!code.includes("import os"));
   assert.ok(code.includes("step_1 = a / b * 100"));
   assert.ok(code.includes("step_2 = c / d * 100"));
   assert.ok(code.includes("result = step_1 - step_2"));
+  assert.ok(code.includes('print(f"{result:.2f} percentage points")'));
 
   // Average of 3 operands
   const avg = {
     status: "verified",
     formula: "average(f1,f2,f3)",
     parsed: { operation: "multi_hop" },
-    result: { value: "428676666666.6666666666666666666667", representation: "base_units" },
+    result: { value: "428676666666.6666666666666666666667", representation: "base_units", unit: "USD" },
     operands: [
       { fact_id: "f1", value: "391035", scale: 1000000, period: "FY2024", metric_normalized: "revenue" },
       { fact_id: "f2", value: "416161", scale: 1000000, period: "FY2025", metric_normalized: "revenue" },
@@ -108,13 +114,139 @@ test("Multi-hop Python generation emits intermediate steps and executes to exact
   const downloadUri = "data:text/plain;charset=utf-8," + encodeURIComponent(code);
   assert.equal(decodeURIComponent(downloadUri.split(",")[1]), code);
 
-  // Execute generated Python snippets in real Python runtime and verify parity!
+  // Execute generated Python snippets in real Python runtime and verify 34-digit variable parity + stdout!
   const py = findPython();
   assert.ok(py, "Expected Python runtime for parity verification");
-  const out = execFileSync(py, ["-c", code], { encoding: "utf8" }).trim();
-  assert.equal(out, "1.88%");
-  const avgOut = execFileSync(py, ["-c", avgCode], { encoding: "utf8" }).trim();
+  const exactCheck = (script, asserts) =>
+    execFileSync(
+      py,
+      ["-c", script + "\n" + asserts.map((a) => "    " + a).join("\n")],
+      { encoding: "utf8" },
+    ).trim();
+
+  const out = exactCheck(code, [
+    'assert str(step_1) == "48.78559166642301925093038506037583"',
+    'assert str(step_2) == "46.90516410716044992202536998901867"',
+    'assert str(result) == "1.88042755926256932890501507135716"',
+  ]);
+  assert.equal(out, "1.88 percentage points");
+
+  const avgOut = exactCheck(avgCode, [
+    'assert str(result) == "428676666666.6666666666666666666667"',
+  ]);
   assert.equal(avgOut, "428676666666.6666666666666666666667");
+});
+
+test("Exact Python replay parity across CapEx signs, mixed scales, repeated facts, legacy ops and errors", () => {
+  const py = findPython();
+  assert.ok(py, "Expected Python runtime");
+
+  const suite = [
+    {
+      name: "fcf_negative_capex",
+      answer: {
+        status: "verified",
+        formula: "add(f1,f2)",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "USD", representation: "base_units" },
+        operands: [
+          { fact_id: "f1", value: "100", scale: 1000000, period: "FY2026" },
+          { fact_id: "f2", value: "-25", scale: 1000000, period: "FY2026" },
+        ],
+        citations: [],
+      },
+      expected: "75000000",
+    },
+    {
+      name: "fcf_positive_capex",
+      answer: {
+        status: "verified",
+        formula: "subtract(f1,f2)",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "USD", representation: "base_units" },
+        operands: [
+          { fact_id: "f1", value: "100", scale: 1000000, period: "FY2026" },
+          { fact_id: "f2", value: "25", scale: 1000000, period: "FY2026" },
+        ],
+        citations: [],
+      },
+      expected: "75000000",
+    },
+    {
+      name: "mixed_scales_and_repeated_fact",
+      answer: {
+        status: "verified",
+        formula: "ratio(add(f1,f2),f1)",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "ratio", representation: "fraction" },
+        operands: [
+          { fact_id: "f1", value: "2000", scale: 1000, period: "FY2026" },
+          { fact_id: "f2", value: "6", scale: 1000000, period: "FY2026" },
+        ],
+        citations: [],
+      },
+      expected: "4",
+    },
+    {
+      name: "nested_net_debt_4op",
+      answer: {
+        status: "verified",
+        formula: "subtract(add(add(f1,f2),f3),f4)",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "USD", representation: "base_units" },
+        operands: [
+          { fact_id: "f1", value: "9906", scale: 1000000, period: "FY2026" },
+          { fact_id: "f2", value: "68208", scale: 1000000, period: "FY2026" },
+          { fact_id: "f3", value: "1997", scale: 1000000, period: "FY2026" },
+          { fact_id: "f4", value: "36305", scale: 1000000, period: "FY2026" },
+        ],
+        citations: [],
+      },
+      expected: "43806000000",
+    },
+    {
+      name: "legacy_cagr",
+      answer: {
+        status: "verified",
+        parsed: { operation: "cagr" },
+        result: { unit: "%", representation: "percentage" },
+        operands: [
+          { fact_id: "f1", value: "100", scale: 1000000, period: "FY2024" },
+          { fact_id: "f2", value: "121", scale: 1000000, period: "FY2026" },
+        ],
+        citations: [],
+      },
+      expectedExact: "10.00000000000000000000000000000000",
+      expected: "10.00%",
+    },
+  ];
+
+  for (const item of suite) {
+    const script = calculationCode(item.answer);
+    assert.ok(script, `${item.name} failed codegen`);
+    const stdout = execFileSync(
+      py,
+      item.expectedExact
+        ? ["-c", `${script}\n    assert str(result) == "${item.expectedExact}"`]
+        : ["-c", script],
+      { encoding: "utf8" },
+    ).trim();
+    assert.equal(stdout, item.expected, `${item.name} parity mismatch`);
+  }
+
+  // Zero-denominator must fail at execution cleanly (and is blocked by backend verification)
+  const zeroDiv = calculationCode({
+    status: "verified",
+    formula: "ratio(f1,f2)",
+    parsed: { operation: "multi_hop" },
+    result: { unit: "ratio", representation: "fraction" },
+    operands: [
+      { fact_id: "f1", value: "100", scale: 1, period: "FY2026" },
+      { fact_id: "f2", value: "0", scale: 1, period: "FY2026" },
+    ],
+    citations: [],
+  });
+  assert.throws(() => execFileSync(py, ["-c", zeroDiv], { stdio: "pipe" }));
 });
 
 test("No code for refusals or unsafe operands", () => {
