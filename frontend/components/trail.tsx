@@ -6,7 +6,7 @@ import Viewer from "./viewer";
 const tabs = ["Evidence", "Calculation", "Verification"] as const;
 type Evidence = Pick<
   Answer,
-  "operands" | "citations" | "checks" | "formula" | "answer"
+  "operands" | "citations" | "checks" | "formula" | "answer" | "steps"
 > & {
   parsed: Pick<Answer["parsed"], "operation">;
 };
@@ -37,7 +37,27 @@ function baseAmount(item: Answer["operands"][number]) {
     (decimal ? "." + digits.slice(position) : "")
   );
 }
+export function formatStepValue(value: string, unit: string, type: string) {
+  if (type === "percent") {
+    const n = Number(value);
+    return Number.isFinite(n) ? `${n.toFixed(2)}%` : `${value}%`;
+  }
+  if (type === "currency") {
+    const [whole, decimal = ""] = value.split(".");
+    if (/^-?\d+$/.test(whole) && /^[0-9]*$/.test(decimal)) {
+      const formatted =
+        BigInt(whole).toLocaleString("en-US") +
+        (decimal ? "." + decimal.slice(0, 4) : "");
+      return unit ? `${formatted} ${unit}` : formatted;
+    }
+  }
+  return unit && unit !== "ratio" ? `${value} ${unit}` : value;
+}
+
 export function formula(a: Evidence) {
+  if (a.steps && a.steps.length > 0 && (a.parsed.operation === "multi_hop" || a.operands.length > 2)) {
+    return a.steps.at(-1)!.label;
+  }
   const [x, y] = a.operands.map((op) => name(op) + " (" + op.period + ")");
   switch (a.parsed.operation) {
     case "margin":
@@ -245,7 +265,7 @@ export function Trail({
           </>
         ) : active === 1 ? (
           <>
-            <strong>{a.formula ? "Calculation steps" : "Direct lookup"}</strong>
+            <strong>{a.formula ? "Calculation inputs" : "Direct lookup"}</strong>
             <ol>
               {a.operands.map((item) => (
                 <li key={item.fact_id}>
@@ -257,6 +277,22 @@ export function Trail({
               ))}
             </ol>
             <div className="inputs">{chips(a, choose, selection)}</div>
+            {a.steps && a.steps.length > 0 && (
+              <>
+                <strong>Intermediate steps</strong>
+                <ol className="calcSteps">
+                  {a.steps.map((step) => (
+                    <li key={step.step_id}>
+                      <span className="stepId">{step.step_id.toUpperCase()}</span>{" "}
+                      <span>{step.label}</span> ={" "}
+                      <strong>
+                        {formatStepValue(step.value, step.unit, step.result_type)}
+                      </strong>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
             {a.formula && <p>{formula(a)}</p>}
             <p>{a.answer.replace(" (percentage)", "")}</p>
           </>
