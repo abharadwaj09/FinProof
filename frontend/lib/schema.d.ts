@@ -498,7 +498,9 @@ export interface components {
              * Representation
              * @enum {string}
              */
-            representation: "percentage" | "base_units" | "fraction" | "number";
+            representation: "percentage" | "percentage_points" | "base_units" | "fraction" | "number";
+            /** Semantic Kind */
+            semantic_kind?: string | null;
         };
         /** Operand */
         Operand: {

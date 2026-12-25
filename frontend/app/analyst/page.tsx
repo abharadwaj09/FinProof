@@ -15,7 +15,13 @@ import { calculationCode } from "@/lib/calculation-code";
 import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
 import { EmptyState, StatusBadge } from "@/components/evidence";
-import { Source, formatStepValue, name, type Selection } from "@/components/trail";
+import {
+  Source,
+  dominantMonetaryScale,
+  formatStepValue,
+  name,
+  type Selection,
+} from "@/components/trail";
 const Suggestions = createContext<string[]>([]);
 type Entry = { question: string; answer: Answer };
 
@@ -102,7 +108,12 @@ function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
                   <span className="stepId">{step.step_id.toUpperCase()}</span>{" "}
                   <span>{step.label}</span> ={" "}
                   <strong className="tabular-nums">
-                    {formatStepValue(step.value, step.unit, step.result_type)}
+                    {formatStepValue(
+                      step.value,
+                      step.unit,
+                      step.result_type,
+                      dominantMonetaryScale(a.operands),
+                    )}
                   </strong>
                 </li>
               ))}
@@ -219,7 +230,10 @@ function Response({
               </summary>
               <p className="sub my-2">
                 Inputs follow the source buttons in order. Output unit is{" "}
-                {a.result?.unit}.
+                {a.result?.unit === "pp"
+                  ? "percentage points (pp)"
+                  : a.result?.unit}
+                .
               </p>
               <pre
                 className="max-w-full overflow-x-auto bg-muted p-3"

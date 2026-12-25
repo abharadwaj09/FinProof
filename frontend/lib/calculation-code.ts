@@ -164,7 +164,11 @@ export function calculationCode(answer: Answer): string | null {
         ? f.metric_normalized
         : null;
     const periodSlug = /^FY\d{4}$/.test(f.period) ? f.period : null;
-    const page = f.fact_id ? citationPage.get(f.fact_id) : null;
+    const rawPage = f.fact_id ? citationPage.get(f.fact_id) : null;
+    const page =
+      typeof rawPage === "number" && Number.isInteger(rawPage) && rawPage > 0
+        ? rawPage
+        : null;
     const comment =
       op === "multi_hop" && metricSlug && periodSlug
         ? `  # ${metricSlug} ${periodSlug}${page ? ` p.${page}` : ""}`
@@ -225,11 +229,16 @@ export function calculationCode(answer: Answer): string | null {
     }
   }
 
+  const isPercentagePoints =
+    answer.result.representation === "percentage_points" ||
+    answer.result.unit === "pp";
   lines.push(
     `    result = ${expression}`,
-    answer.result.representation === "percentage"
-      ? '    print(f"{result:.2f}%")'
-      : "    print(result)",
+    isPercentagePoints
+      ? '    print(f"{result:.2f} percentage points")'
+      : answer.result.representation === "percentage"
+        ? '    print(f"{result:.2f}%")'
+        : "    print(result)",
   );
   return lines.join("\n");
 }
