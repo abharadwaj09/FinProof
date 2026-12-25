@@ -103,6 +103,36 @@ def _requested_note(question: str) -> str | None:
     return None
 
 
+def _dedup_same_cell(items: list[DisclosureItem]) -> list[DisclosureItem]:
+    """Collapse only genuine duplicate extractions of the exact same PDF cell."""
+    seen: set[tuple] = set()
+    unique: list[DisclosureItem] = []
+    for i in items:
+        key = (
+            i.document_id,
+            i.pdf_page_index,
+            tuple(round(float(c), 1) for c in (i.bbox or [])),
+            i.period,
+            i.numeric_value,
+        )
+        if key not in seen:
+            seen.add(key)
+            unique.append(i)
+    return unique
+
+
+def _context_key(i: DisclosureItem) -> tuple:
+    return (
+        i.note_number,
+        (i.table_id or ""),
+        (i.row_label or "").strip().lower(),
+        (i.subsection_title or "").strip().lower(),
+        i.period,
+        i.currency,
+        i.scale,
+    )
+
+
 def _pick_unique_disclosure(
     items: list[DisclosureItem],
     metric_key: str,
@@ -110,7 +140,7 @@ def _pick_unique_disclosure(
     note_number: str | None = None,
     query: str = "",
 ) -> tuple[DisclosureItem | None, str | None]:
-    cands = [
+    raw_cands = [
         i
         for i in items
         if i.evidence_type == "footnote_table_cell"
@@ -119,21 +149,22 @@ def _pick_unique_disclosure(
         and i.period == period
         and (note_number is None or i.note_number == note_number)
     ]
+    cands = _dedup_same_cell(raw_cands)
     if not cands:
         return (
             None,
             f"No matching disclosure figure for {metric_key.replace('_', ' ')} in {period}.",
         )
     if len(cands) > 1:
-        distinct_vals = {i.numeric_value for i in cands}
-        if len(distinct_vals) > 1:
+        distinct_contexts = {_context_key(i) for i in cands}
+        if len(distinct_contexts) > 1:
             q_toks = set(normalize(query).split())
             scores = [
                 len(
                     q_toks
                     & set(
                         normalize(
-                            (i.row_label or "") + " " + (i.subsection_title or "")
+                            f"{i.row_label or ''} {i.subsection_title or ''} note {i.note_number or ''} {i.note_title or ''}"
                         ).split()
                     )
                 )
@@ -143,10 +174,11 @@ def _pick_unique_disclosure(
             winners = [
                 i for i, sc in zip(cands, scores, strict=True) if sc == top_score
             ]
-            if len({w.numeric_value for w in winners}) > 1 or top_score == 0:
+            # Refuse whenever multiple distinct contexts tie — even if numeric values are identical!
+            if len({_context_key(w) for w in winners}) > 1 or top_score == 0:
                 return (
                     None,
-                    "Several conflicting footnote cells match; specify the exact line item.",
+                    "Several footnote cells match in different contexts; specify the exact line item or note.",
                 )
             return winners[0], None
         ranked = retrieve_disclosures(

@@ -1511,3 +1511,84 @@ def test_combined_narrative_failure_preserves_verified_numeric(client, tmp_path)
     assert res["status"] == "verified"
     assert Decimal(res["result"]["value"]) == Decimal(400000)
     assert res["narrative_status"] == "unavailable"
+
+
+def test_p16b_premerge_safeguards_basis_and_identical_value_ambiguity():
+    """Phase 16C Section 2.1 & 2.2:
+    - Unspecified accounting basis never counts as compatible across documents/companies.
+    - Different source cells with IDENTICAL numeric values refuse as ambiguous rather than equating,
+      while genuine same-cell duplicates dedupe cleanly.
+    """
+    from app.verification.checks import valid_scope
+
+    # 2.1 Unspecified accounting basis rejected across documents
+    f_gaap = _make_fact("F1", "revenue", "FY2026", Decimal(100), company="Alpha Inc.")
+    f_gaap.reporting_basis = "US GAAP"
+    d_unspec = FootnoteFactProxy(
+        _make_disclosure_cell(
+            "d_u", "iphone_revenue", "FY2026", Decimal(50), note_number="2"
+        ),
+        "Beta Inc.",
+    )
+    d_unspec.document_id = "doc-beta"
+    assert not valid_scope("ratio", [f_gaap, d_unspec])
+
+    # 2.2 Identical numeric values across distinct cells refuse, genuine same-cell duplicates resolve
+    c1 = _make_disclosure_cell(
+        "d_id1",
+        "iphone_revenue",
+        "FY2026",
+        Decimal(500),
+        note_number="2",
+        page_idx=2,
+        bbox=[100.0, 120.0, 140.0, 132.0],
+        row_label="iPhone Domestic",
+    )
+    c2_diff_row_same_val = _make_disclosure_cell(
+        "d_id2",
+        "iphone_revenue",
+        "FY2026",
+        Decimal(500),
+        note_number="2",
+        page_idx=2,
+        bbox=[100.0, 160.0, 140.0, 172.0],
+        row_label="iPhone International",
+    )
+    c1_exact_dup = _make_disclosure_cell(
+        "d_id1_dup",
+        "iphone_revenue",
+        "FY2026",
+        Decimal(500),
+        note_number="2",
+        page_idx=2,
+        bbox=[100.0, 120.0, 140.0, 132.0],
+        row_label="iPhone Domestic",
+    )
+    f_usd = _make_fact("F_REV", "revenue", "FY2026", Decimal(1000))
+
+    # Ambiguous even though numeric_value == 500 in both cells!
+    plan_ambig = plan_disclosure(
+        "What were iPhone net sales in Note 2 in FY2026?",
+        "Test Corp",
+        [f_usd],
+        [c1, c2_diff_row_same_val],
+    )
+    assert plan_ambig.mode == "refusal"
+    assert not disclosure_question_check(
+        "What were iPhone net sales in Note 2 in FY2026?",
+        "Test Corp",
+        [f_usd],
+        [c1, c2_diff_row_same_val],
+        ["d_id1"],
+        None,
+    ).passed
+
+    # Genuine same-cell duplicate (identical page & bbox) resolves cleanly!
+    plan_dup = plan_disclosure(
+        "What were iPhone net sales in Note 2 in FY2026?",
+        "Test Corp",
+        [f_usd],
+        [c1, c1_exact_dup],
+    )
+    assert plan_dup.mode == "numeric"
+    assert plan_dup.ids == ("d_id1",)

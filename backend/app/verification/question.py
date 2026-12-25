@@ -556,7 +556,7 @@ def disclosure_question_check(
                 "The disclosure calculation operands do not match the evidence list."
             )
 
-    # Disambiguation check across duplicate conflicting footnote cells
+    # Disambiguation check across distinct footnote cells (even when numeric values are identical)
     q_toks = set(text.split())
     for f in facts:
         if getattr(f, "source_kind", "statement") != "footnote":
@@ -564,7 +564,7 @@ def disclosure_question_check(
         f_metric = getattr(f, "metric_normalized", None)
         f_period = getattr(f, "period", None)
         f_note = getattr(f, "note_number", None)
-        peers = [
+        raw_peers = [
             d
             for d in disclosure_items
             if d.evidence_type == "footnote_table_cell"
@@ -574,25 +574,60 @@ def disclosure_question_check(
             and (note_req is None or d.note_number == note_req)
             and (note_req is not None or d.note_number == f_note)
         ]
-        if len({p.numeric_value for p in peers}) > 1:
+        # Collapse only genuine duplicate extractions of the exact same PDF cell
+        seen_cells: set[tuple] = set()
+        peers = []
+        for d in raw_peers:
+            cell_sig = (
+                d.document_id,
+                d.pdf_page_index,
+                tuple(round(float(c), 1) for c in (d.bbox or [])),
+                d.period,
+                d.numeric_value,
+            )
+            if cell_sig not in seen_cells:
+                seen_cells.add(cell_sig)
+                peers.append(d)
+        distinct_contexts = {
+            (
+                p.note_number,
+                p.table_id or "",
+                (p.row_label or "").strip().lower(),
+                (p.subsection_title or "").strip().lower(),
+            )
+            for p in peers
+        }
+        if len(distinct_contexts) > 1:
 
-            def _tok_score(row_lbl: str | None, sub_lbl: str | None) -> int:
+            def _tok_score(
+                row_lbl: str | None,
+                sub_lbl: str | None,
+                note_num: str | None,
+                note_t: str | None,
+            ) -> int:
                 return len(
                     q_toks
-                    & set(normalize((row_lbl or "") + " " + (sub_lbl or "")).split())
+                    & set(
+                        normalize(
+                            f"{row_lbl or ''} {sub_lbl or ''} note {note_num or ''} {note_t or ''}"
+                        ).split()
+                    )
                 )
 
             f_score = _tok_score(
-                getattr(f, "row_label", None), getattr(f, "subsection_title", None)
+                getattr(f, "row_label", None),
+                getattr(f, "subsection_title", None),
+                getattr(f, "note_number", None),
+                getattr(f, "note_title", None),
             )
             max_peer = max(
-                _tok_score(p.row_label, p.subsection_title)
+                _tok_score(p.row_label, p.subsection_title, p.note_number, p.note_title)
                 for p in peers
                 if p.disclosure_id != f.fact_id
             )
             if f_score <= max_peer:
                 return failed(
-                    "Ambiguous duplicate footnote values require exact line disambiguation."
+                    "Ambiguous multiple footnote cells require exact line or note disambiguation."
                 )
 
     # Guard against double-counting a total row alongside component rows

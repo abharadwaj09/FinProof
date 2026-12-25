@@ -551,16 +551,26 @@ def valid_period(op, rows, child_calls=False, compatible_children=False):
 
 
 def valid_scope(op, rows, child_calls=False, compatible_children=False):
+    multi_doc = len({f.document_id for f in rows}) > 1
     if (
-        len({(f.document_id, f.company, f.scope, f.restated) for f in rows}) != 1
-        or len(
-            {
-                f.reporting_basis
-                for f in rows
-                if f.reporting_basis not in {"unspecified", "disclosed"}
-            }
+        not multi_doc
+        and len({(f.document_id, f.company, f.scope, f.restated) for f in rows}) != 1
+    ):
+        return False
+    # Never treat 'unspecified' / 'disclosed' as affirmative accounting-basis compatibility
+    # when comparing across distinct documents/companies; single-document basis is homogeneous.
+    known_bases = {
+        f.reporting_basis
+        for f in rows
+        if f.reporting_basis not in {"unspecified", "disclosed", None, ""}
+    }
+    if len(known_bases) > 1:
+        return False
+    if multi_doc and (
+        len(known_bases) != 1
+        or any(
+            f.reporting_basis in {"unspecified", "disclosed", None, ""} for f in rows
         )
-        > 1
     ):
         return False
     if any(not f.scope or not f.statement for f in rows):
