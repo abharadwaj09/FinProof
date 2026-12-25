@@ -16,17 +16,26 @@ from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
+from .disclosures import FootnoteFactProxy, ensure_disclosures_indexed
 from .documents import DB, Problem, SessionID, owned, readable
 from .footnotes import Footnote, links
 from .metrics import normalize, taxonomy
-from .models import Document, Fact, QueryTrace
+from .models import (
+    DisclosureItem,
+    Document,
+    Fact,
+    FactDisclosureLink,
+    QueryTrace,
+)
+from .narrative import build_narrative_response
 from .pipeline import UploadError, session_key
+from .question_parser.disclosure_plan import plan_disclosure
 from .question_parser.llm import LLMParser, configuration
 from .question_parser.rules import LATEST, Catalog, Parsed
 from .resolution import resolve
 from .storage import pdf_source
 from .verification.checks import Check, verify_lookup
-from .verification.question import question_check
+from .verification.question import disclosure_question_check, question_check
 
 TAXONOMY_VERSION = sha256(repr(taxonomy).encode()).hexdigest()
 PARSER_VERSION = "ask-v4"
@@ -73,7 +82,52 @@ def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
     if not fact:
         raise UploadError(404, "not_found", "Fact not found.")
     doc = db.get(Document, fact.document_id)
+    if (
+        doc is not None
+        and doc.status == "ready"
+        and doc.disclosure_status in {None, "pending"}
+    ):
+        ensure_disclosures_indexed(db, doc)
     notes = links(fact.metric_raw, fact.pdf_page_index, doc.page_text or [])
+    linked_rows = db.execute(
+        select(FactDisclosureLink, DisclosureItem)
+        .join(
+            DisclosureItem,
+            FactDisclosureLink.disclosure_id == DisclosureItem.disclosure_id,
+        )
+        .where(
+            FactDisclosureLink.fact_id == fact_id,
+            DisclosureItem.document_id == fact.document_id,
+        )
+        .order_by(DisclosureItem.pdf_page_index, DisclosureItem.disclosure_id)
+    ).all()
+    by_note: dict[str, tuple[FactDisclosureLink, DisclosureItem]] = {}
+    for lnk, item in linked_rows:
+        key = f"Note {item.note_number}" if item.note_number else item.disclosure_id
+        by_note.setdefault(key, (lnk, item))
+    for note in notes:
+        if note.marker in by_note:
+            lnk, item = by_note.pop(note.marker)
+            note.note_title = item.note_title
+            note.link_type = lnk.link_type
+            note.disclosure_id = item.disclosure_id
+            note.bbox = item.bbox
+            if note.pdf_page_index is None:
+                note.pdf_page_index = item.pdf_page_index
+            if not note.excerpt:
+                note.excerpt = item.text[:260]
+    for marker, (lnk, item) in by_note.items():
+        notes.append(
+            Footnote(
+                marker=marker,
+                pdf_page_index=item.pdf_page_index,
+                excerpt=item.text[:260],
+                note_title=item.note_title,
+                link_type=lnk.link_type,
+                disclosure_id=item.disclosure_id,
+                bbox=item.bbox,
+            )
+        )
     return Detail.model_validate(
         {**vars(fact), "value": str(fact.value), "footnotes": notes}
     )
@@ -397,6 +451,32 @@ def clean(text):
     return text
 
 
+def _disclosure_sentence(d_plan, data, company: str) -> str:
+    raw_res = data["result"]
+    res = raw_res.model_dump() if hasattr(raw_res, "model_dump") else raw_res
+    ops = [o.model_dump() if hasattr(o, "model_dump") else o for o in data["operands"]]
+    if res["result_type"] == "currency":
+        value = _format_multihop_currency(res["value"], res["unit"], ops)
+    elif res["result_type"] == "ratio":
+        value = _format_multihop_ratio(res["value"])
+    elif res["unit"] == "pp" or res.get("representation") == "percentage_points":
+        value = f"{Decimal(res['value']):.2f} percentage points"
+    else:
+        value = f"{Decimal(res['value']):.2f}%"
+    clean_note = d_plan.definition_note.rstrip(".") if d_plan.definition_note else ""
+    if d_plan.family == "reconciliation":
+        disc = Decimal(res["value"])
+        if disc == 0:
+            return f"{company}'s {d_plan.label} was {value} (reconciles with zero discrepancy). {clean_note}.".strip()
+        return f"Reconciliation found a non-zero discrepancy for {d_plan.label} of {value}. {clean_note}.".strip()
+    note_tag = (
+        f" ({clean_note})"
+        if clean_note and clean_note.lower() not in d_plan.label.lower()
+        else ""
+    )
+    return f"{d_plan.label}{note_tag} was {value}."
+
+
 @router.post("/ask", responses={409: {"model": Problem}})
 def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Response:
     start = monotonic()
@@ -404,6 +484,8 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     question = clean(body.question)
     if doc.status != "ready":
         raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+    if doc.disclosure_status in {None, "pending"}:
+        ensure_disclosures_indexed(db, doc)
     rows = list(
         db.scalars(
             select(Fact)
@@ -411,19 +493,229 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             .order_by(Fact.fact_id)
         )
     )
+    disclosure_rows = list(
+        db.scalars(
+            select(DisclosureItem)
+            .where(DisclosureItem.document_id == doc.document_id)
+            .order_by(DisclosureItem.pdf_page_index, DisclosureItem.disclosure_id)
+        )
+    )
+
+    if any(f.currency == "INR" for f in rows) and re.search(
+        r"\b(?:usd|dollars?)\b", normalize(question)
+    ):
+        inr_refusal = "The filing reports rupees. Currency conversion is unavailable."
+        resp = Response(
+            answer=inr_refusal,
+            formula=None,
+            operands=[],
+            citations=[],
+            checks=[],
+            result=None,
+            error=None,
+            status="insufficient_evidence",
+            steps=[],
+            parsed=Parsed(
+                intent="unsupported",
+                metrics=[],
+                periods=[],
+                operation="lookup",
+                entity=None,
+                needs_clarification=False,
+                reason=inr_refusal,
+            ),
+            trace_id=str(uuid4()),
+            clarification=inr_refusal,
+            cache_hit=False,
+        )
+        db.commit()
+        return resp
+
+    d_plan = plan_disclosure(question, doc.company, rows, disclosure_rows)
+
+    if d_plan.mode == "narrative_only":
+        narrative = build_narrative_response(
+            question, doc, disclosure_rows, pdf_source(doc.document_id)
+        )
+        nar_ok = narrative.narrative_status == "supported"
+        nar_citations = [
+            Citation(
+                document_id=doc.document_id,
+                fact_id=c.disclosure_id,
+                pdf_page_index=c.pdf_page_index,
+                printed_page_number=c.printed_page_number,
+                bbox=c.bbox,
+                source_kind="footnote" if c.note_number else "statement",
+                note_number=c.note_number,
+                note_title=c.note_title,
+                subsection_title=c.subsection_title,
+            )
+            for c in narrative.narrative_claims
+            if c.verified
+        ]
+        nar_checks = [
+            Check(
+                "narrative_source",
+                nar_ok,
+                "All narrative excerpts verified verbatim against source PDF."
+                if nar_ok
+                else (narrative.narrative_answer or "No verified narrative found."),
+            )
+        ]
+        parsed_nar = Parsed(
+            intent="lookup" if nar_ok else "unsupported",
+            metrics=[],
+            periods=list(d_plan.periods),
+            operation="lookup",
+            entity=None,
+            needs_clarification=False,
+            reason=None if nar_ok else narrative.narrative_answer,
+            definition_note="Grounded narrative disclosure",
+        )
+        resp = Response(
+            answer=narrative.narrative_answer
+            or "No verified narrative disclosure was found for this question.",
+            formula=None,
+            operands=[],
+            citations=nar_citations,
+            checks=nar_checks,
+            status="verified" if nar_ok else "insufficient_evidence",
+            result=None,
+            error=None,
+            steps=[],
+            narrative_status=narrative.narrative_status,
+            narrative_answer=narrative.narrative_answer,
+            narrative_claims=narrative.narrative_claims,
+            parsed=parsed_nar,
+            trace_id=str(uuid4()),
+            clarification=None if nar_ok else narrative.narrative_answer,
+            cache_hit=False,
+        )
+        db.add(
+            QueryTrace(
+                trace_id=resp.trace_id,
+                document_id=doc.document_id,
+                question=question,
+                result={"narrative_only": True, "status": resp.status},
+            )
+        )
+        db.commit()
+        return resp
+
+    if d_plan.mode == "refusal":
+        ref = d_plan.clarification or "Insufficient disclosure evidence."
+        parsed_ref = Parsed(
+            intent="unsupported",
+            metrics=[],
+            periods=list(d_plan.periods),
+            operation="lookup",
+            entity=None,
+            needs_clarification=False,
+            reason=ref,
+        )
+        resp = Response(
+            answer=ref,
+            formula=None,
+            operands=[],
+            citations=[],
+            checks=[],
+            status="insufficient_evidence",
+            result=None,
+            error=None,
+            steps=[],
+            parsed=parsed_ref,
+            trace_id=str(uuid4()),
+            clarification=ref,
+            cache_hit=False,
+        )
+        db.commit()
+        return resp
+
+    if d_plan.mode == "numeric":
+        match = disclosure_question_check(
+            question, doc.company, rows, disclosure_rows, d_plan.ids, d_plan.formula
+        )
+        refusal = None if match.passed else match.detail
+        if refusal:
+            data = {
+                "answer": refusal,
+                "formula": None,
+                "operands": [],
+                "citations": [],
+                "checks": [match],
+                "result": None,
+                "error": None,
+                "status": "insufficient_evidence",
+                "steps": [],
+            }
+        elif d_plan.formula:
+            data = run_program(
+                Program(document_id=doc.document_id, program=d_plan.formula), doc, db
+            ).model_dump()
+        else:
+            item = next(d for d in disclosure_rows if d.disclosure_id == d_plan.ids[0])
+            data = lookup(FootnoteFactProxy(item, doc.company))
+        if match.passed:
+            for i, check in enumerate(data["checks"]):
+                if isinstance(check, dict):
+                    check = Check(**check)
+                if check.name == "scope" and check.passed:
+                    data["checks"][i] = Check(
+                        "scope", True, f"{check.detail} {match.detail}"
+                    )
+        if data["result"]:
+            data["answer"] = _disclosure_sentence(d_plan, data, doc.company)
+        parsed_disc = Parsed(
+            intent="lookup" if d_plan.operation == "lookup" else "calculation",
+            metrics=list(d_plan.metrics)[:8],
+            periods=list(d_plan.periods)[:8],
+            operation=d_plan.operation,
+            entity=None,
+            needs_clarification=False,
+            reason=refusal,
+            family=d_plan.family,
+            definition_note=d_plan.definition_note,
+        )
+        resp = Response(
+            **data,
+            parsed=parsed_disc,
+            trace_id=str(uuid4()),
+            clarification=refusal,
+            cache_hit=False,
+        )
+        db.add(
+            QueryTrace(
+                trace_id=resp.trace_id,
+                document_id=doc.document_id,
+                question=question,
+                result={
+                    "disclosure_family": d_plan.family,
+                    "program": resp.formula,
+                    "status": resp.status,
+                },
+            )
+        )
+        db.commit()
+        return resp
+
+    quant_question = (
+        d_plan.quant_question
+        if d_plan.mode == "combined" and d_plan.quant_question
+        else question
+    )
     parsed, plan, trace = request.app.state.plan_cache.get_plan(
-        doc, question, rows, session_key(session_id)
+        doc, quant_question, rows, session_key(session_id)
     )
     match = (
         None
         if plan.clarification
-        else question_check(question, doc.company, rows, plan.ids, plan.formula)
+        else question_check(quant_question, doc.company, rows, plan.ids, plan.formula)
     )
     refusal = plan.clarification or (
         match.detail if match and not match.passed else None
     )
     if any(f.currency == "INR" for f in rows) and re.search(
-        r"\b(?:usd|dollars?)\b", normalize(question)
+        r"\b(?:usd|dollars?)\b", normalize(quant_question)
     ):
         refusal = "The filing reports rupees. Currency conversion is unavailable."
     if not rows:
@@ -459,11 +751,23 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                 )
     if data["result"]:
         data["answer"] = explain_outflow(
-            sentence(parsed, data, question, plan.definition_note),
-            question,
+            sentence(parsed, data, quant_question, plan.definition_note),
+            quant_question,
             parsed.operation,
             [f for f in rows if f.fact_id in plan.ids],
         )
+
+    if d_plan.mode == "combined" and data.get("status") != "insufficient_evidence":
+        narrative_bundle = build_narrative_response(
+            question,
+            doc,
+            disclosure_rows,
+            pdf_source(doc.document_id),
+            quant_topic=" ".join(m.replace("_", " ") for m in parsed.metrics),
+        )
+        data["narrative_status"] = narrative_bundle.narrative_status
+        data["narrative_answer"] = narrative_bundle.narrative_answer
+        data["narrative_claims"] = narrative_bundle.narrative_claims
     response = Response(
         **data,
         parsed=parsed,

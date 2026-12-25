@@ -20,6 +20,7 @@ import {
   dominantMonetaryScale,
   formatStepValue,
   name,
+  operandSourceTag,
   type Selection,
 } from "@/components/trail";
 const Suggestions = createContext<string[]>([]);
@@ -93,11 +94,18 @@ function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
     return (
       <div className="working multiHopWorking">
         <div className="workingOperands">
-          {chips.map((chip, index) => (
-            <span key={a.operands[index].fact_id} className="operandTag">
-              {name(a.operands[index])} ({a.operands[index].period}): {chip}
-            </span>
-          ))}
+          {chips.map((chip, index) => {
+            const operand = a.operands[index];
+            const tag = operandSourceTag(operand);
+            return (
+              <span key={operand.fact_id} className="operandTag">
+                {tag !== "Statement" && (
+                  <span className="sourceTag">{tag}</span>
+                )}{" "}
+                {name(operand)} ({operand.period}): {chip}
+              </span>
+            );
+          })}
         </div>
         {steps.length > 0 && (
           <details className="stepsDisclosure" open={steps.length > 1}>
@@ -148,6 +156,11 @@ function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
         </>
       ) : (
         <>
+          {a.operands[0].source_kind === "footnote" && (
+            <span className="sourceTag">
+              {operandSourceTag(a.operands[0])}{" "}
+            </span>
+          )}
           {a.operands[0].metric_raw} · {x}
         </>
       )}
@@ -175,6 +188,11 @@ function Response({
   const years = a.clarification?.startsWith("Which period")
     ? a.clarification.match(/FY\d{4}/g)
     : [];
+  const narrativeStatus = a.narrative_status ?? "not_requested";
+  const narrativeClaims = a.narrative_claims ?? [];
+  const showNarrativeSection = narrativeStatus !== "not_requested";
+  const isPureNarrative =
+    a.operands.length === 0 && narrativeClaims.length > 0;
   return (
     <article className="reply">
       <div className="byline">
@@ -255,6 +273,7 @@ function Response({
           )}
         </>
       ) : (
+        !isPureNarrative &&
         !years?.length &&
         starters.length > 0 && (
           <div className="suggestions">
@@ -267,6 +286,55 @@ function Response({
             ))}
           </div>
         )
+      )}
+      {showNarrativeSection && (
+        <section
+          className="narrativeBox"
+          aria-label="Narrative disclosure"
+        >
+          <div className="narrativeHeader">
+            <strong>Narrative disclosure</strong>
+            <span className="sourceTag">
+              {narrativeStatus === "supported"
+                ? "Source-backed narrative"
+                : narrativeStatus === "unavailable"
+                  ? "No disclosure found"
+                  : "Unverified disclosure"}
+            </span>
+          </div>
+          {narrativeClaims.length > 0 ? (
+            <ul className="narrativeClaims">
+              {narrativeClaims.map((claim) => (
+                <li key={claim.claim_id} className="narrativeClaim">
+                  <div className="narrativeMeta">
+                    <span>
+                      {claim.note_title ||
+                        claim.subsection_title ||
+                        claim.source_section.toUpperCase()}
+                      {claim.subsection_title && claim.note_title
+                        ? ` · ${claim.subsection_title}`
+                        : ""}
+                    </span>
+                    <button
+                      className="inspect"
+                      onClick={() =>
+                        choose({ answer: a, index: 0, narrative: claim })
+                      }
+                    >
+                      {claim.printed_page_number != null
+                        ? `p.${claim.printed_page_number}`
+                        : `PDF p.${claim.pdf_page_index + 1}`}{" "}
+                      · Inspect passage →
+                    </button>
+                  </div>
+                  <blockquote>“{claim.quote}”</blockquote>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            a.narrative_answer && <p className="sub">{a.narrative_answer}</p>
+          )}
+        </section>
       )}
     </article>
   );

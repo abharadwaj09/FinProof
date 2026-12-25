@@ -450,3 +450,454 @@ def question_check(question, company, rows, ids, formula):
     return Check(
         "scope", True, "Company, statement, metric and period match the question."
     )
+
+
+def _flatten_disclosure_add(node: Call | str) -> list[str] | None:
+    if isinstance(node, str):
+        return [node]
+    if node.op != "add" or len(node.args) != 2:
+        return None
+    left = _flatten_disclosure_add(node.args[0])
+    right = _flatten_disclosure_add(node.args[1])
+    if left is None or right is None:
+        return None
+    return [*left, *right]
+
+
+def disclosure_question_check(
+    question: str,
+    company: str,
+    rows: list,
+    disclosure_items: list,
+    ids: tuple[str, ...] | list[str],
+    formula: str | None,
+) -> Check:
+    """Independently verify combined statement/footnote/reconciliation plans without calling the planner."""
+    from app.disclosures import FootnoteFactProxy
+    from app.question_parser.disclosure_plan import (
+        _FOOTNOTE_METRICS,
+        _extract_periods,
+        _requested_note,
+    )
+
+    def failed(detail: str) -> Check:
+        return Check("scope", False, detail)
+
+    if not ids:
+        return failed("The requested disclosure evidence is missing.")
+    facts_by_id: dict[str, object] = {row.fact_id: row for row in rows}
+    for d in disclosure_items:
+        facts_by_id[d.disclosure_id] = FootnoteFactProxy(d, company)
+
+    facts = [facts_by_id.get(i) for i in ids]
+    if any(f is None for f in facts):
+        return failed(
+            "One or more referenced footnote or statement operands are missing."
+        )
+
+    issuer = company or getattr(facts[0], "company", "")
+    prob = scope_problem(question, issuer)
+    if prob and "The requested company does not match" in prob:
+        return failed(prob)
+    if any(
+        not company_names(issuer).intersection(company_names(getattr(f, "company", "")))
+        for f in facts
+    ):
+        return failed("The selected facts belong to another company.")
+
+    # Reject company-level disclosures mislabeled as consolidated on a company-only filing
+    stmt_scopes = {getattr(r, "scope", None) for r in rows if getattr(r, "scope", None)}
+    if (
+        stmt_scopes
+        and "consolidated" not in stmt_scopes
+        and any(getattr(f, "scope", None) == "consolidated" for f in facts)
+    ):
+        return failed(
+            "Footnote operand claims consolidated scope on a company-only filing."
+        )
+
+    text = normalize(question)
+    if "consolidated" in text.split() and any(
+        getattr(f, "scope", None) != "consolidated" for f in facts
+    ):
+        return failed("The selected reporting scope does not match the question.")
+
+    excl_err = unsupported_exclusion_or_inclusion_error(
+        text, [getattr(f, "metric_normalized", None) or "" for f in facts]
+    )
+    if excl_err:
+        return failed(excl_err)
+
+    note_req = _requested_note(question)
+    if note_req:
+        fn_notes = {
+            getattr(f, "note_number", None)
+            for f in facts
+            if getattr(f, "source_kind", "statement") == "footnote"
+        }
+        if not fn_notes or any(n != note_req for n in fn_notes):
+            return failed(
+                f"Selected evidence does not belong to requested Note {note_req}."
+            )
+
+    tree: Call | None = None
+    if formula is not None:
+        try:
+            tree = parse(formula, calculation_depth())
+        except ProgramError as exc:
+            return failed(str(exc))
+        raw_refs = tree.references()
+        if len(raw_refs) != len(set(raw_refs)):
+            return failed(
+                "The calculation contains unintended duplicate operand references."
+            )
+        if list(ids) != list(dict.fromkeys(raw_refs)):
+            return failed(
+                "The disclosure calculation operands do not match the evidence list."
+            )
+
+    # Disambiguation check across distinct footnote cells (even when numeric values are identical)
+    q_toks = set(text.split())
+    for f in facts:
+        if getattr(f, "source_kind", "statement") != "footnote":
+            continue
+        f_metric = getattr(f, "metric_normalized", None)
+        f_period = getattr(f, "period", None)
+        f_note = getattr(f, "note_number", None)
+        raw_peers = [
+            d
+            for d in disclosure_items
+            if d.evidence_type == "footnote_table_cell"
+            and d.numeric_value is not None
+            and d.metric_key == f_metric
+            and d.period == f_period
+            and (note_req is None or d.note_number == note_req)
+            and (note_req is not None or d.note_number == f_note)
+        ]
+        # Collapse only genuine duplicate extractions of the exact same PDF cell
+        seen_cells: set[tuple] = set()
+        peers = []
+        for d in raw_peers:
+            cell_sig = (
+                d.document_id,
+                d.pdf_page_index,
+                tuple(round(float(c), 1) for c in (d.bbox or [])),
+                d.period,
+                d.numeric_value,
+            )
+            if cell_sig not in seen_cells:
+                seen_cells.add(cell_sig)
+                peers.append(d)
+        distinct_contexts = {
+            (
+                p.note_number,
+                p.table_id or "",
+                (p.row_label or "").strip().lower(),
+                (p.subsection_title or "").strip().lower(),
+            )
+            for p in peers
+        }
+        if len(distinct_contexts) > 1:
+
+            def _tok_score(
+                row_lbl: str | None,
+                sub_lbl: str | None,
+                note_num: str | None,
+                note_t: str | None,
+            ) -> int:
+                return len(
+                    q_toks
+                    & set(
+                        normalize(
+                            f"{row_lbl or ''} {sub_lbl or ''} note {note_num or ''} {note_t or ''}"
+                        ).split()
+                    )
+                )
+
+            f_score = _tok_score(
+                getattr(f, "row_label", None),
+                getattr(f, "subsection_title", None),
+                getattr(f, "note_number", None),
+                getattr(f, "note_title", None),
+            )
+            max_peer = max(
+                _tok_score(p.row_label, p.subsection_title, p.note_number, p.note_title)
+                for p in peers
+                if p.disclosure_id != f.fact_id
+            )
+            if f_score <= max_peer:
+                return failed(
+                    "Ambiguous multiple footnote cells require exact line or note disambiguation."
+                )
+
+    # Guard against double-counting a total row alongside component rows
+    row_labels_low = [
+        (getattr(f, "row_label", None) or getattr(f, "metric_raw", "")).strip().lower()
+        for f in facts
+    ]
+    if (
+        any(re.match(r"^total\b", lbl) for lbl in row_labels_low)
+        and len(facts) > 1
+        and not re.search(r"\breconcil", text)
+        and len({getattr(f, "period", None) for f in facts}) == 1
+        and tree
+        and tree.op == "add"
+    ):
+        return failed(
+            "Cannot combine a total row with component rows in an additive calculation."
+        )
+
+    periods = _extract_periods(question)
+    matched_metrics = [key for pat, key, _lbl in _FOOTNOTE_METRICS if pat.search(text)]
+
+    # 1. Maturity schedule range sum
+    if re.search(r"\bmaturit(?:y|ies)\b", text) and re.search(
+        r"\b(?:sum|total|combined)\b", text
+    ):
+        span = re.search(
+            r"\b(?:from|between)\s+(20\d\d)\s+(?:to|and|through)\s+(20\d\d)\b", text
+        )
+        if not span or tree is None:
+            return failed(
+                "Maturity range calculation does not match a supported ascending range."
+            )
+        y0, y1 = int(span.group(1)), int(span.group(2))
+        if y1 < y0 or (y1 - y0) > 6:
+            return failed("Maturity range is invalid or exceeds 6 years.")
+        expected_yrs = [str(y) for y in range(y0, y1 + 1)]
+        flat = _flatten_disclosure_add(tree)
+        if (
+            flat is None
+            or len(flat) != len(expected_yrs)
+            or len(facts) != len(expected_yrs)
+        ):
+            return failed(
+                "Maturity schedule calculation is missing intermediate buckets or contains extra operands."
+            )
+        if {getattr(f, "metric_normalized", None) for f in facts} != {
+            f"debt_maturity_{y}" for y in expected_yrs
+        }:
+            return failed(
+                "Maturity bucket metrics do not match the requested year range."
+            )
+        if len({getattr(f, "note_number", None) for f in facts}) != 1:
+            return failed(
+                "Maturity buckets must come from a single debt note schedule."
+            )
+        return Check(
+            "scope",
+            True,
+            "Company, note, maturity buckets, and additive formula match the question.",
+        )
+
+    # 2. Disclosed component reconciliation vs primary statement total
+    if re.search(r"\breconcil(?:e|ing|iation)\b", text):
+        if len(periods) != 1 or tree is None or tree.op != "subtract":
+            return failed(
+                "Reconciliation requires a single period and primary minus component subtraction."
+            )
+        p = periods[0]
+        primary_arg, comp_arg = tree.args
+        if not isinstance(primary_arg, str):
+            return failed(
+                "Reconciliation left operand must be the primary statement total."
+            )
+        primary = facts_by_id.get(primary_arg)
+        comp_ids = _flatten_disclosure_add(comp_arg)
+        if primary is None or comp_ids is None or len(comp_ids) < 2:
+            return failed(
+                "Reconciliation requires summing at least two disclosed components."
+            )
+        if (
+            getattr(primary, "source_kind", "statement") != "statement"
+            or getattr(primary, "period", None) != p
+        ):
+            return failed(
+                "Reconciliation primary total does not match the statement period."
+            )
+        comps = [facts_by_id.get(cid) for cid in comp_ids]
+        if any(
+            c is None
+            or getattr(c, "source_kind", "statement") != "footnote"
+            or getattr(c, "period", None) != p
+            for c in comps
+        ):
+            return failed(
+                "Reconciliation components must come from footnote disclosures for the requested period."
+            )
+        if re.search(r"\b(?:net sales|revenue)\b", text):
+            if getattr(primary, "metric_normalized", None) not in {
+                "revenue",
+                "net_sales_excluding_other_income",
+            }:
+                return failed(
+                    "Reconciliation primary operand must be revenue/net sales."
+                )
+            allowed_rev = {
+                "iphone_revenue",
+                "mac_revenue",
+                "ipad_revenue",
+                "wearables_revenue",
+                "services_revenue",
+            }
+            if not all(
+                getattr(c, "metric_normalized", None) in allowed_rev for c in comps
+            ):
+                return failed(
+                    "Revenue reconciliation includes invalid component metrics."
+                )
+        elif re.search(r"\binventor", text):
+            if getattr(primary, "metric_normalized", None) != "inventory":
+                return failed("Reconciliation primary operand must be inventories.")
+            if any(
+                re.match(
+                    r"^total\b",
+                    (getattr(c, "row_label", None) or "").strip().lower(),
+                )
+                for c in comps
+            ):
+                return failed("Reconciliation components must not include total rows.")
+        else:
+            return failed("Unsupported reconciliation target.")
+        return Check(
+            "scope",
+            True,
+            "Reconciliation primary total, footnote components, and period match the question.",
+        )
+
+    # 3. Statement + Footnote Percentage Share
+    if (
+        len(periods) == 1
+        and matched_metrics
+        and re.search(r"\b(?:percent(?:age)?|share)\b", text)
+    ):
+        p = periods[0]
+        if (
+            tree is None
+            or tree.op != "margin"
+            or not isinstance(tree.args[0], str)
+            or not isinstance(tree.args[1], str)
+        ):
+            return failed(
+                "Component share must divide the footnote component by the requested total."
+            )
+        num = facts_by_id.get(tree.args[0])
+        den = facts_by_id.get(tree.args[1])
+        if (
+            num is None
+            or den is None
+            or getattr(num, "source_kind", "statement") != "footnote"
+            or getattr(num, "metric_normalized", None) != matched_metrics[0]
+            or getattr(num, "period", None) != p
+            or getattr(den, "period", None) != p
+        ):
+            return failed(
+                "Component share numerator/denominator or period does not match the question."
+            )
+        fn_key = matched_metrics[0]
+        den_m = getattr(den, "metric_normalized", None)
+        if fn_key.endswith("_revenue") and den_m not in {
+            "revenue",
+            "net_sales_excluding_other_income",
+        }:
+            return failed("Revenue share denominator must be total revenue/net sales.")
+        if fn_key.endswith("_inventory") and den_m != "inventory":
+            return failed("Inventory share denominator must be total inventories.")
+        if fn_key == "pretax_income_foreign" and den_m not in {
+            "pretax_income",
+            "income_before_income_taxes",
+        }:
+            return failed(
+                "Foreign pretax share denominator must be total income before income taxes."
+            )
+        return Check(
+            "scope",
+            True,
+            "Component share numerator, denominator, note, and period match the question.",
+        )
+
+    # 4. Two-period comparison / difference
+    if (
+        len(matched_metrics) == 1
+        and len(periods) == 2
+        and re.search(
+            r"\b(?:change|difference|minus|increase|decrease|vs|compared|between|from)\b",
+            text,
+        )
+    ):
+        p_left, p_right = ordered_comparison_periods(text, periods)
+        if (
+            tree is None
+            or tree.op != "subtract"
+            or not isinstance(tree.args[0], str)
+            or not isinstance(tree.args[1], str)
+        ):
+            return failed(
+                "Inter-year comparison must subtract the two period operands."
+            )
+        left = facts_by_id.get(tree.args[0])
+        right = facts_by_id.get(tree.args[1])
+        if (
+            left is None
+            or right is None
+            or getattr(left, "metric_normalized", None) != matched_metrics[0]
+            or getattr(right, "metric_normalized", None) != matched_metrics[0]
+            or getattr(left, "period", None) != p_left
+            or getattr(right, "period", None) != p_right
+        ):
+            return failed(
+                "Comparison operands do not match the requested metric or direction."
+            )
+        return Check(
+            "scope",
+            True,
+            "Comparison metric, period direction, and note match the question.",
+        )
+
+    # 5. Component sum
+    if (
+        len(matched_metrics) >= 2
+        and len(periods) == 1
+        and re.search(r"\b(?:plus|sum|combined|total|and)\b", text)
+    ):
+        p = periods[0]
+        flat = _flatten_disclosure_add(tree) if tree else None
+        if flat is None or len(flat) != len(matched_metrics):
+            return failed(
+                "Component sum must add all requested components without omission or extras."
+            )
+        picked = [facts_by_id.get(fid) for fid in flat]
+        if any(x is None or getattr(x, "period", None) != p for x in picked) or {
+            getattr(x, "metric_normalized", None) for x in picked
+        } != set(matched_metrics):
+            return failed(
+                "Component sum operands do not match the exact requested components and period."
+            )
+        return Check(
+            "scope",
+            True,
+            "Component sum operands, subtotal semantics, and period match the question.",
+        )
+
+    # 6. Single footnote lookup
+    if (
+        len(matched_metrics) == 1
+        and len(periods) == 1
+        and formula is None
+        and len(facts) == 1
+    ):
+        f = facts[0]
+        if (
+            getattr(f, "source_kind", "statement") == "footnote"
+            and getattr(f, "metric_normalized", None) == matched_metrics[0]
+            and getattr(f, "period", None) == periods[0]
+        ):
+            return Check(
+                "scope",
+                True,
+                "Company, note, metric, and period match the disclosure lookup.",
+            )
+
+    return failed(
+        "The disclosure calculation or operands do not match an independently verified question family."
+    )

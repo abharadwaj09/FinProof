@@ -9,8 +9,10 @@ from sqlalchemy import select
 from .calculation_engine import evaluator
 from .calculation_engine.parser import Call, ProgramError, parse
 from .config import calculation_depth
+from .disclosures import FootnoteFactProxy
 from .documents import DB, Problem, SessionID, owned
-from .models import Document, Fact
+from .models import DisclosureItem, Document, Fact
+from .narrative import NarrativeClaim, NarrativeStatus
 from .pipeline import UploadError
 from .storage import pdf_source
 from .verification.checks import Check, Sources, read_sources, status, verify
@@ -33,6 +35,10 @@ class Operand(BaseModel):
     fact_type: str
     statement: str | None
     section: str | None
+    source_kind: Literal["statement", "footnote"] | None = "statement"
+    note_number: str | None = None
+    note_title: str | None = None
+    subsection_title: str | None = None
 
 
 class Citation(BaseModel):
@@ -41,6 +47,10 @@ class Citation(BaseModel):
     pdf_page_index: int
     printed_page_number: int | None
     bbox: list[float]
+    source_kind: Literal["statement", "footnote"] | None = "statement"
+    note_number: str | None = None
+    note_title: str | None = None
+    subsection_title: str | None = None
 
 
 class Number(BaseModel):
@@ -85,6 +95,9 @@ class Answer(BaseModel):
     result: Number | None
     error: Problem | None
     steps: list[Step] = Field(default_factory=list)
+    narrative_status: NarrativeStatus | None = "not_requested"
+    narrative_answer: str | None = None
+    narrative_claims: list[NarrativeClaim] = Field(default_factory=list)
 
 
 router = APIRouter(tags=["Calculations"])
@@ -112,7 +125,7 @@ def run_program(body: Program, document: Document, db: DB) -> Answer:
 
 
 def load_facts(document, db, keys):
-    return {
+    out: dict[str, Fact | FootnoteFactProxy] = {
         f.fact_id: f
         for f in db.scalars(
             select(Fact).where(
@@ -120,6 +133,18 @@ def load_facts(document, db, keys):
             )
         )
     }
+    missing_keys = set(keys) - set(out)
+    if missing_keys:
+        for item in db.scalars(
+            select(DisclosureItem).where(
+                DisclosureItem.document_id == document.document_id,
+                DisclosureItem.disclosure_id.in_(missing_keys),
+                DisclosureItem.evidence_type == "footnote_table_cell",
+                DisclosureItem.numeric_value.is_not(None),
+            )
+        ):
+            out[item.disclosure_id] = FootnoteFactProxy(item, document.company)
+    return out
 
 
 def _step_label(

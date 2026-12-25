@@ -59,6 +59,7 @@ for (_, label), metric in aliases.items():
 NAMES.update(
     {
         "sales": "revenue",
+        "income tax provision": "income_tax",
         "shareholders equity": "equity",
         "stockholders equity": "equity",
         "research and development": "research_and_development",

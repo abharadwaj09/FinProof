@@ -1,6 +1,11 @@
 import { useMemo, useEffect, useRef, useState } from "react";
 import { CheckCircle2, XCircle, X, FileText } from "lucide-react";
-import { footnotes, type Answer, type Doc } from "@/lib/api";
+import {
+  footnotes,
+  type Answer,
+  type Doc,
+  type NarrativeClaim,
+} from "@/lib/api";
 import { NumberChip } from "./evidence";
 import Viewer from "./viewer";
 const tabs = ["Evidence", "Calculation", "Verification"] as const;
@@ -10,12 +15,22 @@ type Evidence = Pick<
 > & {
   parsed: Pick<Answer["parsed"], "operation">;
   result?: Answer["result"];
+  narrative_status?: Answer["narrative_status"];
+  narrative_answer?: Answer["narrative_answer"];
+  narrative_claims?: Answer["narrative_claims"];
 };
 export type Selection = {
   answer: Evidence;
   index: number;
   calculation?: boolean;
+  narrative?: NarrativeClaim;
 };
+export function operandSourceTag(op: Answer["operands"][number]) {
+  if (op.source_kind === "footnote" || op.fact_id.startsWith("d_")) {
+    return op.note_number ? `Note ${op.note_number}` : "Footnote";
+  }
+  return "Statement";
+}
 export function name(op: Answer["operands"][number]) {
   return (op.metric_normalized || op.metric_raw)
     .replaceAll("_", " ")
@@ -154,11 +169,16 @@ export function chips(
     <NumberChip
       key={op.fact_id}
       className="chip"
-      aria-pressed={active?.answer === a && active.index === index}
+      aria-pressed={active?.answer === a && active.index === index && !active?.narrative}
       onClick={() => onSelect({ answer: a, index })}
     >
       {op.raw_text}
-      <span>{op.period}</span>
+      <span>
+        {op.period}
+        {op.source_kind === "footnote" || op.fact_id.startsWith("d_")
+          ? ` · ${operandSourceTag(op)}`
+          : ""}
+      </span>
     </NumberChip>
   ));
 }
@@ -177,9 +197,12 @@ function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
       });
     return () => controller.abort();
   }, [id]);
+  const hasLinkedDisclosure = !!notes?.some(
+    (n) => n.link_type === "disclosure_item" || n.note_title,
+  );
   return (
     <section aria-label="Footnotes">
-      <strong>Footnotes · limited</strong>
+      <strong>{hasLinkedDisclosure ? "Linked footnotes" : "Footnotes · limited"}</strong>
       {notes === null ? (
         <p>Could not load footnotes. Reopen the source to retry.</p>
       ) : !notes ? (
@@ -187,14 +210,15 @@ function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
       ) : !notes.length ? (
         <p>No footnote found</p>
       ) : (
-        notes.map(({ marker, excerpt, pdf_page_index: index }) =>
+        notes.map(({ marker, excerpt, pdf_page_index: index, note_title }) =>
           index == null || !excerpt ? (
             <p key={marker}>{marker} · no footnote found</p>
           ) : (
-            <div key={marker}>
+            <div key={`${marker}-${index}-${note_title ?? ""}`}>
               <button className="inspect" onClick={() => go(index + 1)}>
                 {marker} · PDF page {index + 1} →
               </button>
+              {note_title && <p className="sub">{note_title}</p>}
               <p className="sub">{excerpt}</p>
             </div>
           ),
@@ -217,12 +241,30 @@ export function Trail({
 }) {
   const a = selection?.answer,
     index = selection?.index ?? 0,
-    op = a?.operands[index];
+    op = selection?.narrative ? undefined : a?.operands[index],
+    narrative =
+      selection?.narrative ??
+      (!op && a?.narrative_claims?.length ? a.narrative_claims[0] : undefined);
   // A second click on the same chip must recenter after manual navigation.
   const cite = useMemo(() => {
+    if (narrative) {
+      return {
+        document_id: doc.document_id,
+        fact_id: narrative.disclosure_id,
+        pdf_page_index: narrative.pdf_page_index,
+        printed_page_number: narrative.printed_page_number ?? null,
+        bbox: narrative.bbox,
+        source_kind: "footnote" as const,
+      };
+    }
     const cell = selection?.answer.citations[selection.index];
     return cell ? { ...cell } : undefined;
-  }, [selection]);
+  }, [selection, narrative, doc.document_id]);
+  const firstStatementIndex = a
+    ? a.operands.findIndex(
+        (item) => item.source_kind !== "footnote" && !item.fact_id.startsWith("d_"),
+      )
+    : -1;
   const [jump, setJump] = useState<{ selection?: Selection; page: number }>();
   const target = jump?.selection === selection ? jump : undefined;
   const [tab, setTab] = useState<{ selection?: Selection; index: number }>();
@@ -273,19 +315,61 @@ export function Trail({
         ))}
       </div>
       <section
-        key={active + "-" + op?.fact_id}
+        key={`${active}-${op?.fact_id ?? narrative?.disclosure_id ?? "none"}`}
         id="detail"
         tabIndex={0}
         role="tabpanel"
         aria-labelledby={"tab" + active}
       >
-        {!op || !a || !cite ? (
+        {!a || !cite || (!op && !narrative) ? (
           <p className="sub">
             Select a figure in an answer to inspect its source.
           </p>
-        ) : active === 0 ? (
+        ) : active === 0 && narrative ? (
           <>
             <p className="factTitle">
+              <span className="sourceTag">
+                {narrative.claim_type.replaceAll("_", " ")}
+              </span>{" "}
+              {narrative.note_title ||
+                narrative.subsection_title ||
+                narrative.source_section.toUpperCase()}
+            </p>
+            <p>{narrative.quote}</p>
+            <p className="sub">
+              {narrative.subsection_title
+                ? `${narrative.subsection_title} · `
+                : ""}
+              {narrative.printed_page_number != null
+                ? "Printed page " + narrative.printed_page_number
+                : "PDF page " + (narrative.pdf_page_index + 1)}{" "}
+              ·{" "}
+              {narrative.verified
+                ? "Verified verbatim against PDF span"
+                : "Span unverified"}
+            </p>
+            {firstStatementIndex >= 0 && (
+              <button
+                className="inspect"
+                onClick={() =>
+                  choose({ answer: a, index: firstStatementIndex })
+                }
+              >
+                Return to originating statement →
+              </button>
+            )}
+            <button
+              className="inspect"
+              onClick={() => setTab({ selection, index: 2 })}
+            >
+              {a.checks.filter((c) => c.passed).length} of {a.checks.length}{" "}
+              checks passed →
+            </button>
+          </>
+        ) : active === 0 && op ? (
+          <>
+            <p className="factTitle">
+              <span className="sourceTag">{operandSourceTag(op)}</span>{" "}
               {name(op)} · {op.period}
             </p>
             <p>
@@ -302,17 +386,30 @@ export function Trail({
                   )[op.scale]}
             </p>
             <p className="sub">
-              {{
-                balance: "Balance sheet",
-                income: "Income statement",
-                cash_flow: "Cash flow statement",
-              }[op.statement ?? ""] ?? op.statement}{" "}
+              {op.source_kind === "footnote" || op.fact_id.startsWith("d_")
+                ? `${op.note_title || "Note disclosure"}${op.subsection_title ? ` · ${op.subsection_title}` : ""}`
+                : ({
+                    balance: "Balance sheet",
+                    income: "Income statement",
+                    cash_flow: "Cash flow statement",
+                  }[op.statement ?? ""] ?? op.statement)}{" "}
               ·{" "}
               {cite.printed_page_number != null
                 ? "Printed page " + cite.printed_page_number
                 : "PDF page " + (cite.pdf_page_index + 1)}{" "}
               · Raw text “{op.raw_text}”
             </p>
+            {(op.source_kind === "footnote" || op.fact_id.startsWith("d_")) &&
+              firstStatementIndex >= 0 && (
+                <button
+                  className="inspect"
+                  onClick={() =>
+                    choose({ answer: a, index: firstStatementIndex })
+                  }
+                >
+                  Return to originating statement →
+                </button>
+              )}
             <button
               className="inspect"
               onClick={() => setTab({ selection, index: 2 })}
@@ -340,6 +437,7 @@ export function Trail({
             <ol>
               {a.operands.map((item) => (
                 <li key={item.fact_id}>
+                  <span className="sourceTag">{operandSourceTag(item)}</span>{" "}
                   {name(item)} · {item.period} · {item.raw_text} ×{" "}
                   {item.scale.toLocaleString("en-US")} = {baseAmount(item)}{" "}
                   {item.currency}
@@ -383,7 +481,10 @@ export function Trail({
         ) : (
           <>
             <p className="sub">
-              Answer checks · {name(op)} · {op.period}
+              Answer checks ·{" "}
+              {op
+                ? `${name(op)} · ${op.period}`
+                : narrative?.note_title || narrative?.source_section.toUpperCase()}
             </p>
             {a.checks.map((c) => (
               <div className="check" key={c.name}>

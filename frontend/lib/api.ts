@@ -166,6 +166,8 @@ export async function ask(
 export type Cell = Schemas["Cell"];
 export type LineItem = Schemas["Line"];
 export type Calculation = Schemas["Answer"];
+export type NarrativeClaim = Schemas["NarrativeClaim"];
+export type DisclosureRef = Schemas["DisclosureRef"];
 export type Filing = {
   data: Schemas["Statements"];
   results: Calculation[];
@@ -226,6 +228,20 @@ export async function benchmark(run = false): Promise<BenchmarkRun[]> {
         body: "{}",
       })
     : await request("/benchmark/results");
+  return response.json();
+}
+
+export async function disclosures(
+  id: string,
+  signal: AbortSignal,
+  note?: string,
+): Promise<DisclosureRef[]> {
+  if (mock) return [];
+  const q = note ? "?note=" + encodeURIComponent(note) : "";
+  const response = await request(
+    "/documents/" + encodeURIComponent(id) + "/disclosures" + q,
+    { signal },
+  );
   return response.json();
 }
 
