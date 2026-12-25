@@ -77,6 +77,10 @@ def supplement(question, text, baseline):
             }
             if len(desired) > 1 or (not desired and len(scales) > 1 and op != "growth"):
                 continue
+            # A bare dollar amount may inherit a missing caption. Never infer
+            # the filing scale from the question or a neighboring amount.
+            if 1 in scales and (desired or len(scales) > 1):
+                continue
             divisor = next(iter(desired), 1 if op == "growth" else sources[0].scale)
             if sources[0].unit != "USD" and desired:
                 continue

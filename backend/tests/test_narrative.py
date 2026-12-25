@@ -83,3 +83,11 @@ def test_no_overrides_and_no_outside_hits():
     assert (
         supplement("Interest expense growth from 2020 to 2021?", [TEXT], BASE) == BASE
     )
+
+
+def test_missing_caption_is_not_a_scale():
+    q = "Total debt for 2021 and 2022 in millions?"
+    text = "Debt was $20 and $30 for 2021 and 2022, respectively."
+    assert supplement(q, [text], BASE) == BASE
+    mixed = "Debt was $20 in 2021 and $30 million in 2022."
+    assert supplement("Debt growth from 2021 to 2022?", [mixed], BASE) == BASE
