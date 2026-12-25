@@ -157,10 +157,21 @@ def _split_sentences(paragraph: str) -> list[str]:
     ]
 
 
+def _is_complete_quote(quote: str) -> bool:
+    s = quote.strip()
+    if len(s) < 20:
+        return False
+    if s.endswith((",", ";", ":", "$", "-", "–", "—", "(")):
+        return False
+    return bool(re.search(r'[.!?]["”\')]?$', s))
+
+
 def _pick_grounded_excerpt(
     item: DisclosureItem, focus_query: str
 ) -> tuple[str, ClaimType]:
     sentences = _split_sentences(item.text) or [item.text]
+    complete = [s for s in sentences if _is_complete_quote(s)]
+    pool_sents = complete or sentences
     q_terms = set(tokenize(focus_query))
     years = set(re.findall(r"(?:fy\s*)?(20\d\d)", focus_query, re.IGNORECASE))
 
@@ -177,23 +188,28 @@ def _pick_grounded_excerpt(
         return sc
 
     ranked = sorted(
-        range(len(sentences)),
-        key=lambda i: score_sent(i, sentences[i]),
+        range(len(pool_sents)),
+        key=lambda i: score_sent(i, pool_sents[i]),
         reverse=True,
     )
     best_i = ranked[0]
-    # Keep a contiguous span of up to 2 sentences so quote always matches verbatim page text.
+    # Keep a contiguous span of up to 2 complete sentences so quote always matches verbatim page text.
     start_i = best_i
     end_i = best_i + 1
-    if end_i < len(sentences) and len(sentences[best_i]) + len(sentences[end_i]) < 420:
+    if (
+        end_i < len(pool_sents)
+        and _is_complete_quote(pool_sents[end_i])
+        and len(pool_sents[best_i]) + len(pool_sents[end_i]) < 420
+    ):
         end_i += 1
     elif (
         start_i > 0
-        and len(sentences[start_i - 1]) + len(sentences[best_i]) < 420
-        and score_sent(start_i - 1, sentences[start_i - 1]) > 0
+        and _is_complete_quote(pool_sents[start_i - 1])
+        and len(pool_sents[start_i - 1]) + len(pool_sents[best_i]) < 420
+        and score_sent(start_i - 1, pool_sents[start_i - 1]) > 0
     ):
         start_i -= 1
-    quote = " ".join(sentences[start_i:end_i])
+    quote = " ".join(pool_sents[start_i:end_i])
     if item.evidence_type == "legal_regulatory_narrative" or requests_legal_regulatory(
         focus_query
     ):
@@ -215,7 +231,8 @@ def _is_relevant_narrative(
     """Reject irrelevant, prior-year-only, future/hypothetical, risk, or caption blocks."""
     low = quote.lower().strip()
     if (
-        low.endswith(":")
+        not _is_complete_quote(quote)
+        or low.endswith(":")
         or "were as follows" in low
         or "consisted of the following" in low
         or re.search(r'\{"override"\s*:|\bnote to assistant\b', low)
@@ -374,13 +391,17 @@ def build_narrative_response(
         and not _INJECTION_RE.search(item.text)
     ]
     focus = f"{quant_topic or ''} {question}".strip()
+    from app.question_parser.llm import expand_query_terms_with_llm
+
+    extra_terms = expand_query_terms_with_llm(question)
+    search_focus = f"{focus} {' '.join(extra_terms)}".strip() if extra_terms else focus
     note_hint = None
     if m := re.search(r"\bnote\s+(\d+(?:\.\d+){0,2})\b", question, re.IGNORECASE):
         note_hint = m.group(1)
 
     ranked_wide = retrieve_disclosures(
         narratives,
-        focus,
+        search_focus,
         note_number=note_hint,
         limit=48,
     )
@@ -482,6 +503,23 @@ def build_narrative_response(
         if item.source_section == "mda" and not item.text.rstrip().endswith(":"):
             adj_score += 0.5
         selected.append((item, adj_score))
+    if is_legal_q:
+        legal_selected = [
+            (it, sc)
+            for it, sc in selected
+            if it.evidence_type == "legal_regulatory_narrative"
+            or it.source_section == "legal_regulatory"
+        ]
+        if legal_selected:
+            selected = legal_selected
+        elif re.search(r"\bitem\s+\d+[a-z]?\b", question, re.IGNORECASE):
+            item_m = re.search(r"\b(item\s+\d+[a-z]?)\b", question, re.IGNORECASE)
+            item_lbl = item_m.group(1).lower() if item_m else ""
+            selected = [
+                (it, sc)
+                for it, sc in selected
+                if item_lbl in (it.text + " " + (it.subsection_title or "")).lower()
+            ]
     selected.sort(key=lambda pair: pair[1], reverse=True)
 
     if not selected:
