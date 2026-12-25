@@ -241,6 +241,21 @@ function Response({
           {a.compatibility_notes.join(" ")}
         </p>
       )}
+      {a.restatement_notices &&
+        a.restatement_notices.filter(
+          (n) => !(a.compatibility_notes ?? []).includes(n),
+        ).length > 0 && (
+          <p className="compatNote sub" role="note">
+            {a.restatement_notices
+              .filter((n) => !(a.compatibility_notes ?? []).includes(n))
+              .join(" ")}
+          </p>
+        )}
+      {a.legal_disclaimer && (
+        <p className="compatNote sub" role="note">
+          {a.legal_disclaimer}
+        </p>
+      )}
       {years?.map((year) => (
         <button
           className="year"
@@ -322,11 +337,15 @@ function Response({
                 <li key={claim.claim_id} className="narrativeClaim">
                   <div className="narrativeMeta">
                     <span>
+                      {claim.section_id ? `${claim.section_id} · ` : ""}
                       {claim.note_title ||
                         claim.subsection_title ||
                         claim.source_section.toUpperCase()}
                       {claim.subsection_title && claim.note_title
                         ? ` · ${claim.subsection_title}`
+                        : ""}
+                      {claim.legal_qualifiers && claim.legal_qualifiers.length > 0
+                        ? ` · qualifiers: ${claim.legal_qualifiers.join(", ")}`
                         : ""}
                     </span>
                     <button

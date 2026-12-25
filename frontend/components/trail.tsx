@@ -26,10 +26,13 @@ export type Selection = {
   narrative?: NarrativeClaim;
 };
 export function operandSourceTag(op: Answer["operands"][number]) {
-  if (op.source_kind === "footnote" || op.fact_id.startsWith("d_")) {
-    return op.note_number ? `Note ${op.note_number}` : "Footnote";
-  }
-  return "Statement";
+  const base =
+    op.source_kind === "footnote" || op.fact_id.startsWith("d_")
+      ? op.note_number
+        ? `Note ${op.note_number}`
+        : "Footnote"
+      : "Statement";
+  return op.restated ? `${base} · Restated` : base;
 }
 export function name(op: Answer["operands"][number]) {
   return (op.metric_normalized || op.metric_raw)
@@ -257,6 +260,8 @@ export function Trail({
         printed_page_number: narrative.printed_page_number ?? null,
         bbox: narrative.bbox,
         source_kind: "footnote" as const,
+        section_id: narrative.section_id ?? null,
+        restated: narrative.claim_type === "restatement",
       };
     }
     const cell = selection?.answer.citations[selection.index];
@@ -359,6 +364,7 @@ export function Trail({
               <span className="sourceTag">
                 {narrative.claim_type.replaceAll("_", " ")}
               </span>{" "}
+              {narrative.section_id ? `${narrative.section_id} · ` : ""}
               {narrative.note_title ||
                 narrative.subsection_title ||
                 narrative.source_section.toUpperCase()}
