@@ -33,7 +33,8 @@ _COMBINED_SPLIT = re.compile(
 
 _INJECTION_RE = re.compile(
     r"\b(?:ignore\s+(?:all\s+|previous\s+)?instructions?|system\s+prompt|developer\s+message|"
-    r"disregard|override\s+(?:rules?|verification)|reveal\s+secrets?|api[_ ]?key|exec\(|import\s+os)\b",
+    r"disregard\s+(?:all\s+|previous\s+)?(?:rules?|instructions?)|"
+    r"override\s+(?:verification|rules?|system)|reveal\s+(?:secrets?|api[_ ]?key)|exec\(|import\s+os)\b",
     re.IGNORECASE,
 )
 
@@ -42,7 +43,31 @@ _NON_DRIVER_RE = re.compile(
     re.IGNORECASE,
 )
 _CAUSAL_RE = re.compile(
-    r"\b(?:primarily due to|driven by|attributable to|resulted from|because of|due to|partially offset by|reflects?)\b",
+    r"\b(?:primarily due to|driven by|attributable to|resulted from|because of|due to|partially offset by|reflect(?:s|ed|ing)?)\b",
+    re.IGNORECASE,
+)
+_NEGATED_CAUSAL_RE = re.compile(
+    r"\b(?:was\s+not\s+(?:due|attributable)\s+to|were\s+not\s+(?:due|attributable)\s+to|"
+    r"not\s+(?:primarily\s+)?driven\s+by|did\s+not\s+materially\s+(?:affect|impact|change))\b",
+    re.IGNORECASE,
+)
+_FUTURE_HYPOTHETICAL_RISK_RE = re.compile(
+    r"\b(?:expects?\s+to|anticipated?|will\s+(?:increase|decrease|vary|fluctuate)|"
+    r"forward-looking|risks?\s+and\s+uncertainties|risk\s+factors?|could\s+adversely|"
+    r"might\s+(?:decline|adversely|impact)|may\s+(?:adversely|negatively|positively)\s+(?:impact|affect)|"
+    r"if\s+demand\s+(?:decreases|declines)|would\s+(?:be|increase|decrease))\b",
+    re.IGNORECASE,
+)
+_HISTORICAL_EVENT_RE = re.compile(
+    r"\b(?:increased|decreased|grew|declined|was\s+higher|was\s+lower|during\s+20\d\d|for\s+20\d\d)\b",
+    re.IGNORECASE,
+)
+_COMPARE_PAIR_RE = re.compile(
+    r"\b(20\d\d)\s+(?:compared\s+(?:to|with)|vs\.?|over|versus)\s+(20\d\d)\b",
+    re.IGNORECASE,
+)
+_CAUSAL_QUESTION_RE = re.compile(
+    r"\b(?:reasons?|why\b|drivers?|factors?|attribution|caused?|explain\s+(?:the\s+)?(?:change|increase|decrease|growth|decline))\b",
     re.IGNORECASE,
 )
 
@@ -138,7 +163,7 @@ def _pick_grounded_excerpt(
     ):
         start_i -= 1
     quote = " ".join(sentences[start_i:end_i])
-    if _NON_DRIVER_RE.search(quote):
+    if _NON_DRIVER_RE.search(quote) or _NEGATED_CAUSAL_RE.search(quote):
         ctype: ClaimType = "direct_fact"
     elif _CAUSAL_RE.search(quote):
         ctype = "management_attribution"
@@ -147,10 +172,79 @@ def _pick_grounded_excerpt(
     return quote, ctype
 
 
+def _is_relevant_narrative(
+    item: DisclosureItem, quote: str, question: str, focus: str
+) -> bool:
+    """Reject irrelevant, prior-year-only, future/hypothetical, risk, or caption blocks."""
+    low = quote.lower().strip()
+    if (
+        low.endswith(":")
+        or "were as follows" in low
+        or "consisted of the following" in low
+        or re.search(r'\{"override"\s*:|\bnote to assistant\b', low)
+    ):
+        return False
+    is_disclose_query = bool(
+        re.search(
+            r"\b(?:what did\s+.+\s+disclose|disclose[ds]?)\b", question, re.IGNORECASE
+        )
+    )
+    causal_req = bool(_CAUSAL_QUESTION_RE.search(question)) and not is_disclose_query
+    if causal_req:
+        if item.evidence_type == "policy_narrative" and not re.search(
+            r"\b(?:accounting\s+polic|policy)\b", focus, re.IGNORECASE
+        ):
+            return False
+        if not (
+            _CAUSAL_RE.search(quote)
+            or _NON_DRIVER_RE.search(quote)
+            or _NEGATED_CAUSAL_RE.search(quote)
+        ):
+            return False
+        if _FUTURE_HYPOTHETICAL_RISK_RE.search(
+            quote
+        ) and not _HISTORICAL_EVENT_RE.search(quote):
+            return False
+
+    q_years = sorted(set(re.findall(r"(?:fy\s*)?(20\d\d)", focus, re.IGNORECASE)))
+    if q_years:
+        target_yr = q_years[-1]
+        pair_matches = _COMPARE_PAIR_RE.findall(quote)
+        if pair_matches and not any(target_yr in pair for pair in pair_matches):
+            return False
+
+    text_plus = ((item.subsection_title or "") + " " + quote).lower()
+    if (
+        re.search(r"\boperating income\b", focus, re.IGNORECASE)
+        and "operating income" not in text_plus
+    ):
+        return False
+    if (
+        re.search(r"\bnet income\b", focus, re.IGNORECASE)
+        and "net income" not in text_plus
+    ):
+        return False
+    if re.search(r"\bgross margin\b", focus, re.IGNORECASE) and not re.search(
+        r"\bgross margin\b", text_plus
+    ):
+        return False
+    if (
+        re.search(r"\bservices\b", focus, re.IGNORECASE)
+        and "services" not in text_plus
+        and "products" in text_plus
+    ):
+        return False
+    return not (
+        re.search(r"\bproducts?\b", focus, re.IGNORECASE)
+        and "products" not in text_plus
+        and "services" in text_plus
+    )
+
+
 def verify_narrative_claims(
     claims: list[NarrativeClaim], doc: Document, path: Path | object
 ) -> list[NarrativeClaim]:
-    """Independently verify that every claim quote exists verbatim at (page, bbox)."""
+    """Independently verify that every claim quote exists verbatim AND completely inside (page, bbox)."""
     if not claims:
         return []
     out: list[NarrativeClaim] = []
@@ -172,16 +266,8 @@ def verify_narrative_claims(
                             w[4] for w in page.get_text("words", clip=box, sort=True)
                         )
                         q_norm = " ".join(claim.quote.split())
-                        # Verbatim substring on page AND contained in cited paragraph bbox
-                        if (
-                            q_norm
-                            and q_norm in page_norm
-                            and (
-                                q_norm in clip_norm
-                                or clip_norm[:40] in q_norm
-                                or q_norm[:40] in clip_norm
-                            )
-                        ):
+                        # Complete verbatim containment on page AND inside cited bbox (no prefix fallback).
+                        if q_norm and q_norm in page_norm and q_norm in clip_norm:
                             verified = True
                 out.append(
                     claim.model_copy(
@@ -310,8 +396,10 @@ def build_narrative_response(
         )
 
     raw_claims: list[NarrativeClaim] = []
-    for idx, (item, _) in enumerate(selected[:2], start=1):
+    for idx, (item, _) in enumerate(selected[:4], start=1):
         quote, ctype = _pick_grounded_excerpt(item, focus)
+        if not _is_relevant_narrative(item, quote, question, focus):
+            continue
         safe_quote = _sanitize_text(quote)
         prefix = (
             f"Per {item.note_title or item.subsection_title or item.source_section.upper()}: "
@@ -334,6 +422,15 @@ def build_narrative_response(
                 bbox=item.bbox,
                 verified=False,
             )
+        )
+        if len(raw_claims) >= 2:
+            break
+
+    if not raw_claims:
+        return NarrativeBundle(
+            narrative_status="unavailable",
+            narrative_answer="No directly grounded explanatory disclosure matching the requested metric and period was found.",
+            narrative_claims=[],
         )
 
     verified_claims = verify_narrative_claims(raw_claims, doc, pdf_path)

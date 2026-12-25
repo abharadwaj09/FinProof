@@ -349,14 +349,21 @@ def plan_disclosure(
                 for i in tbl_items
                 if i.period == p
                 and (note_req is None or i.note_number == note_req)
-                and "inventor"
-                in (
-                    (i.subsection_title or "")
-                    + " "
-                    + (i.note_title or "")
-                    + " "
-                    + (i.row_label or "")
-                ).lower()
+                and not re.search(
+                    r"\b(?:borrowings?|debt|tax(?:es)?|payable|lease)\b",
+                    (i.row_label or "") + " " + (i.metric_key or ""),
+                    re.IGNORECASE,
+                )
+                and (
+                    (i.metric_key or "").endswith("_inventory")
+                    or "inventor"
+                    in ((i.subsection_title or "") + " " + (i.row_label or "")).lower()
+                    or re.search(
+                        r"\b(?:raw materials|finished goods|goods in process|work in process)\b",
+                        i.row_label or "",
+                        re.IGNORECASE,
+                    )
+                )
                 and not re.match(r"^total\b", (i.row_label or "").strip().lower())
             ]
             if stmt_inv is None or len(note_inv_items) < 2:
@@ -533,8 +540,8 @@ def plan_disclosure(
             operation="multi_hop",
             metrics=tuple(picked_keys),
             periods=(p,),
-            label=f"Combined {' + '.join(k.replace('_', ' ') for k in picked_keys)} ({p})",
-            definition_note=f"Disclosed in {picked_items[0].note_title or 'footnote schedule'}",
+            label=f"Component subtotal of {' + '.join(k.replace('_', ' ') for k in picked_keys)} ({p})",
+            definition_note=f"Verified component subtotal only (disclosed in {picked_items[0].note_title or 'footnote schedule'})",
         )
 
     # 6. Single footnote lookup
