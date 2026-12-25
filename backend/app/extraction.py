@@ -9,8 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .disclosures import index_disclosures
+from .filing import basis as filing_basis
 from .filing import caption as statement_caption
-from .filing import cover, currency
+from .filing import cover, currency, has_consolidated_note
 from .metrics import DASHES, lookup, parse_value, units
 from .models import Document, Fact
 from .question_parser.scope import company_names
@@ -257,7 +258,16 @@ def row_label(items, words):
     return " ".join(selected)
 
 
-def extract(page, text, statement, doc, form=None):
+def extract(
+    page,
+    text,
+    statement,
+    doc,
+    form=None,
+    *,
+    consolidated_filing=False,
+    accounting_basis="unspecified",
+):
     columns = periods(page)
     caption = statement_caption(text)
     denomination = currency(caption, text, form)
@@ -371,6 +381,18 @@ def extract(page, text, statement, doc, form=None):
                 ):
                     confidence -= 10
                 identity = f"{doc.document_id}/{table_id}/{row}/{col}"
+                scope_val = (
+                    "company"
+                    if re.search(
+                        r"\b(?:parent company[- ]only|standalone|unconsolidated)\b",
+                        caption.lower() + " " + text[:400].lower(),
+                    )
+                    else (
+                        "consolidated"
+                        if ("consolidated" in caption.lower() or consolidated_filing)
+                        else "company"
+                    )
+                )
                 facts.append(
                     Fact(
                         **cell,
@@ -392,10 +414,8 @@ def extract(page, text, statement, doc, form=None):
                         period=period,
                         period_end_date=end,
                         period_type="instant" if statement == "balance" else "duration",
-                        scope="consolidated"
-                        if "consolidated" in caption.lower()
-                        else "company",
-                        reporting_basis="unspecified",
+                        scope=scope_val,
+                        reporting_basis=accounting_basis or "unspecified",
                         pdf_page_index=page.number,
                         printed_page_number=printed,
                         extraction_method=METHOD,
@@ -411,6 +431,16 @@ def index_statements(engine, document_id, pdf, pages):
         if doc is None:
             return
         doc.company, form = cover(pages)
+        doc.form = form
+        acct_basis = filing_basis(pages, form)
+        consolidated_filing = has_consolidated_note(pages, form)
+        doc.accounting_basis = acct_basis
+        if not doc.source_provenance:
+            from .seed import DIGEST
+
+            doc.source_provenance = (
+                "seeded_sample" if doc.sha256 == DIGEST else "uploaded_pdf"
+            )
         records = []
         facts = []
         for index, text in enumerate(pages):
@@ -439,7 +469,15 @@ def index_statements(engine, document_id, pdf, pages):
                     statement = locate(top)
                     text = top
             if statement:
-                record, rows = extract(pdf[index], text, statement, doc, form)
+                record, rows = extract(
+                    pdf[index],
+                    text,
+                    statement,
+                    doc,
+                    form,
+                    consolidated_filing=consolidated_filing,
+                    accounting_basis=acct_basis,
+                )
                 if not rows:
                     continue
                 records.append(record)
@@ -470,6 +508,29 @@ def index_statements(engine, document_id, pdf, pages):
                 else:
                     db.add(fact)
             doc.disclosure_status = "failed"
+        dated = sorted(
+            [(f.period, f.period_end_date) for f in facts if f.period_end_date],
+            key=lambda p: p[0],
+            reverse=True,
+        )
+        if dated:
+            doc.fiscal_year, doc.fiscal_period_end = dated[0]
+        else:
+            fy_only = sorted(
+                {f.period for f in facts if re.fullmatch(r"FY\d{4}", f.period or "")},
+                reverse=True,
+            )
+            doc.fiscal_year = fy_only[0] if fy_only else None
+        currencies = {
+            f.currency for f in facts if f.currency and f.fact_type == "monetary"
+        }
+        doc.currency = next(iter(currencies)) if len(currencies) == 1 else None
+        scopes = {f.scope for f in facts if f.scope}
+        doc.reporting_scope = (
+            "consolidated"
+            if "consolidated" in scopes
+            else (next(iter(scopes)) if len(scopes) == 1 else None)
+        )
         doc.statements = records
         doc.page_text = pages
         doc.status = "ready"
