@@ -1,17 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
-import {
-  ArrowRight,
-  ArrowUp,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  FileText,
-  UserRound,
-} from "lucide-react";
 import { upload, explain, mock } from "@/lib/api";
 import type { useReports } from "@/lib/reports";
+import { FpIcon } from "./fp-icon";
 
 type Reports = ReturnType<typeof useReports>;
 
@@ -21,7 +12,7 @@ export function ReportSwitcher({ reports }: { reports: Reports }) {
   if (!options?.length) return null;
   return (
     <label className="switchReport">
-      <FileText size={16} aria-hidden />
+      <FpIcon name="document" size={16} />
       <select
         aria-label="Selected report"
         value={current?.document_id ?? ""}
@@ -106,15 +97,6 @@ export function ComparePicker({ reports }: { reports: Reports }) {
   );
 }
 
-function PdfGlyph({ size = 40 }: { size?: number }) {
-  return (
-    <span className="pdfGlyph" style={{ width: size, height: size }} aria-hidden>
-      <FileText size={Math.round(size * 0.78)} strokeWidth={1.7} />
-      <span className="pdfGlyphTag">PDF</span>
-    </span>
-  );
-}
-
 export function ReportPicker({
   reports,
   library = false,
@@ -174,7 +156,9 @@ export function ReportPicker({
             if (e.dataTransfer.files[0]) void add(e.dataTransfer.files[0]);
           }}
         >
-          <PdfGlyph size={44} />
+          <span className="pdfIconAccent">
+            <FpIcon name="pdf" size={44} />
+          </span>
           {fileInput}
           <button
             type="button"
@@ -182,7 +166,7 @@ export function ReportPicker({
             disabled={busy}
             onClick={() => input.current?.click()}
           >
-            <ArrowUp size={16} aria-hidden />
+            <FpIcon name="upload" size={16} />
             {busy ? "Uploading report…" : "Upload annual report"}
           </button>
           <p className="sub">
@@ -207,7 +191,7 @@ export function ReportPicker({
             disabled={busy || !docs}
             onClick={() => add()}
           >
-            Try the Apple sample <ArrowRight size={15} aria-hidden />
+            Try the Apple sample <FpIcon name="continue" size={14} />
           </button>
         )}
       </>
@@ -246,7 +230,9 @@ export function ReportPicker({
             if (e.dataTransfer.files[0]) void add(e.dataTransfer.files[0]);
           }}
         >
-          <PdfGlyph size={44} />
+          <span className="pdfIconAccent">
+            <FpIcon name="pdf" size={44} />
+          </span>
           {fileInput}
           <button
             type="button"
@@ -254,7 +240,7 @@ export function ReportPicker({
             disabled={busy}
             onClick={() => input.current?.click()}
           >
-            <ArrowUp size={16} aria-hidden />
+            <FpIcon name="upload" size={16} />
             {busy ? "Uploading report…" : "Upload annual report"}
           </button>
           <p className="sub">
@@ -281,7 +267,7 @@ export function ReportPicker({
             disabled={busy || !docs}
             onClick={() => add()}
           >
-            Try the Apple sample <ArrowRight size={15} aria-hidden />
+            Try the Apple sample <FpIcon name="continue" size={14} />
           </button>
           <ReportSwitcher reports={reports} />
         </div>
@@ -295,11 +281,7 @@ export function ReportPicker({
           aria-expanded={showExample}
           onClick={() => setShowExample((v) => !v)}
         >
-          {showExample ? (
-            <ChevronRight size={16} aria-hidden />
-          ) : (
-            <ChevronLeft size={16} aria-hidden />
-          )}
+          <FpIcon name={showExample ? "chevron-right" : "chevron-left"} size={18} />
         </button>
       </div>
 
@@ -311,7 +293,7 @@ export function ReportPicker({
           </div>
 
           <div className="exampleQuestion">
-            <UserRound size={16} aria-hidden />
+            <FpIcon name="person" size={18} />
             <span>How much did net sales grow in 2026?</span>
           </div>
 
@@ -333,7 +315,7 @@ export function ReportPicker({
               </p>
               <div className="exampleStatusRow">
                 <span className="statusBadge exampleVerified">
-                  <Check size={14} aria-hidden /> Verified
+                  <FpIcon name="verified" size={13} /> Verified
                 </span>
                 <button
                   type="button"
@@ -341,7 +323,7 @@ export function ReportPicker({
                   disabled={busy || !docs}
                   onClick={() => add()}
                 >
-                  View calculation <ArrowUpRight size={14} aria-hidden />
+                  View calculation <FpIcon name="open-source" size={13} />
                 </button>
               </div>
             </div>

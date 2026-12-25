@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
+import { FpIcon } from "./fp-icon";
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from "pdfjs-dist";
 import { pdf, explain, type Citation } from "@/lib/api";
 import { rectangle } from "@/lib/rectangle";
@@ -154,7 +154,7 @@ export default function Viewer({
           disabled={page <= 1}
           onClick={() => setNav({ citation, jump, page: page - 1 })}
         >
-          <ChevronLeft size={16} />
+          <FpIcon name="previous" size={16} />
         </button>
         <span data-testid="page">
           Page {page} of {doc?.numPages ?? "…"}
@@ -164,7 +164,7 @@ export default function Viewer({
           disabled={!doc || page >= doc.numPages}
           onClick={() => setNav({ citation, jump, page: page + 1 })}
         >
-          <ChevronRight size={16} />
+          <FpIcon name="next" size={16} />
         </button>
         <select
           aria-label="Zoom"
@@ -181,7 +181,7 @@ export default function Viewer({
           aria-label={wide ? "Exit fullscreen" : "Fullscreen"}
           onClick={() => setWide(!wide)}
         >
-          {wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          <FpIcon name={wide ? "fullscreen-exit" : "fullscreen"} size={16} />
         </button>
       </div>
       <div

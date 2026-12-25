@@ -3,14 +3,36 @@ import { useState } from "react";
 import { sharedDemo, remove, explain, type Doc } from "@/lib/api";
 import { noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
-import { FileText, Trash2, Check, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { ReportPicker } from "@/components/report-picker";
+import { FpIcon } from "@/components/fp-icon";
+
+type SavedItem = {
+  id: string;
+  question: string;
+  answer?: string;
+  value?: string;
+  status: string;
+  document_id?: string;
+  company?: string;
+  saved_at: string;
+};
+
+const SAVED_KEY = "finproof.savedAnswers";
 
 export default function Library() {
   const reports = useReports();
   const { docs, error, progress, selected, select, reload } = reports;
   const [message, setMessage] = useState("");
+  const [saved, setSaved] = useState<SavedItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = sessionStorage.getItem(SAVED_KEY);
+      return raw ? (JSON.parse(raw) as SavedItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   async function discard(d: Doc) {
     if (
@@ -29,6 +51,12 @@ export default function Library() {
     } catch (e) {
       setMessage(explain(e));
     }
+  }
+
+  function removeSaved(id: string) {
+    const next = saved.filter((s) => s.id !== id);
+    setSaved(next);
+    sessionStorage.setItem(SAVED_KEY, JSON.stringify(next));
   }
 
   return (
@@ -53,9 +81,8 @@ export default function Library() {
             ready = d.status === "ready";
           return (
             <div className="report" key={id}>
-              <span className="pdfGlyph pdfGlyphSm" aria-hidden>
-                <FileText size={22} strokeWidth={1.7} />
-                <span className="pdfGlyphTag">PDF</span>
+              <span className="pdfIconAccent">
+                <FpIcon name="pdf" size={28} />
               </span>
               <button
                 className="reportName"
@@ -76,14 +103,14 @@ export default function Library() {
               ) : ready ? (
                 <>
                   <span className="ready">
-                    <Check size={14} aria-hidden /> Ready
+                    <FpIcon name="verified" size={13} /> Ready
                   </span>
                   <Link
                     className="open"
                     href="/analyst"
                     onClick={() => select(id)}
                   >
-                    Open in Ask <ArrowRight size={15} aria-hidden />
+                    Open in Ask <FpIcon name="continue" size={14} />
                   </Link>
                 </>
               ) : (
@@ -103,7 +130,7 @@ export default function Library() {
                 }
                 onClick={() => discard(d)}
               >
-                <Trash2 size={17} />
+                <FpIcon name="delete" size={18} />
               </button>
             </div>
           );
@@ -111,13 +138,34 @@ export default function Library() {
       </section>
       <section id="saved" className="savedSection">
         <h2>Saved Answers</h2>
-        <p className="sub">
-          Session-verified answers stay inside your current browser session in{" "}
-          <Link href="/analyst" className="textLink">
-            Ask
-          </Link>{" "}
-          so private filings never leak across users.
-        </p>
+        {saved.length === 0 ? (
+          <p className="sub">
+            No saved answers yet. Click the bookmark icon on any verified answer
+            in{" "}
+            <Link href="/analyst" className="textLink">
+              Ask
+            </Link>{" "}
+            to keep it inside this browser session.
+          </p>
+        ) : (
+          <ul className="savedList">
+            {saved.map((item) => (
+              <li key={item.id} className="savedRow">
+                <div>
+                  <strong>{item.question}</strong>
+                  <p className="sub">{item.answer ?? item.value}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Remove saved answer"
+                  onClick={() => removeSaved(item.id)}
+                >
+                  <FpIcon name="delete" size={17} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

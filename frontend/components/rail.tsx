@@ -2,30 +2,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import {
-  FolderOpen,
-  MessageSquareText,
-  FileSpreadsheet,
-  BarChart2,
-  Bookmark,
-  Moon,
-  Sun,
-  ChevronDown,
-  FileText,
-} from "lucide-react";
 import { isWaking, subscribeWake } from "@/lib/readiness";
 import { storage } from "@/lib/api";
+import { FpIcon, type FpIconName } from "./fp-icon";
 
-const primaryPages = [
-  ["Ask", "/", MessageSquareText],
-  ["Statements", "/statements", FileSpreadsheet],
-  ["Benchmark", "/benchmark", BarChart2],
-] as const;
+const primaryPages: ReadonlyArray<readonly [string, string, FpIconName]> = [
+  ["Ask", "/", "chat"],
+  ["Statements", "/statements", "document"],
+  ["Benchmark", "/benchmark", "bar-chart"],
+];
 
-const secondaryPages = [
-  ["My Reports", "/library", FolderOpen],
-  ["Saved Answers", "/library#saved", Bookmark],
-] as const;
+const secondaryPages: ReadonlyArray<readonly [string, string, FpIconName]> = [
+  ["My Reports", "/library", "folder"],
+  ["Saved Answers", "/library#saved", "bookmark"],
+];
 
 function subscribe(update: () => void) {
   window.addEventListener("reportchange", update);
@@ -52,7 +42,7 @@ export function Footer() {
   return (
     <footer>
       <span className="footerMeta">
-        <FileText size={14} aria-hidden />
+        <FpIcon name="document" size={14} />
         {path === "/benchmark"
           ? "Benchmark filing"
           : file || "No filing selected"}
@@ -78,16 +68,16 @@ function BrandLogo() {
       <img
         src="/brand/finproof-horizontal-color.svg"
         alt="FinProof"
-        width={142}
-        height={30}
+        width={148}
+        height={32}
         className="railLogo railLogoLight"
       />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/brand/finproof-horizontal-reversed.svg"
         alt="FinProof"
-        width={142}
-        height={30}
+        width={148}
+        height={32}
         className="railLogo railLogoDark"
       />
     </>
@@ -121,7 +111,7 @@ export default function Rail() {
             aria-label="My Reports"
             title="My Reports"
           >
-            <FolderOpen size={20} />
+            <FpIcon name="folder" size={20} />
           </Link>
           <button
             type="button"
@@ -130,8 +120,8 @@ export default function Rail() {
             title="Toggle theme"
             onClick={toggleTheme}
           >
-            <Sun size={19} className="themeIconSun" />
-            <Moon size={19} className="themeIconMoon" />
+            <FpIcon name="sun" size={19} className="themeIconSun" />
+            <FpIcon name="moon" size={19} className="themeIconMoon" />
           </button>
         </div>
       </header>
@@ -141,14 +131,14 @@ export default function Rail() {
           <BrandLogo />
         </Link>
         <nav className="railNav" aria-label="Workspace">
-          {primaryPages.map(([title, url, Icon]) => (
+          {primaryPages.map(([title, url, icon]) => (
             <Link
               key={url}
               prefetch={false}
               href={url}
               aria-current={currentPrimary === url ? "page" : undefined}
             >
-              <Icon size={18} strokeWidth={1.9} aria-hidden />
+              <FpIcon name={icon} size={19} />
               {title}
             </Link>
           ))}
@@ -157,14 +147,14 @@ export default function Rail() {
         <div className="railDivider" />
         <p className="railSectionLabel">Reports</p>
         <nav className="railSecondary" aria-label="Reports">
-          {secondaryPages.map(([title, url, Icon]) => (
+          {secondaryPages.map(([title, url, icon]) => (
             <Link
               key={url}
               prefetch={false}
               href={url}
               aria-current={path === url ? "page" : undefined}
             >
-              <Icon size={18} strokeWidth={1.8} aria-hidden />
+              <FpIcon name={icon} size={19} />
               {title}
             </Link>
           ))}
@@ -179,12 +169,12 @@ export default function Rail() {
             onClick={toggleTheme}
           >
             <span className="themeBtnLeft">
-              <Sun size={18} className="themeIconSun" aria-hidden />
-              <Moon size={18} className="themeIconMoon" aria-hidden />
+              <FpIcon name="sun" size={19} className="themeIconSun" />
+              <FpIcon name="moon" size={19} className="themeIconMoon" />
               <span className="themeLabelLight">Light</span>
               <span className="themeLabelDark">Dark</span>
             </span>
-            <ChevronDown size={15} aria-hidden />
+            <FpIcon name="expand-more" size={16} />
           </button>
         </div>
       </aside>

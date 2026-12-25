@@ -321,7 +321,6 @@
 }
 .sheet tbody tr:not(.section) th {
   background: var(--surface);
-  border-right: 1px solid var(--hairline);
 }
 .sheet .section th {
   position: static;

@@ -1,5 +1,5 @@
 import { useMemo, useEffect, useRef, useState } from "react";
-import { CheckCircle2, XCircle, X, FileText } from "lucide-react";
+import { FpIcon } from "./fp-icon";
 import {
   footnotes,
   type Answer,
@@ -288,7 +288,7 @@ export function Trail({
   return (
     <>
       <div className="sourceHeader">
-        <FileText size={16} />
+        <FpIcon name="document" size={16} className="pdfIconAccent" />
         <strong>
           {activeDoc.company ? `${activeDoc.company} · ` : ""}
           {activeDoc.filename}
@@ -308,7 +308,7 @@ export function Trail({
           </select>
         )}
         <button className="close" aria-label="Close evidence" onClick={close}>
-          <X size={19} />
+          <FpIcon name="close" size={18} />
         </button>
       </div>
       <Viewer
@@ -402,36 +402,55 @@ export function Trail({
           </>
         ) : active === 0 && op ? (
           <>
-            <p className="factTitle">
-              <span className="sourceTag">{operandSourceTag(op)}</span>{" "}
-              {name(op)} · {op.period}
-            </p>
-            <p>
-              {op.currency} {op.raw_text}{" "}
-              {op.fact_type === "per_share"
-                ? "per share"
-                : (
-                    {
-                      1000000: "million",
-                      10000000: "crore",
-                      1000: "thousand",
-                      1000000000: "billion",
-                    } as Record<number, string>
-                  )[op.scale]}
-            </p>
+            <dl className="kvRows">
+              <div className="kvRow">
+                <dt>Reported value</dt>
+                <dd className="tabular-nums">
+                  {op.raw_text} {op.currency}
+                  {op.fact_type === "per_share"
+                    ? " per share"
+                    : (
+                        {
+                          1000000: " million",
+                          10000000: " crore",
+                          1000: " thousand",
+                          1000000000: " billion",
+                        } as Record<number, string>
+                      )[op.scale] ?? ""}
+                </dd>
+              </div>
+              <div className="kvRow">
+                <dt>Source</dt>
+                <dd>
+                  {op.source_kind === "footnote" || op.fact_id.startsWith("d_")
+                    ? `${op.note_title || "Note disclosure"}${op.subsection_title ? ` · ${op.subsection_title}` : ""}`
+                    : ({
+                        balance: "Balance sheet",
+                        income: "Income statement",
+                        cash_flow: "Cash flow statement",
+                      }[op.statement ?? ""] ?? op.statement)}{" "}
+                  ·{" "}
+                  {cite.printed_page_number != null
+                    ? "Printed page " + cite.printed_page_number
+                    : "PDF page " + (cite.pdf_page_index + 1)}
+                </dd>
+              </div>
+              <div className="kvRow">
+                <dt>Verification</dt>
+                <dd>
+                  <button
+                    className="kvVerifyLink"
+                    onClick={() => setTab({ selection, index: 2 })}
+                  >
+                    {a.checks.filter((c) => c.passed).length} of {a.checks.length}{" "}
+                    checks passed
+                  </button>
+                </dd>
+              </div>
+            </dl>
             <p className="sub">
-              {op.source_kind === "footnote" || op.fact_id.startsWith("d_")
-                ? `${op.note_title || "Note disclosure"}${op.subsection_title ? ` · ${op.subsection_title}` : ""}`
-                : ({
-                    balance: "Balance sheet",
-                    income: "Income statement",
-                    cash_flow: "Cash flow statement",
-                  }[op.statement ?? ""] ?? op.statement)}{" "}
-              ·{" "}
-              {cite.printed_page_number != null
-                ? "Printed page " + cite.printed_page_number
-                : "PDF page " + (cite.pdf_page_index + 1)}{" "}
-              · Raw text “{op.raw_text}”
+              <span className="sourceTag">{operandSourceTag(op)}</span>{" "}
+              {name(op)} · {op.period} · Raw text “{op.raw_text}”
             </p>
             {(op.source_kind === "footnote" || op.fact_id.startsWith("d_")) &&
               firstStatementIndex >= 0 && (
@@ -444,13 +463,6 @@ export function Trail({
                   Return to originating statement →
                 </button>
               )}
-            <button
-              className="inspect"
-              onClick={() => setTab({ selection, index: 2 })}
-            >
-              {a.checks.filter((c) => c.passed).length} of {a.checks.length}{" "}
-              checks passed →
-            </button>
             {target && selection && (
               <button
                 className="inspect"
@@ -526,13 +538,13 @@ export function Trail({
             {a.checks.map((c) => (
               <div className="check" key={c.name}>
                 {c.passed ? (
-                  <CheckCircle2 size={17} aria-label="Pass" />
+                  <span className="checkPassIcon" aria-label="Pass">
+                    <FpIcon name="verified" size={16} />
+                  </span>
                 ) : (
-                  <XCircle
-                    size={17}
-                    color="var(--error-red)"
-                    aria-label="Fail"
-                  />
+                  <span className="checkFailIcon" aria-label="Fail">
+                    <FpIcon name="close" size={16} />
+                  </span>
                 )}
                 <div>
                   <strong>{c.name.replaceAll("_", " ")}</strong>

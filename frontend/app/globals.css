@@ -208,16 +208,19 @@ a {
   gap: 10px;
 }
 .themeLabelDark,
-.themeIconMoon {
+.themeIconMoon,
+.fpIcon.themeIconMoon {
   display: none;
 }
 [data-theme="dark"] .themeLabelLight,
-[data-theme="dark"] .themeIconSun {
+[data-theme="dark"] .themeIconSun,
+[data-theme="dark"] .fpIcon.themeIconSun {
   display: none;
 }
 [data-theme="dark"] .themeLabelDark,
-[data-theme="dark"] .themeIconMoon {
-  display: inline;
+[data-theme="dark"] .themeIconMoon,
+[data-theme="dark"] .fpIcon.themeIconMoon {
+  display: inline-block;
 }
 
 .mobileHeader {

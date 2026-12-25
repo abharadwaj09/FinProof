@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, createContext, useContext } from "react";
-import { ArrowUp, ArrowUpRight, FileText } from "lucide-react";
+import { FpIcon } from "@/components/fp-icon";
 import {
   ask,
   explain,
@@ -176,6 +176,55 @@ function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
     </div>
   );
 }
+function toggleSavedAnswer(
+  question: string,
+  answer: Answer,
+): boolean {
+  try {
+    const raw = sessionStorage.getItem("finproof.savedAnswers");
+    const list: Array<{
+      id: string;
+      question: string;
+      answer: string;
+      status: string;
+      document_id?: string;
+      saved_at: string;
+    }> = raw ? JSON.parse(raw) : [];
+    const valueText = answer.answer.replace(" (percentage)", "");
+    const id = `${question}::${valueText}`;
+    const exists = list.some((item) => item.id === id);
+    const next = exists
+      ? list.filter((item) => item.id !== id)
+      : [
+          {
+            id,
+            question,
+            answer: valueText,
+            status: answer.status,
+            document_id: answer.operands[0]?.document_id,
+            saved_at: new Date().toISOString(),
+          },
+          ...list.slice(0, 49),
+        ];
+    sessionStorage.setItem("finproof.savedAnswers", JSON.stringify(next));
+    return !exists;
+  } catch {
+    return false;
+  }
+}
+
+function isAnswerSaved(question: string, answer: Answer): boolean {
+  try {
+    const raw = sessionStorage.getItem("finproof.savedAnswers");
+    if (!raw) return false;
+    const list: Array<{ id: string }> = JSON.parse(raw);
+    const valueText = answer.answer.replace(" (percentage)", "");
+    return list.some((item) => item.id === `${question}::${valueText}`);
+  } catch {
+    return false;
+  }
+}
+
 function Response({
   entry,
   choose,
@@ -189,6 +238,7 @@ function Response({
 }) {
   const starters = useContext(Suggestions);
   const { answer: a, question } = entry;
+  const [saved, setSaved] = useState(() => isAnswerSaved(question, a));
   const code = calculationCode(a);
   const value = a.answer.replace(" (percentage)", "");
   const split = a.result
@@ -197,6 +247,17 @@ function Response({
   const years = a.clarification?.startsWith("Which period")
     ? a.clarification.match(/FY\d{4}/g)
     : [];
+  const primaryOp = a.operands[0];
+  const primaryCite = a.citations[0];
+  const primaryStmtLabel = primaryOp
+    ? primaryOp.source_kind === "footnote" || primaryOp.fact_id.startsWith("d_")
+      ? primaryOp.note_title || (primaryOp.note_number ? `Note ${primaryOp.note_number}` : "Footnote")
+      : ({
+          balance: "Balance sheet",
+          income: "Income statement",
+          cash_flow: "Cash flow statement",
+        }[primaryOp.statement ?? ""] ?? primaryOp.statement ?? "Financial statement")
+    : undefined;
   const narrativeStatus = a.narrative_status ?? "not_requested";
   const narrativeClaims = a.narrative_claims ?? [];
   const showNarrativeSection = narrativeStatus !== "not_requested";
@@ -206,36 +267,73 @@ function Response({
     <article className="reply">
       <div className="byline">
         <p className="question">{question}</p>
-        <StatusBadge
-          status={
-            a.status === "verified"
-              ? "verified"
-              : a.status === "verified_with_caveats"
-                ? "caveats"
-                : "insufficient"
-          }
-        />
       </div>
-      <p className="answer">
-        {split ? (
-          <>
-            <span className="context">{split[1]}</span>
-            <button
-              className="inlineValue"
-              aria-label={split[2] + ", view source"}
-              onClick={() =>
-                choose({ answer: a, index: 0, calculation: !!a.formula })
+      <div className="answerLayout">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/finproof-mark-color.svg"
+          alt=""
+          width={28}
+          height={28}
+          className="answerMark"
+          aria-hidden
+        />
+        <div className="answerBody">
+          <div className="answerTopRow">
+            <StatusBadge
+              status={
+                a.status === "verified"
+                  ? "verified"
+                  : a.status === "verified_with_caveats"
+                    ? "caveats"
+                    : "insufficient"
               }
+            />
+            <button
+              type="button"
+              className={saved ? "bookmarkBtn saved" : "bookmarkBtn"}
+              aria-pressed={saved}
+              aria-label={saved ? "Remove saved answer" : "Save answer"}
+              title={saved ? "Saved to Library" : "Save answer"}
+              onClick={() => setSaved(toggleSavedAnswer(question, a))}
             >
-              <Figure value={split[2]} animate={animate} />
+              <FpIcon name="bookmark" size={18} />
             </button>
-            <span className="sr-only">.</span>
-            {split[3] && <span className="sub block">{split[3]}</span>}
-          </>
-        ) : (
-          value
-        )}
-      </p>
+          </div>
+          <p className="answer">
+            {split ? (
+              <>
+                <button
+                  className="inlineValue"
+                  aria-label={split[2] + ", view source"}
+                  onClick={() =>
+                    choose({ answer: a, index: 0, calculation: !!a.formula })
+                  }
+                >
+                  <Figure value={split[2]} animate={animate} />
+                </button>
+                <span className="sr-only">.</span>
+                <span className="context">
+                  {split[1].replace(/\s+(?:was|were)\s*$/i, "").trim()}.
+                </span>
+                {split[3] && <span className="sub block">{split[3]}</span>}
+              </>
+            ) : (
+              value
+            )}
+          </p>
+          {primaryOp && primaryCite && (
+            <button
+              type="button"
+              className="answerSourceLink"
+              onClick={() => choose({ answer: a, index: 0 })}
+            >
+              <span>
+                {primaryStmtLabel} · PDF page {primaryCite.pdf_page_index + 1}
+              </span>
+              <FpIcon name="open-source" size={15} />
+            </button>
+          )}
       {a.compatibility_notes && a.compatibility_notes.length > 0 && (
         <p className="compatNote sub" role="note">
           {a.compatibility_notes.join(" ")}
@@ -271,9 +369,10 @@ function Response({
         <>
           <Working a={a} choose={choose} />
           {code && (
-            <details className="my-3 min-w-0 text-sm">
-              <summary className="cursor-pointer underline underline-offset-4">
-                Show Python calculation
+            <details className="pythonAccordion">
+              <summary>
+                <span>Show Python calculation</span>
+                <FpIcon name="expand-more" size={16} />
               </summary>
               <p className="sub my-2">
                 Inputs follow the source buttons in order. Output unit is{" "}
@@ -310,7 +409,7 @@ function Response({
             {starters.slice(0, 2).map((q) => (
               <button key={q} onClick={() => send(q)}>
                 {q}
-                <ArrowUpRight size={16} />
+                <FpIcon name="open-source" size={16} />
               </button>
             ))}
           </div>
@@ -369,6 +468,8 @@ function Response({
           )}
         </section>
       )}
+        </div>
+      </div>
     </article>
   );
 }
@@ -446,7 +547,7 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
             : `${company || doc.filename}${doc.form ? ` / ${doc.form.toUpperCase()}` : ""}${doc.fiscal_year ? ` / ${doc.fiscal_year}` : ""}`}
         </span>
         <div className="filing">
-          <FileText size={15} aria-hidden />
+          <FpIcon name="document" size={15} />
           <button onClick={() => open({})}>
             {isCompare ? `View sources (${docs.length})` : "View source"}
           </button>
@@ -493,7 +594,7 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
           aria-label="Ask question"
           disabled={!!pending || !question.trim()}
         >
-          <ArrowUp size={23} />
+          <FpIcon name="arrow-up" size={20} />
         </button>
       </form>
       {error && (
@@ -537,7 +638,7 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
               {starters.map((q) => (
                 <button key={q} onClick={() => send(q)}>
                   {q}
-                  <ArrowUpRight size={16} />
+                  <FpIcon name="open-source" size={16} />
                 </button>
               ))}
             </details>
