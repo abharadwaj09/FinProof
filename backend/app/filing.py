@@ -62,3 +62,72 @@ def currency(header, text, form):
     if form == "10-K" and ("$" in text or "dollars" in header.lower()):
         return "USD"
     return None
+
+
+def basis(pages: list[str], form: str | None = None) -> str:
+    """Detect the authoritative accounting basis stated in the filing without guessing."""
+    us_gaap = False
+    ifrs = False
+    ind_as = False
+    us_gaap_re = re.compile(
+        r"\b(?:u\.?\s*s\.?\s+gaap|generally accepted accounting principles in the united states|"
+        r"accounting principles generally accepted in the united states|"
+        r"u\.?\s*s\.?\s+generally accepted accounting principles)\b",
+        re.IGNORECASE,
+    )
+    for text in pages[: min(len(pages), 140)]:
+        low = " ".join(text.split())
+        if us_gaap_re.search(low):
+            us_gaap = True
+        if re.search(
+            r"\b(?:ind\s+as|indian accounting standards)\b", low, re.IGNORECASE
+        ):
+            ind_as = True
+        if re.search(
+            r"\b(?:international financial reporting standards|ifrs)\b",
+            low,
+            re.IGNORECASE,
+        ):
+            ifrs = True
+    # Check financial statement / Note 1 pages beyond page 140 (e.g., Infosys integrated reports).
+    if len(pages) > 140 and not us_gaap:
+        for text in pages[140 : min(len(pages), 330)]:
+            low = " ".join(text.split())
+            if us_gaap_re.search(low):
+                us_gaap = True
+            if re.search(
+                r"\b(?:ind\s+as|indian accounting standards)\b", low, re.IGNORECASE
+            ):
+                ind_as = True
+            if re.search(
+                r"\b(?:international financial reporting standards|ifrs)\b",
+                low,
+                re.IGNORECASE,
+            ):
+                ifrs = True
+    if us_gaap and not ifrs and not ind_as:
+        return "US GAAP"
+    if ind_as and form == "integrated annual report":
+        return "Ind AS"
+    if ifrs and not us_gaap:
+        return "IFRS"
+    if us_gaap and form in {"10-K", "40-F"}:
+        # 10-K filings occasionally reference IFRS comparisons in footnotes while reporting US GAAP.
+        return "US GAAP"
+    if ifrs and form == "20-F":
+        return "IFRS"
+    return "unspecified"
+
+
+def has_consolidated_note(pages: list[str], form: str | None = None) -> bool:
+    """Confirm when a 10-K Item 8 explicitly states its primary statements are consolidated."""
+    if form != "10-K":
+        return False
+    for text in pages[: min(len(pages), 140)]:
+        if re.search(
+            r"\bour consolidated financial statements\b|\bconsolidated financial statements of\b",
+            text,
+            re.IGNORECASE,
+        ):
+            return True
+    return False

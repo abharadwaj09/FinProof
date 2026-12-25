@@ -19,6 +19,7 @@ router = APIRouter(tags=["Statements"])
 
 
 class Cell(Operand, Citation):
+    document_id: str
     display: str
     checks: list[Check]
     verified: bool

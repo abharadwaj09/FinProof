@@ -2,6 +2,17 @@ from .check_v2 import verify
 from .compare import assess, counts
 
 
+def test_multi_company_manifest_uses_posix_paths():
+    import shutil
+
+    from evaluation.multi_company import freeze
+
+    if not shutil.which("pdftotext"):
+        return
+    keys = list(freeze.manifest())
+    assert keys and all("\\" not in key and "/" in key for key in keys)
+
+
 def test_holdout_preflight():
     rows = verify()
     assert len({r["id"] for r in rows}) == len(rows)

@@ -101,27 +101,36 @@ export default async function Benchmark() {
         v2={await saved("v2", apple)}
         v1={await saved("v1", apple)}
         recorded={recorded}
-      />
-      <details className="mt-6">
-        <summary>Multi-company cell precision · replay</summary>
-        <p>
-          These archives saved answers without citations. Page comparisons are
-          unavailable. Refusals are excluded.
-        </p>
-        {Object.entries(filings).map(([name, row]) => {
-          const extra = Object.values(row.replay_only);
-          return (
-            <p key={name}>
-              {name} · {rate(row.precision)}
-              {extra.length > 0 &&
-                " · newly answered on replay " +
-                  rate(
-                    extra.filter((error) => !error).length + "/" + extra.length,
-                  )}
-            </p>
-          );
-        })}
-      </details>
+      >
+        <section className="replay">
+          <h2>Archived cell precision</h2>
+          <p>
+            These archives saved answers without citations. Page comparisons are
+            unavailable. Refusals are excluded.
+          </p>
+          {Object.entries(filings).map(([name, row]) => {
+            const extra = Object.values(row.replay_only);
+            const score = rate(row.precision);
+            const pct = score.match(/([\d.]+)%/)?.[1];
+            return (
+              <p key={name}>
+                <strong>{name.replaceAll("-", " ")}</strong>
+                {pct && <progress aria-label={name} value={pct} max={100} />}
+                <span>
+                  {score === "n/a" ? "No answers" : score}
+                  {extra.length > 0 &&
+                    " · newly answered on replay " +
+                      rate(
+                        extra.filter((error) => !error).length +
+                          "/" +
+                          extra.length,
+                      )}
+                </span>
+              </p>
+            );
+          })}
+        </section>
+      </Lab>
     </>
   );
 }

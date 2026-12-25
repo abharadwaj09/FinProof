@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 const api = process.env.NEXT_PUBLIC_API_URL;
+const localPreview = process.env.NODE_ENV === "development" && api === "/api";
 if (
   process.env.NEXT_PUBLIC_MOCK === "1" &&
   api &&
@@ -10,8 +11,15 @@ if (
   );
 }
 export default {
+  async rewrites() {
+    return localPreview
+      ? [{ source: "/api/:path*", destination: "http://127.0.0.1:8000/:path*" }]
+      : [];
+  },
   async headers() {
-    const origin = new URL(api || "http://127.0.0.1:8000").origin;
+    const origin = localPreview
+      ? "'self'"
+      : new URL(api || "http://127.0.0.1:8000").origin;
     const issuer = process.env.NEXT_PUBLIC_OIDC_ISSUER;
     const dev = process.env.NODE_ENV === "development";
     const policy = [

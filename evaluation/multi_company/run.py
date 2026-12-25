@@ -1,6 +1,7 @@
 """Score uploads through the actual HTTP routes in a disposable, rules-only app."""
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -36,9 +37,11 @@ def preflight(split):
             raise ValueError("Frozen files changed")
         return TEST
     if split == "stretch":
-        subprocess.run(
-            ["sha256sum", "-c", str(HERE / "infosys.sha256")], cwd=ROOT, check=True
-        )
+        for line in (HERE / "infosys.sha256").read_text().splitlines():
+            expected, rel = line.split(None, 1)
+            actual = hashlib.sha256((ROOT / rel.strip()).read_bytes()).hexdigest()
+            if actual != expected:
+                raise ValueError(f"Checksum mismatch for {rel.strip()}")
         names = ("infosys-2025",)
     else:
         names = DEV

@@ -7,10 +7,10 @@ async function neutral(page: Page) {
   await expect(page.getByText(/Text-based PDF only · 25 MB/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Choose file" })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Try the Apple sample" }),
+    page.getByRole("button", { name: "Open Apple’s 10-K" }),
   ).toBeEnabled();
   const text = await page.locator("body").innerText();
-  expect(text.replace("Try the Apple sample", "")).not.toMatch(
+  expect(text.replace("Open Apple’s 10-K", "")).not.toMatch(
     /apple|aapl|fy2026|10-k/i,
   );
   await expect(
@@ -60,7 +60,7 @@ for (const width of [375, 1280])
       const picker = page.getByLabel("Selected report");
       await picker.selectOption("");
       await neutral(page);
-      await page.getByRole("button", { name: "Try the Apple sample" }).click();
+      await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
       await expect(heading).toHaveText("Ask Apple's 10-K anything.", {
         timeout: 45000,
       });
@@ -123,6 +123,6 @@ test("legacy saved sample is ignored until an explicit choice, even with a seede
   await page.goto("/");
   await neutral(page);
   expect(requests).toBe(0);
-  await page.getByRole("button", { name: "Try the Apple sample" }).click();
+  await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
   await expect(page.locator("h1")).toHaveText("Ask Apple's 10-K anything.");
 });

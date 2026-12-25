@@ -1,0 +1,24 @@
+{
+  "classification": "pre-registered developer-authored frozen evaluation",
+  "candidate_commit": "594d660",
+  "questions_file": "evaluation/phase19b/questions.jsonl",
+  "questions_sha256": "4e500252cb68e779a48f891d6dabccc48e252a645d630c63f6a29444a2764913",
+  "question_count": 34,
+  "filings": {
+    "ko": {
+      "filename": "coca-cola-2024-ars.pdf",
+      "sha256": "c314314bc8f73a1b674dc3681b9ff073d9be305d40163f8378e19e8d9ca33ef0",
+      "basis": "US GAAP"
+    },
+    "cat": {
+      "filename": "caterpillar-2024-10k.pdf",
+      "sha256": "110055e522c516a7965a3042a4de175be05a17f919a110680771f4cd5bcafd47",
+      "basis": "US GAAP"
+    },
+    "nvs": {
+      "filename": "novartis-2024-20f.pdf",
+      "sha256": "75e819827f8bbe0dac80939db6d783cd8b9279912d336f1409d3b31104d40632",
+      "basis": "IFRS"
+    }
+  }
+}

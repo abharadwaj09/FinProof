@@ -81,6 +81,47 @@ const mobileMeasures = [
   ["Median latency", "Median latency"],
 ] as const;
 
+function AccuracySummary({ runs }: { runs: LabRun[] }) {
+  return (
+    <section className="accuracySummary">
+      <h2>Overall accuracy</h2>
+      {[...runs].reverse().map((r) => {
+        const score = r.metrics["Overall accuracy"];
+        if (!score) return null;
+        const pct = score.match(/([\d.]+)%/)?.[1];
+        return (
+          <div key={r.system}>
+            <strong>{systems[r.system] ?? r.system}</strong>
+            <span>{score}</span>
+            {pct && (
+              <progress
+                aria-label={systems[r.system] ?? r.system}
+                max={100}
+                value={pct}
+              />
+            )}
+          </div>
+        );
+      })}
+      {[
+        "Numerical accuracy",
+        "Citation precision",
+        "Cell precision",
+        "Over-refusal",
+      ].map((metric) => (
+        <div key={metric} className="pairedMetric">
+          <strong>{metric}</strong>
+          <span>
+            {[...runs]
+              .reverse()
+              .map((r) => r.metrics[metric]?.match(/[\d.]+%/)?.[0] ?? "—")
+              .join(" / ")}
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
 function SystemBlocks({ runs }: { runs: LabRun[] }) {
   const ordered: [string, string][] = mobileMeasures.map(([label, key]) => [
     label,
@@ -98,6 +139,7 @@ function SystemBlocks({ runs }: { runs: LabRun[] }) {
   ];
   return (
     <div className="labBlocks">
+      <AccuracySummary runs={runs} />
       {Object.entries(systems).map(([id, label]) => {
         const run = runs.find((r) => r.system === id);
         const status = id.endsWith("-extractive")
@@ -151,6 +193,40 @@ function Comparison({
     narrowSnapshot,
     desktopSnapshot,
   );
+  if (group === "categories" && runs.length > 1) {
+    const sorted = narrow ? [...runs].reverse() : runs;
+    return (
+      <section className="categoryBars">
+        <h2>{title}</h2>
+        <p>{sorted.map((r) => systems[r.system]).join("   /   ")}</p>
+        {Object.keys(runs[0][group]).map((k) => (
+          <div key={k}>
+            <strong>{k.charAt(0).toUpperCase() + k.slice(1)}</strong>
+            {sorted.map((r) => {
+              const v = r[group][k] || "—";
+              const pct = v.match(/([\d.]+)%/)?.[1];
+              return (
+                <span
+                  key={r.system}
+                  data-testid={r.system + "-" + k}
+                  title={systems[r.system] + " · " + v}
+                >
+                  {pct && (
+                    <progress
+                      max={100}
+                      value={pct}
+                      aria-label={systems[r.system] + " " + k}
+                    />
+                  )}
+                  {v.split(" (")[0].replace(" of ", "/")}
+                </span>
+              );
+            })}
+          </div>
+        ))}
+      </section>
+    );
+  }
   if (narrow)
     return (
       <section>
@@ -283,14 +359,19 @@ export default function Benchmark({
   v2,
   v1,
   recorded,
+  children,
 }: {
+  children: React.ReactNode;
   v2: LabRun[];
   v1: LabRun[];
   recorded: BenchmarkRun[] | null;
 }) {
+  const [panel, setPanel] = useState("System comparison");
+  const [engine, setEngine] = useState("C");
   const [version, setVersion] = useState("v2");
   const [original, setRuns] = useState<BenchmarkRun[]>(recorded ?? []);
   const runs = version === "v2" ? v2 : version === "v1" ? v1 : original;
+  const activeEngine = runs.find((r) => r.system === engine) ?? runs[0];
   const [loading, setBusy] = useState(!recorded);
   const busy = version === "original" && loading;
   const [error, setError] = useState("");
@@ -326,7 +407,7 @@ export default function Benchmark({
     <div className="lab">
       {mock && (
         <p role="status" className="mb-5 border-l-4 border-primary pl-3">
-          Recorded demo data
+          Precomputed results
         </p>
       )}
       <header className="flex flex-wrap justify-between gap-4 items-center">
@@ -337,130 +418,193 @@ export default function Benchmark({
         {version === "original" && !mock && (
           <Button disabled={busy} onClick={() => load(true)}>
             <Play size={16} />
-            Run local demo
+            Run benchmark
           </Button>
         )}
+        <label>
+          <span className="wideLabel">Question set </span>
+          <span className="shortLabel">Apple FY2026 · </span>
+          <select
+            aria-label="Question set"
+            value={version}
+            onChange={(e) => setVersion(e.target.value)}
+          >
+            <option value="v2">v2 · Pre-registered</option>
+            <option value="v1">v1 after · Tuned on v1</option>
+            <option value="original">v1 · Local runs</option>
+          </select>
+        </label>
       </header>
-      <label>
-        Question set{" "}
-        <select
-          aria-label="Question set"
-          value={version}
-          onChange={(e) => setVersion(e.target.value)}
-        >
-          <option value="v2">v2 · Pre-registered</option>
-          <option value="v1">v1 after · Tuned on v1</option>
-          <option value="original">v1 · Local runs</option>
-        </select>
-      </label>
-      <p>
-        {version === "v2"
-          ? "This set was pre-registered, frozen before implementation but written and seen by the developer."
-          : version === "v1"
-            ? "These results were tuned on v1. Use them to check regressions."
-            : "Latest local runs. Extractive variants select a row from the top chunk without an LLM."}
-      </p>
-      {busy && (
-        <div role="status" className="skeleton">
-          Loading benchmark results…
-          <i />
-          <i />
-          <i />
-        </div>
-      )}
-      {version === "original" && error && (
-        <div role="alert">
-          {error}{" "}
-          <button className="underline" onClick={() => load(false)}>
-            Reload results
+      <nav className="benchNav" aria-label="Benchmark views">
+        {[
+          "System comparison",
+          "By category",
+          "Run details",
+          "Multi-company replay",
+        ].map((t, i) => (
+          <button
+            key={t}
+            aria-pressed={panel === t}
+            onClick={() => setPanel(t)}
+          >
+            <span className="wideLabel">{t}</span>
+            <span className="shortLabel">
+              {["Systems", "Category", "Misses", "Replay"][i]}
+            </span>
           </button>
-        </div>
-      )}
-      {!busy && (version !== "original" || !error) && !runs.length && (
-        <EmptyState
-          title="Not yet run"
-          description="Choose another question set or run the local demo under v1 local runs."
-        />
-      )}
-      {runs.length > 0 && (
+        ))}
+      </nav>
+      {panel === "Multi-company replay" ? (
+        children
+      ) : (
         <>
-          <Systems runs={runs} />
-          <p className="mt-3 max-w-prose">
-            Citation precision counts cited pages that match the reference
-            printed page. Each operand counts separately. A page match alone
-            cannot verify the cell or the answer.
+          <p className="setNote">
+            {version === "v2"
+              ? "This set was pre-registered, frozen before implementation but written and seen by the developer."
+              : version === "v1"
+                ? "These results were tuned on v1. Use them to check regressions."
+                : "Latest local runs. Extractive variants select a row from the top chunk without an LLM."}
           </p>
-          {version !== "original" && (
-            <p className="mt-3 max-w-prose">
-              Cell precision counts correct numerical answers checked on replay.
-              The archive saved pages and evidence text without boxes. Lookups
-              require a matching PDF cell. Calculations require operand cells
-              verified and result recomputed.
-            </p>
+          {busy && (
+            <div role="status" className="skeleton">
+              Loading benchmark results…
+              <i />
+              <i />
+              <i />
+            </div>
           )}
-          {["A", "B"].some((id) => !runs.some((run) => run.system === id)) && (
-            <p className="mt-3">
-              Blocked baselines require an LLM run from the command line.
-            </p>
+          {version === "original" && error && (
+            <div role="alert">
+              {error}{" "}
+              <button className="underline" onClick={() => load(false)}>
+                Reload results
+              </button>
+            </div>
           )}
-          <div className="metadata">
-            {runs.map((r) => (
-              <p key={r.system}>
-                {r.system} · {r.git_commit.slice(0, 7)} ·{" "}
-                {r.timestamp.split("T")[0]} · {r.parser} · {r.model ?? "No LLM"}
-              </p>
-            ))}
-          </div>
-          <Comparison
-            runs={runs}
-            group="categories"
-            title="Correct answers by category"
-          />
-          <section>
-            <h2>Misses and run details</h2>
-            {version !== "v2" && (
-              <p className="mb-3">
-                iPhone sales and the CFO are outside the three statements. Both
-                questions require refusal.
-              </p>
-            )}
-            {runs.map((r) => (
-              <details key={r.system}>
-                <summary>
-                  {r.system} · {systems[r.system]} — {r.misses.length} misses
-                </summary>
-                <p>
-                  {r.timestamp} · {r.parser} · {r.model ?? "No LLM"}{" "}
-                  {r.retrieval && "· " + r.retrieval}
-                </p>
-                <p>
-                  Commit {r.git_commit}
-                  <br />
-                  Key {r.key_hash}
-                  <br />
-                  PDF {r.pdf_hash}
-                </p>
-                {r.misses.map((m) => (
-                  <article key={m.id}>
-                    <strong>{m.question}</strong>
-                    <p>Answer · {m.answer}</p>
-                    <p>
-                      Expected ·{" "}
-                      {m.expected_value === null
-                        ? m.id === "profit" ||
-                          ("category" in m && m.category === "clarification")
-                          ? "Ask for clarification"
-                          : "Refuse"
-                        : `${m.expected_value} ${m.expected_unit}`}
+          {!busy && (version !== "original" || !error) && !runs.length && (
+            <EmptyState
+              title="Not yet run"
+              description="Choose another question set or select v1 · Local runs to run the benchmark."
+            />
+          )}
+          {runs.length > 0 && (
+            <>
+              {panel === "System comparison" && (
+                <>
+                  <Systems runs={runs} />
+                  <p className="mt-3 max-w-prose">
+                    Citation precision counts cited pages that match the
+                    reference printed page. Each operand counts separately. A
+                    page match alone cannot verify the cell or the answer.
+                  </p>
+                  {version !== "original" && (
+                    <p className="mt-3 max-w-prose">
+                      Cell precision counts correct numerical answers checked on
+                      replay. The archive saved pages and evidence text without
+                      boxes. Lookups require a matching PDF cell. Calculations
+                      require operand cells verified and result recomputed.
                     </p>
-                    <p>
-                      {m.reason} {m.note}
+                  )}
+                  {["A", "B"].some(
+                    (id) => !runs.some((run) => run.system === id),
+                  ) && (
+                    <p className="mt-3">
+                      Blocked baselines require an LLM run from the command
+                      line.
                     </p>
-                  </article>
-                ))}
-              </details>
-            ))}
-          </section>
+                  )}
+                  <div className="metadata">
+                    {runs.map((r) => (
+                      <p key={r.system}>
+                        {r.system} · {r.git_commit.slice(0, 7)} ·{" "}
+                        {r.timestamp.split("T")[0]} · {r.parser} ·{" "}
+                        {r.model ?? "No LLM"}
+                      </p>
+                    ))}
+                  </div>
+                </>
+              )}
+              {panel === "By category" && (
+                <Comparison
+                  runs={runs}
+                  group="categories"
+                  title="Correct answers by category"
+                />
+              )}
+              {panel === "Run details" && (
+                <section>
+                  <div className="runPicker">
+                    {runs.map((r) => (
+                      <button
+                        key={r.system}
+                        aria-pressed={r === activeEngine}
+                        onClick={() => setEngine(r.system)}
+                      >
+                        {r.system === "C"
+                          ? "Unverified"
+                          : r.system === "D"
+                            ? "FinProof"
+                            : systems[r.system]}{" "}
+                        · {r.misses.length}
+                      </button>
+                    ))}
+                  </div>
+                  {version !== "v2" && (
+                    <p className="mb-3">
+                      iPhone sales and the CFO are outside the three statements.
+                      Both questions require refusal.
+                    </p>
+                  )}
+                  {runs
+                    .filter((r) => r === activeEngine)
+                    .map((r) => (
+                      <details open className="missDetails" key={r.system}>
+                        <summary>
+                          {r.system} · {systems[r.system]} — {r.misses.length}{" "}
+                          misses
+                        </summary>
+                        <p>
+                          {r.timestamp} · {r.parser} · {r.model ?? "No LLM"}{" "}
+                          {r.retrieval && "· " + r.retrieval}
+                        </p>
+
+                        {r.misses.map((m) => (
+                          <article key={m.id}>
+                            <strong>{m.question}</strong>
+                            <span className="missReason">{m.reason}</span>
+                            <p>
+                              Expected ·{" "}
+                              {m.expected_value === null
+                                ? m.id === "profit" ||
+                                  ("category" in m &&
+                                    m.category === "clarification")
+                                  ? "Ask for clarification"
+                                  : "Refuse"
+                                : `${m.expected_value} ${m.expected_unit}`}
+                            </p>
+                            <details>
+                              <summary>Answer and notes</summary>
+                              <p>{m.answer}</p>
+                              <p>{m.note}</p>
+                            </details>
+                          </article>
+                        ))}
+                        <details>
+                          <summary>Run metadata</summary>
+                          <p>
+                            Commit {r.git_commit}
+                            <br />
+                            Key {r.key_hash}
+                            <br />
+                            PDF {r.pdf_hash}
+                          </p>
+                        </details>
+                      </details>
+                    ))}
+                </section>
+              )}
+            </>
+          )}
         </>
       )}
     </div>

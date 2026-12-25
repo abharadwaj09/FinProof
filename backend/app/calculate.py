@@ -1,3 +1,5 @@
+import re
+from collections.abc import Sequence
 from decimal import ROUND_HALF_EVEN, localcontext
 from typing import Literal
 
@@ -8,20 +10,25 @@ from sqlalchemy import select
 from .calculation_engine import evaluator
 from .calculation_engine.parser import Call, ProgramError, parse
 from .config import calculation_depth
+from .disclosures import FootnoteFactProxy
 from .documents import DB, Problem, SessionID, owned
-from .models import Document, Fact
+from .models import DisclosureItem, Document, Fact
+from .narrative import NarrativeClaim, NarrativeStatus
 from .pipeline import UploadError
 from .storage import pdf_source
 from .verification.checks import Check, Sources, read_sources, status, verify
 
 
 class Program(BaseModel):
-    document_id: str
+    document_id: str | None = None
+    document_ids: list[str] | None = Field(default=None, max_length=10)
     program: str
 
 
 class Operand(BaseModel):
     fact_id: str
+    document_id: str | None = None
+    company: str | None = None
     metric_raw: str
     metric_normalized: str | None
     period: str
@@ -32,6 +39,12 @@ class Operand(BaseModel):
     fact_type: str
     statement: str | None
     section: str | None
+    source_kind: Literal["statement", "footnote"] | None = "statement"
+    note_number: str | None = None
+    note_title: str | None = None
+    subsection_title: str | None = None
+    section_id: str | None = None
+    restated: bool = False
 
 
 class Citation(BaseModel):
@@ -40,13 +53,44 @@ class Citation(BaseModel):
     pdf_page_index: int
     printed_page_number: int | None
     bbox: list[float]
+    source_kind: Literal["statement", "footnote"] | None = "statement"
+    note_number: str | None = None
+    note_title: str | None = None
+    subsection_title: str | None = None
+    section_id: str | None = None
+    restated: bool = False
 
 
 class Number(BaseModel):
     value: str
     result_type: Literal["currency", "percent", "ratio", "number"]
     unit: str
-    representation: Literal["percentage", "base_units", "fraction", "number"]
+    representation: Literal[
+        "percentage", "percentage_points", "base_units", "fraction", "number"
+    ]
+    semantic_kind: (
+        Literal[
+            "monetary",
+            "percentage",
+            "percentage_points",
+            "relative_percentage_change",
+            "ratio",
+            "number",
+        ]
+        | None
+    ) = None
+
+
+class Step(BaseModel):
+    step_id: str
+    op: str
+    inputs: list[str]
+    label: str
+    value: str
+    unit: str
+    result_type: Literal["currency", "percent", "ratio", "number"]
+    fact_ids: list[str]
+    depends_on: list[str] = Field(default_factory=list)
 
 
 class Answer(BaseModel):
@@ -58,6 +102,12 @@ class Answer(BaseModel):
     status: Literal["verified", "verified_with_caveats", "insufficient_evidence"]
     result: Number | None
     error: Problem | None
+    steps: list[Step] = Field(default_factory=list)
+    narrative_status: NarrativeStatus | None = "not_requested"
+    narrative_answer: str | None = None
+    narrative_claims: list[NarrativeClaim] = Field(default_factory=list)
+    legal_disclaimer: str | None = None
+    restatement_notices: list[str] = Field(default_factory=list)
 
 
 router = APIRouter(tags=["Calculations"])
@@ -67,53 +117,168 @@ router = APIRouter(tags=["Calculations"])
     "/calculate", responses={code: {"model": Problem} for code in (404, 409, 422)}
 )
 def calculate(body: Program, session_id: SessionID, db: DB) -> Answer:
-    document = owned(body.document_id, session_id, db)
-    if document.status != "ready":
-        raise UploadError(409, "not_ready", "Wait for extraction to finish.")
-    return run_program(body, document, db)
+    raw_ids = list(body.document_ids or [])
+    if body.document_id:
+        if raw_ids and body.document_id not in raw_ids:
+            raise UploadError(
+                422, "invalid_request", "Conflicting document_id and document_ids."
+            )
+        if not raw_ids:
+            raw_ids = [body.document_id]
+    deduped = list(dict.fromkeys(d for d in raw_ids if d))
+    if not deduped:
+        raise UploadError(422, "invalid_request", "Select at least one document.")
+    if len(deduped) > 5:
+        raise UploadError(
+            422, "too_many_documents", "Select at most 5 documents per calculation."
+        )
+    documents = [owned(did, session_id, db) for did in deduped]
+    for doc in documents:
+        if doc.status != "ready":
+            raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+    return run_program(body, documents if len(documents) > 1 else documents[0], db)
 
 
-def run_program(body: Program, document: Document, db: DB) -> Answer:
+def run_program(
+    body: Program,
+    document: Document | Sequence[Document],
+    db: DB,
+    *,
+    allow_restated: bool = False,
+) -> Answer:
     try:
         tree = parse(body.program, calculation_depth())
     except ProgramError as exc:
         raise UploadError(422, exc.code, str(exc)) from exc
 
     return execute(
-        body.program, tree, document, load_facts(document, db, set(tree.references()))
+        body.program,
+        tree,
+        document,
+        load_facts(document, db, set(tree.references())),
+        allow_restated=allow_restated,
     )
 
 
-def load_facts(document, db, keys):
-    return {
+def load_facts(
+    document: Document | Sequence[Document], db: DB, keys: set[str]
+) -> dict[str, Fact | FootnoteFactProxy]:
+    docs = [document] if isinstance(document, Document) else list(document)
+    doc_ids = [d.document_id for d in docs]
+    doc_by_id = {d.document_id: d for d in docs}
+    out: dict[str, Fact | FootnoteFactProxy] = {
         f.fact_id: f
         for f in db.scalars(
-            select(Fact).where(
-                Fact.document_id == document.document_id, Fact.fact_id.in_(keys)
-            )
+            select(Fact).where(Fact.document_id.in_(doc_ids), Fact.fact_id.in_(keys))
         )
     }
+    missing_keys = set(keys) - set(out)
+    if missing_keys:
+        for item in db.scalars(
+            select(DisclosureItem).where(
+                DisclosureItem.document_id.in_(doc_ids),
+                DisclosureItem.disclosure_id.in_(missing_keys),
+                DisclosureItem.evidence_type == "footnote_table_cell",
+                DisclosureItem.numeric_value.is_not(None),
+            )
+        ):
+            parent = doc_by_id[item.document_id]
+            out[item.disclosure_id] = FootnoteFactProxy(
+                item,
+                parent.company,
+                reporting_basis=parent.accounting_basis or "unspecified",
+                period_end_date=parent.fiscal_period_end,
+            )
+    return out
+
+
+def _step_label(
+    step: evaluator.EvalStep,
+    facts: dict[str, Fact],
+    prior: dict[str, evaluator.EvalStep],
+) -> str:
+    def arg_name(ref: str) -> str:
+        if ref in prior:
+            return prior[ref].step_id.upper()
+        f = facts[ref]
+        raw_slug = re.sub(r"[^a-zA-Z0-9 ]+", " ", f.metric_raw).strip()
+        name = (f.metric_normalized or raw_slug or ref).replace("_", " ")
+        return f"{name} ({f.period})"
+
+    parts = [arg_name(ref) for ref in step.inputs]
+    if step.op == "add":
+        return " + ".join(parts)
+    if step.op == "subtract":
+        return f"{parts[0]} − {parts[1]}"
+    if step.op == "multiply":
+        return f"{parts[0]} × {parts[1]}"
+    if step.op in {"divide", "ratio"}:
+        return f"{parts[0]} ÷ {parts[1]}"
+    if step.op == "margin":
+        return f"({parts[0]} ÷ {parts[1]}) × 100"
+    if step.op == "percent_change":
+        return f"({parts[0]} − {parts[1]}) ÷ {parts[1]} × 100"
+    if step.op == "average":
+        return f"average({', '.join(parts)})"
+    if step.op == "cagr":
+        return f"CAGR({parts[0]} → {parts[1]})"
+    return f"{step.op}({', '.join(parts)})"
 
 
 def execute(
     program: str,
     tree: Call,
-    document: Document,
+    document: Document | Sequence[Document],
     facts: dict[str, Fact],
     sources: Sources | None = None,
+    *,
+    allow_restated: bool = False,
 ) -> Answer:
     keys = list(dict.fromkeys(tree.references()))
     rows = [facts[k] for k in keys if k in facts]
     outcome = evaluator.evaluate(tree, facts)
+    traced = (
+        evaluator.evaluate_steps(tree, facts)
+        if isinstance(outcome, evaluator.Result)
+        else outcome
+    )
+    steps_out: list[Step] = []
+    if isinstance(traced, list):
+        prior_map: dict[str, evaluator.EvalStep] = {}
+        for s in traced:
+            steps_out.append(
+                Step(
+                    step_id=s.step_id,
+                    op=s.op,
+                    inputs=list(s.inputs),
+                    label=_step_label(s, facts, prior_map),
+                    value=str(s.result.value),
+                    unit=s.result.unit,
+                    result_type=s.result.result_type,
+                    fact_ids=list(s.fact_ids),
+                    depends_on=list(s.depends_on),
+                )
+            )
+            prior_map[s.step_id] = s
+    docs = [document] if isinstance(document, Document) else list(document)
+    allowed_doc_ids = {d.document_id for d in docs}
+
+    def _pdf_for_doc(did: str):
+        if did not in allowed_doc_ids:
+            raise FileNotFoundError("Unauthorized document reference")
+        return pdf_source(did)
+
     checks = verify(
         tree,
         facts,
-        pdf_source(document.document_id),
+        _pdf_for_doc if len(docs) > 1 else pdf_source(docs[0].document_id),
         outcome.value if isinstance(outcome, evaluator.Result) else None,
         sources=sources,
         result_units=(outcome.result_type, outcome.unit)
         if isinstance(outcome, evaluator.Result)
         else None,
+        expected_steps=steps_out if steps_out else None,
+        allow_restated=allow_restated,
     )
     verdict = status(checks)
     result = None
@@ -121,23 +286,48 @@ def execute(
     if isinstance(outcome, evaluator.Failure):
         error = Problem(code=outcome.code, message=outcome.message)
         answer = error.message
+        steps_out = []
     elif verdict == "insufficient_evidence":
         answer = "Insufficient evidence. Review the failed checks."
+        steps_out = []
     else:
         kind = outcome.result_type
-        result = Number(
-            value=str(outcome.value),
-            result_type=kind,
-            unit=outcome.unit,
-            representation={
+        rep = (
+            "percentage_points"
+            if outcome.unit == "pp"
+            else {
                 "percent": "percentage",
                 "currency": "base_units",
                 "ratio": "fraction",
                 "number": "number",
-            }[kind],
+            }[kind]
+        )
+        sem = (
+            "percentage_points"
+            if outcome.unit == "pp"
+            else (
+                "relative_percentage_change"
+                if tree.op == "percent_change"
+                else {
+                    "currency": "monetary",
+                    "percent": "percentage",
+                    "ratio": "ratio",
+                    "number": "number",
+                }[kind]
+            )
+        )
+        result = Number(
+            value=str(outcome.value),
+            result_type=kind,
+            unit=outcome.unit,
+            representation=rep,
+            semantic_kind=sem,
         )
         answer = f"{result.value} {result.unit}"
-        if kind == "percent":
+        if outcome.unit == "pp":
+            with localcontext(rounding=ROUND_HALF_EVEN):
+                answer = f"{outcome.value:.2f} percentage points"
+        elif kind == "percent":
             with localcontext(rounding=ROUND_HALF_EVEN):
                 answer = f"{outcome.value:.2f}% (percentage)"
     return Answer(
@@ -148,9 +338,33 @@ def execute(
         result=result,
         error=error,
         operands=[
-            Operand.model_validate({**vars(f), "value": str(f.value)}) for f in rows
+            Operand.model_validate(
+                {
+                    **vars(f),
+                    "value": str(f.value),
+                    "document_id": getattr(f, "document_id", None),
+                    "company": getattr(f, "company", None),
+                    "section_id": (getattr(f, "qualifiers", None) or {}).get(
+                        "section_id"
+                    ),
+                    "restated": bool(getattr(f, "restated", False)),
+                }
+            )
+            for f in rows
         ],
-        citations=[Citation.model_validate(f, from_attributes=True) for f in rows],
+        citations=[
+            Citation.model_validate(
+                {
+                    **vars(f),
+                    "section_id": (getattr(f, "qualifiers", None) or {}).get(
+                        "section_id"
+                    ),
+                    "restated": bool(getattr(f, "restated", False)),
+                }
+            )
+            for f in rows
+        ],
+        steps=steps_out,
     )
 
 

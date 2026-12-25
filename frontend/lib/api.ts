@@ -4,6 +4,7 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 export type Doc = Schemas["Summary"];
 export type Answer = Schemas["Response"];
+export type CalculationStep = Schemas["app__calculate__Step"];
 export type Citation = Schemas["Citation"];
 export type Stage = Schemas["Status"];
 export const mock = process.env.NEXT_PUBLIC_MOCK === "1";
@@ -66,7 +67,7 @@ async function sampleMetadata(): Promise<
   Pick<Doc, "company" | "filename" | "form" | "page_count">
 > {
   const response = await fetch("/sample.json");
-  if (!response.ok) throw Error("Sample unavailable. Try uploading a report.");
+  if (!response.ok) throw Error("Apple’s 10-K is unavailable. Try uploading a report.");
   return response.json();
 }
 async function recordedSample(): Promise<Doc> {
@@ -109,7 +110,7 @@ export async function remove(id: string) {
 }
 export async function upload(file?: File): Promise<Doc> {
   if (mock) {
-    if (file) throw Error("Recorded mode only supports the sample report.");
+    if (file) throw Error("File uploads require a live connection.");
     const demo = await recordedSample();
     sessionStorage.setItem(demoKey, demo.document_id);
     return demo;
@@ -124,7 +125,7 @@ export async function upload(file?: File): Promise<Doc> {
     }
     const demo = await sampleMetadata();
     const res = await fetch("/" + demo.filename);
-    if (!res.ok) throw Error("Sample unavailable. Try uploading a report.");
+    if (!res.ok) throw Error("Apple’s 10-K is unavailable. Try uploading a report.");
     form.append("file", await res.blob(), demo.filename);
   }
   return (await request("/documents", { method: "POST", body: form })).json();
@@ -137,10 +138,14 @@ export async function pdf(id: string) {
   return res.arrayBuffer();
 }
 export async function ask(
-  document_id: string,
+  document_id: string | string[],
   question: string,
 ): Promise<Answer> {
+  const ids = Array.isArray(document_id) ? document_id : [document_id];
   if (mock) {
+    if (ids.length > 1) {
+      throw Error("Offline answers cover one report at a time.");
+    }
     const { default: answers } =
       await import("../../docs/apple_questions.json");
     const { default: more } = await import("../../docs/apple_followups.json");
@@ -150,11 +155,14 @@ export async function ask(
     );
     if (!row)
       throw Error(
-        "Recorded mode has no matching answer. Choose a suggested question.",
+        "No offline answer is available. Choose a suggested question.",
       );
     return row.response as Answer;
   }
-  const body: Schemas["Question"] = { document_id, question };
+  const body: Schemas["Question"] =
+    ids.length > 1
+      ? { document_ids: ids, question }
+      : { document_id: ids[0], question };
   return (
     await request("/ask", {
       method: "POST",
@@ -167,6 +175,8 @@ export async function ask(
 export type Cell = Schemas["Cell"];
 export type LineItem = Schemas["Line"];
 export type Calculation = Schemas["Answer"];
+export type NarrativeClaim = Schemas["NarrativeClaim"];
+export type DisclosureRef = Schemas["DisclosureRef"];
 export type Filing = {
   data: Schemas["Statements"];
   results: Calculation[];
@@ -178,7 +188,7 @@ export async function filingFacts(
 ): Promise<Filing["data"]> {
   if (mock)
     return (
-      (await import("../../docs/apple_statements.json")).default as Filing
+      (await import("../../docs/apple_statements.json")).default as unknown as Filing
     ).data;
   return (
     await request("/documents/" + encodeURIComponent(id) + "/facts", { signal })
@@ -190,7 +200,8 @@ export async function statements(
   onFacts: (data: Filing["data"]) => void,
 ): Promise<Filing> {
   if (mock)
-    return (await import("../../docs/apple_statements.json")).default as Filing;
+    return (await import("../../docs/apple_statements.json"))
+      .default as unknown as Filing;
   const data = await filingFacts(id, signal);
   onFacts(data);
   const programs = data.statements.flatMap((s) =>
@@ -219,7 +230,7 @@ export async function statements(
 }
 export type BenchmarkRun = Schemas["SummaryRun"];
 export async function benchmark(run = false): Promise<BenchmarkRun[]> {
-  if (mock) throw Error("Local runs are unavailable in recorded mode.");
+  if (mock) throw Error("Running a benchmark requires a live connection.");
   const response = run
     ? await request("/benchmark/run", {
         method: "POST",
@@ -227,6 +238,20 @@ export async function benchmark(run = false): Promise<BenchmarkRun[]> {
         body: "{}",
       })
     : await request("/benchmark/results");
+  return response.json();
+}
+
+export async function disclosures(
+  id: string,
+  signal: AbortSignal,
+  note?: string,
+): Promise<DisclosureRef[]> {
+  if (mock) return [];
+  const q = note ? "?note=" + encodeURIComponent(note) : "";
+  const response = await request(
+    "/documents/" + encodeURIComponent(id) + "/disclosures" + q,
+    { signal },
+  );
   return response.json();
 }
 

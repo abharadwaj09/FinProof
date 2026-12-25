@@ -8,21 +8,49 @@ from uuid import NAMESPACE_URL, uuid5
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .disclosures import index_disclosures
+from .filing import basis as filing_basis
 from .filing import caption as statement_caption
-from .filing import cover, currency
+from .filing import cover, currency, has_consolidated_note
 from .metrics import DASHES, lookup, parse_value, units
 from .models import Document, Fact
 from .question_parser.scope import company_names
 
 TITLES = {
     "income": r"income statements?|statements? of (?:operations|income|earnings|profit and loss)",
-    "balance": r"balance sheets?|statements? of financial position",
+    "balance": r"balance sheets?|financial position|statements? of financial position",
     "cash_flow": r"cash flows? statements?|statements? of cash flows?",
 }
 METHOD = "pymupdf.tables.v1"
 
 
-def locate(text: str):
+def _page_words(page):
+    raw = page.get_text("words", sort=True)
+    if not raw:
+        return raw
+    merged = []
+    i = 0
+    while i < len(raw):
+        w = list(raw[i])
+        # Merge Swiss/IFRS thin-space thousands groups (e.g. "50" + "317" -> "50\u2005317").
+        while (
+            i + 1 < len(raw)
+            and abs(w[1] - raw[i + 1][1]) <= 2.0
+            and 0.0 <= raw[i + 1][0] - w[2] <= 5.5
+            and re.fullmatch(r"[+\-−–]?\d{1,3}", w[4])
+            and re.fullmatch(r"\d{3}", raw[i + 1][4])
+        ):
+            nxt = raw[i + 1]
+            w[4] = f"{w[4]}\u2005{nxt[4]}"
+            w[2] = max(w[2], nxt[2])
+            w[3] = max(w[3], nxt[3])
+            i += 1
+        merged.append(tuple(w))
+        i += 1
+    return merged
+
+
+def locate(text: str, allow_condensed: bool = True):
     lines = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
     for i, line in enumerate(lines[:8]):
         if re.search(
@@ -34,11 +62,25 @@ def locate(text: str):
             r"^.*?\bconsolidated ", "consolidated ", line, flags=re.IGNORECASE
         )
         for continuation in ["", *lines[i + 1 : i + 3]]:
-            title = (title + " " + continuation).strip()
+            candidate = (title + " " + continuation).strip()
+            candidate = re.sub(
+                r"\s+(?:for the years? ended|at december|as of)\b.*$",
+                "",
+                candidate,
+                flags=re.IGNORECASE,
+            ).strip()
+            if not allow_condensed and re.search(
+                r"\bcondensed\b", candidate, re.IGNORECASE
+            ):
+                continue
+            if re.fullmatch(
+                r"consolidated results of operations", candidate, re.IGNORECASE
+            ) and re.search(r"\bstatement\s+1\b", text[:400], re.IGNORECASE):
+                return "income"
             for name, pattern in TITLES.items():
                 if re.fullmatch(
                     r"(?:(?:condensed|consolidated) )*(?:" + pattern + r")",
-                    title,
+                    candidate,
                     re.IGNORECASE,
                 ):
                     return name
@@ -65,7 +107,7 @@ def column_radius(centers, width):
 
 
 def periods(page):
-    words = page.get_text("words", sort=True)
+    words = _page_words(page)
     candidates = [
         w
         for w in words
@@ -152,6 +194,44 @@ def periods(page):
     return result
 
 
+def column_superheaders(page, columns):
+    """Detect merged/multi-level superheaders (e.g., Restated / Original) above year columns."""
+    if not columns:
+        return {}
+    words = page.get_text("words", sort=True)
+    centers = [c[0] for c in columns]
+    radius = column_radius(centers, page.rect.width)
+    out = {}
+    for center, col_bottom, period, _ in columns:
+        band = [
+            w[4]
+            for w in words
+            if col_bottom - 44 <= w[1] <= col_bottom - 9
+            and abs((w[0] + w[2]) / 2 - center) <= max(radius * 1.15, 42)
+        ]
+        # Also catch wide merged headers centered across multiple adjacent columns.
+        header_txt = " ".join(band).strip()
+        low = header_txt.lower()
+        is_restated = bool(
+            re.search(r"\b(?:as\s+)?(?:restated|revised)\b", low)
+            and not re.search(r"\bpreviously\s+reported\b", low)
+        )
+        is_original = bool(
+            re.search(
+                r"\b(?:previously\s+reported|as\s+(?:originally\s+)?reported|original)\b",
+                low,
+            )
+        )
+        out[period] = {
+            "superheader": header_txt or None,
+            "restated": is_restated,
+            "basis_tag": "restated"
+            if is_restated
+            else ("original" if is_original else None),
+        }
+    return out
+
+
 def grids(page, header_bottom):
     tables = page.find_tables().tables
     if not tables:
@@ -191,7 +271,7 @@ def aligned_rows(page, columns, bottom):
     centers = [c[0] for c in columns]
     gap = min(b - a for a, b in itertools.pairwise(centers))
     lines = []
-    for word in sorted(page.get_text("words"), key=lambda w: w[1]):
+    for word in sorted(_page_words(page), key=lambda w: w[1]):
         if word[1] < bottom - 2:
             continue
         if not lines or word[1] - lines[-1][0][1] > 2:
@@ -256,7 +336,16 @@ def row_label(items, words):
     return " ".join(selected)
 
 
-def extract(page, text, statement, doc, form=None):
+def extract(
+    page,
+    text,
+    statement,
+    doc,
+    form=None,
+    *,
+    consolidated_filing=False,
+    accounting_basis="unspecified",
+):
     columns = periods(page)
     caption = statement_caption(text)
     denomination = currency(caption, text, form)
@@ -289,9 +378,12 @@ def extract(page, text, statement, doc, form=None):
         groups = [aligned_rows(page, columns, bottom)]
     else:
         groups = [grid_rows(table) for table in tables]
-    words = page.get_text("words", sort=True)
+    words = _page_words(page)
+    col_meta = column_superheaders(page, columns)
+    record["column_headers"] = {col[2]: col_meta.get(col[2], {}) for col in columns}
     for number, group in enumerate(groups):
         table_id = f"{statement}:{page.number}:{number}"
+        row_stack = []
         for row, items in enumerate(group):
             label = row_label(items, words)
             # Supplementary tables may repeat the fiscal header on the same
@@ -308,6 +400,26 @@ def extract(page, text, statement, doc, form=None):
                 activity = cash_section(activity, label)
             if label.endswith(":"):
                 section = label
+            label_box = items[0][1] if items else None
+            label_x = float(label_box[0]) if label_box else 0.0
+            has_row_nums = any(
+                c_idx > 0 and isinstance(raw, str) and parse_value(raw) is not None
+                for c_idx, (raw, _) in enumerate(items)
+            )
+            if label and not has_row_nums:
+                while row_stack and row_stack[-1][0] >= label_x - 3.0:
+                    row_stack.pop()
+                row_stack.append((label_x, label.rstrip(":")))
+                row_path = " > ".join(name for _, name in row_stack)
+            else:
+                active_parents = [
+                    name
+                    for px, name in row_stack
+                    if px < label_x - 3.0 or name != label
+                ]
+                row_path = (
+                    " > ".join([*active_parents, label]) if active_parents else label
+                )
             for col, (raw, box) in enumerate(items):
                 if box is None:
                     continue
@@ -317,6 +429,7 @@ def extract(page, text, statement, doc, form=None):
                     "col": col,
                     "bbox": list(box),
                     "raw_text": raw or "",
+                    "row_path": row_path,
                 }
                 record["cells"].append(cell)
                 if (
@@ -353,12 +466,15 @@ def extract(page, text, statement, doc, form=None):
                         metric = "net_income"
                     if re.fullmatch("consolidated net income", clean, re.IGNORECASE):
                         metric = "income_including_noncontrolling_interests"
+                    if re.fullmatch("profit", clean, re.IGNORECASE) and not metric:
+                        metric = "net_income"
                 kind, scale = units(caption, metric, raw)
                 center = (box[0] + box[2]) / 2
                 matches = [c for c in columns if abs(c[0] - center) < radius]
                 if len(matches) != 1:
                     continue
                 _, _, period, end = matches[0]
+                is_restated = bool(col_meta.get(period, {}).get("restated"))
                 confidence = (
                     100
                     - 20 * (metric is None)
@@ -370,9 +486,21 @@ def extract(page, text, statement, doc, form=None):
                 ):
                     confidence -= 10
                 identity = f"{doc.document_id}/{table_id}/{row}/{col}"
+                scope_val = (
+                    "company"
+                    if re.search(
+                        r"\b(?:parent company[- ]only|standalone|unconsolidated)\b",
+                        caption.lower() + " " + text[:400].lower(),
+                    )
+                    else (
+                        "consolidated"
+                        if ("consolidated" in caption.lower() or consolidated_filing)
+                        else "company"
+                    )
+                )
                 facts.append(
                     Fact(
-                        **cell,
+                        **{k: v for k, v in cell.items() if k != "row_path"},
                         fact_id=str(uuid5(NAMESPACE_URL, identity)),
                         document_id=doc.document_id,
                         company=doc.company,
@@ -391,10 +519,9 @@ def extract(page, text, statement, doc, form=None):
                         period=period,
                         period_end_date=end,
                         period_type="instant" if statement == "balance" else "duration",
-                        scope="consolidated"
-                        if "consolidated" in caption.lower()
-                        else "company",
-                        reporting_basis="unspecified",
+                        scope=scope_val,
+                        reporting_basis=accounting_basis or "unspecified",
+                        restated=is_restated,
                         pdf_page_index=page.number,
                         printed_page_number=printed,
                         extraction_method=METHOD,
@@ -410,8 +537,20 @@ def index_statements(engine, document_id, pdf, pages):
         if doc is None:
             return
         doc.company, form = cover(pages)
+        doc.form = form
+        acct_basis = filing_basis(pages, form)
+        consolidated_filing = has_consolidated_note(pages, form)
+        doc.accounting_basis = acct_basis
+        if not doc.source_provenance:
+            from .seed import DIGEST
+
+            doc.source_provenance = (
+                "seeded_sample" if doc.sha256 == DIGEST else "uploaded_pdf"
+            )
         records = []
         facts = []
+        seen_non_condensed: set[str] = set()
+        pending_by_stmt: list[tuple[str, bool, object, list]] = []
         for index, text in enumerate(pages):
             if form == "integrated annual report":
                 if "crore" not in text.lower():
@@ -419,12 +558,18 @@ def index_statements(engine, document_id, pdf, pages):
                 text = pdf[index].get_text(sort=True)
                 if not re.search(r"^consolidated ", text.lstrip(), re.IGNORECASE):
                     continue
-            statement = locate(text)
+            allow_cond = form not in {
+                "10-K",
+                "20-F",
+                "40-F",
+                "integrated annual report",
+            }
+            statement = locate(text, allow_condensed=allow_cond)
             if (
                 not statement
                 and form
                 and re.search(
-                    r"consolidated (?:statements?|balance sheets?|income statements?)",
+                    r"consolidated (?:statements?|balance sheets?|income statements?|results of operations|financial position)",
                     text,
                     re.IGNORECASE,
                 )
@@ -434,15 +579,30 @@ def index_statements(engine, document_id, pdf, pages):
             ):
                 # Content-stream order may put a footer or the table first.
                 top = pdf[index].get_text(sort=True)
-                if locate(top):
-                    statement = locate(top)
+                if locate(top, allow_condensed=allow_cond):
+                    statement = locate(top, allow_condensed=allow_cond)
                     text = top
             if statement:
-                record, rows = extract(pdf[index], text, statement, doc, form)
+                record, rows = extract(
+                    pdf[index],
+                    text,
+                    statement,
+                    doc,
+                    form,
+                    consolidated_filing=consolidated_filing,
+                    accounting_basis=acct_basis,
+                )
                 if not rows:
                     continue
-                records.append(record)
-                facts.extend(rows)
+                is_cond = bool(re.search(r"\bcondensed\b", text[:600], re.IGNORECASE))
+                if not is_cond:
+                    seen_non_condensed.add(statement)
+                pending_by_stmt.append((statement, is_cond, record, rows))
+        for statement, is_cond, record, rows in pending_by_stmt:
+            if is_cond and statement in seen_non_condensed:
+                continue
+            records.append(record)
+            facts.extend(rows)
         # Retain stable primary keys for relations and citations on a repeat run.
         existing = {
             f.fact_id: f
@@ -457,6 +617,41 @@ def index_statements(engine, document_id, pdf, pages):
                 db.merge(fact)
             else:
                 db.add(fact)
+        db.flush()
+        try:
+            index_disclosures(db, doc, pdf, pages, facts)
+            doc.disclosure_status = "ready"
+        except Exception:  # noqa: BLE001 - preserve statement extraction if disclosures fail
+            db.rollback()
+            for fact in facts:
+                if fact.fact_id in existing:
+                    db.merge(fact)
+                else:
+                    db.add(fact)
+            doc.disclosure_status = "failed"
+        dated = sorted(
+            [(f.period, f.period_end_date) for f in facts if f.period_end_date],
+            key=lambda p: p[0],
+            reverse=True,
+        )
+        if dated:
+            doc.fiscal_year, doc.fiscal_period_end = dated[0]
+        else:
+            fy_only = sorted(
+                {f.period for f in facts if re.fullmatch(r"FY\d{4}", f.period or "")},
+                reverse=True,
+            )
+            doc.fiscal_year = fy_only[0] if fy_only else None
+        currencies = {
+            f.currency for f in facts if f.currency and f.fact_type == "monetary"
+        }
+        doc.currency = next(iter(currencies)) if len(currencies) == 1 else None
+        scopes = {f.scope for f in facts if f.scope}
+        doc.reporting_scope = (
+            "consolidated"
+            if "consolidated" in scopes
+            else (next(iter(scopes)) if len(scopes) == 1 else None)
+        )
         doc.statements = records
         doc.page_text = pages
         doc.status = "ready"

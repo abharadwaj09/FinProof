@@ -19,7 +19,7 @@ async function capture(page: Page, label: string) {
 }
 async function open(page: Page) {
   await page.goto("/library");
-  await page.getByText("Try the Apple sample").click();
+  await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
   await expect(page.getByText("Ready", { exact: true })).toBeVisible({
     timeout: 45000,
   });

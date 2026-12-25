@@ -9,5 +9,6 @@ httpx>=0.28,<1
 ruff>=0.11,<1
 PyMuPDF>=1.26.7,<2
 python-multipart>=0.0.22,<1
+fastembed>=0.10,<1
 PyJWT[crypto]>=2.12,<3
 redis>=5,<7

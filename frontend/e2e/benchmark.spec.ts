@@ -31,7 +31,7 @@ for (const width of [1280, 375]) {
       audit["v2-D"].precision.replace("/", " of "),
     );
     await page.getByLabel("Question set").selectOption("original");
-    if (mock) await expect(page.getByText("Recorded demo data")).toBeVisible();
+    if (mock) await expect(page.getByText("Precomputed results")).toBeVisible();
     const dir = "../evaluation/results";
     const files = readdirSync(dir).sort().reverse();
     for (const system of ["A-extractive", "B-extractive", "C", "D"]) {
@@ -89,7 +89,7 @@ test("Empty and failed results never display scores", async ({ page }) => {
   await page.route("**/benchmark/run", (route) =>
     route.fulfill({ status: 429, json: { message: "Wait one minute." } }),
   );
-  await page.getByText("Run local demo").click();
+  await page.getByText("Run benchmark").click();
   await expect(page.locator(".lab").getByRole("alert")).toContainText(
     "Wait one minute.",
   );

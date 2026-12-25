@@ -2,6 +2,8 @@
 let pending: Promise<void> | undefined;
 let lastReady = 0;
 let waking = false;
+let unavailable = false;
+export const startupFailed = () => unavailable;
 const listeners = new Set<() => void>();
 export function subscribeWake(listener: () => void) {
   listeners.add(listener);
@@ -9,7 +11,8 @@ export function subscribeWake(listener: () => void) {
     listeners.delete(listener);
   };
 }
-export const isWaking = () => waking;
+// A background recheck must not hide an already usable workspace.
+export const isWaking = () => waking && !lastReady;
 function display(value: boolean) {
   waking = value;
   listeners.forEach((listener) => listener());
@@ -30,6 +33,7 @@ async function probe(base: string) {
         response?.ok &&
         (await response.json().catch(() => null))?.status === "ok"
       ) {
+        unavailable = false;
         lastReady = Date.now();
         return;
       }
@@ -38,6 +42,7 @@ async function probe(base: string) {
         setTimeout(resolve, Math.min(2000, end - Date.now())),
       );
     }
+    if (!lastReady) unavailable = true;
     throw Error(
       "The backend did not respond within a minute. Check your connection and retry.",
     );
