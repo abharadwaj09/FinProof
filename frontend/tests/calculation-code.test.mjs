@@ -300,6 +300,126 @@ test("Combined statement and footnote Python generation escapes untrusted note p
   assert.equal(stdout, "53.07%");
 });
 
+test("Exact 34-digit Decimal Python parity across all Phase 16B footnote and combined families", () => {
+  const py = findPython();
+  assert.ok(py, "Expected Python runtime");
+
+  const cases = [
+    {
+      name: "footnote_lookup",
+      answer: {
+        status: "verified",
+        parsed: { operation: "lookup" },
+        result: { unit: "USD", representation: "base_units" },
+        operands: [
+          { fact_id: "d_1", value: "254098", scale: 1000000, period: "FY2026", metric_normalized: "iphone_revenue", source_kind: "footnote", note_number: "2" },
+        ],
+        citations: [{ fact_id: "d_1", pdf_page_index: 41, printed_page_number: 39 }],
+      },
+      checks: ['assert str(result) == "254098000000"', 'assert "footnote Note 2 iphone_revenue FY2026 p.39" in open_src'],
+      stdout: "254098000000",
+    },
+    {
+      name: "debt_maturity_sum_3op",
+      answer: {
+        status: "verified",
+        formula: "add(add(d_1,d_2),d_3)",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "USD", representation: "base_units" },
+        operands: [
+          { fact_id: "d_1", value: "9991", scale: 1000000, period: "2027", metric_normalized: "debt_maturity_2027", source_kind: "footnote", note_number: "10" },
+          { fact_id: "d_2", value: "9300", scale: 1000000, period: "2028", metric_normalized: "debt_maturity_2028", source_kind: "footnote", note_number: "10" },
+          { fact_id: "d_3", value: "5175", scale: 1000000, period: "2029", metric_normalized: "debt_maturity_2029", source_kind: "footnote", note_number: "10" },
+        ],
+        citations: [],
+      },
+      checks: ['assert str(step_1) == "19291000000"', 'assert str(result) == "24466000000"'],
+      stdout: "24466000000",
+    },
+    {
+      name: "inter_year_footnote_diff",
+      answer: {
+        status: "verified",
+        formula: "subtract(d_1,d_2)",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "USD", representation: "base_units" },
+        operands: [
+          { fact_id: "d_1", value: "4094", scale: 1000000, period: "FY2026", metric_normalized: "finished_goods_inventory", source_kind: "footnote", note_number: "7" },
+          { fact_id: "d_2", value: "3594", scale: 1000000, period: "FY2025", metric_normalized: "finished_goods_inventory", source_kind: "footnote", note_number: "7" },
+        ],
+        citations: [],
+      },
+      checks: ['assert str(result) == "500000000"'],
+      stdout: "500000000",
+    },
+    {
+      name: "component_share_exact_34digit",
+      answer: {
+        status: "verified",
+        formula: "margin(d_1,f_2)",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "%", representation: "percentage" },
+        operands: [
+          { fact_id: "d_1", value: "254098", scale: 1000000, period: "FY2026", metric_normalized: "iphone_revenue", source_kind: "footnote", note_number: "2" },
+          { fact_id: "f_2", value: "478834", scale: 1000000, period: "FY2026", metric_normalized: "revenue", source_kind: "statement" },
+        ],
+        citations: [],
+      },
+      checks: ['assert str(result) == "53.06598946607801451024781030586800"'],
+      stdout: "53.07%",
+    },
+    {
+      name: "reconciliation_nested_multiop",
+      answer: {
+        status: "verified",
+        formula: "subtract(f_1,add(add(d_1,d_2),d_3))",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "USD", representation: "base_units" },
+        operands: [
+          { fact_id: "f_1", value: "1000", scale: 1000, period: "FY2026", metric_normalized: "inventory", source_kind: "statement" },
+          { fact_id: "d_1", value: "300", scale: 1000, period: "FY2026", metric_normalized: "raw_materials_inventory", source_kind: "footnote", note_number: "5" },
+          { fact_id: "d_2", value: "400", scale: 1000, period: "FY2026", metric_normalized: "finished_goods_inventory", source_kind: "footnote", note_number: "5" },
+          { fact_id: "d_3", value: "200", scale: 1000, period: "FY2026", metric_normalized: "goods_in_process_inventory", source_kind: "footnote", note_number: "5" },
+        ],
+        citations: [],
+      },
+      checks: ['assert str(step_1) == "700000"', 'assert str(step_2) == "900000"', 'assert str(result) == "100000"'],
+      stdout: "100000",
+    },
+    {
+      name: "mixed_scales_footnote_and_statement",
+      answer: {
+        status: "verified",
+        formula: "margin(d_1,f_2)",
+        parsed: { operation: "multi_hop" },
+        result: { unit: "%", representation: "percentage" },
+        operands: [
+          { fact_id: "d_1", value: "500", scale: 1000, period: "FY2026", metric_normalized: "raw_materials_inventory", source_kind: "footnote", note_number: "5" },
+          { fact_id: "f_2", value: "3", scale: 1000000, period: "FY2026", metric_normalized: "inventory", source_kind: "statement" },
+        ],
+        citations: [],
+      },
+      checks: ['assert str(result) == "16.66666666666666666666666666666667"'],
+      stdout: "16.67%",
+    },
+  ];
+
+  for (const c of cases) {
+    const script = calculationCode(c.answer);
+    assert.ok(script, `${c.name} failed codegen`);
+    // Verify URI download roundtrip parity
+    const uri = "data:text/plain;charset=utf-8," + encodeURIComponent(script);
+    assert.equal(decodeURIComponent(uri.split(",")[1]), script);
+
+    const asserts = c.checks.filter((chk) => !chk.includes("open_src")).map((a) => "    " + a).join("\n");
+    if (c.name === "footnote_lookup") {
+      assert.ok(script.includes("# footnote Note 2 iphone_revenue FY2026 p.39"));
+    }
+    const out = execFileSync(py, ["-c", `${script}\n${asserts}`], { encoding: "utf8" }).trim();
+    assert.equal(out, c.stdout, `${c.name} output mismatch`);
+  }
+});
+
 test("No code for refusals or unsafe operands", () => {
   const a = example("margin");
   assert.equal(
