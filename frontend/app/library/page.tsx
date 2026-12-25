@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { sharedDemo, remove, explain, type Doc } from "@/lib/api";
+import { mock, sharedDemo, remove, explain, type Doc } from "@/lib/api";
 import { noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
 import { FileText, Trash2, CheckCircle2, ArrowRight } from "lucide-react";
