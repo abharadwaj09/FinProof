@@ -407,7 +407,7 @@ export default function Benchmark({
     <div className="lab">
       {mock && (
         <p role="status" className="mb-5 border-l-4 border-primary pl-3">
-          Recorded demo data
+          Precomputed results
         </p>
       )}
       <header className="flex flex-wrap justify-between gap-4 items-center">
@@ -418,7 +418,7 @@ export default function Benchmark({
         {version === "original" && !mock && (
           <Button disabled={busy} onClick={() => load(true)}>
             <Play size={16} />
-            Run local demo
+            Run benchmark
           </Button>
         )}
         <label>
@@ -484,7 +484,7 @@ export default function Benchmark({
           {!busy && (version !== "original" || !error) && !runs.length && (
             <EmptyState
               title="Not yet run"
-              description="Choose another question set or run the local demo under v1 local runs."
+              description="Choose another question set or select v1 · Local runs to run the benchmark."
             />
           )}
           {runs.length > 0 && (

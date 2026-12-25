@@ -651,15 +651,20 @@ body .source[open] {
 body:has(.offlineScreen) > :is(.workspace, .rail, footer, .mobileHeader) {
   display: none;
 }
-.offlineScreen[role="alert"] {
+body:has(.offlineScreen) {
+  padding-bottom: 0;
+}
+.offlineScreen:is([role="alert"], [role="status"]) {
   margin: 0;
   padding: 0;
   background: var(--paper);
   border: 0;
 }
 .offlineScreen header {
+  display: flex;
+  align-items: center;
   height: 96px;
-  padding: 20px 48px;
+  padding: 0 40px;
   border-bottom: 1px solid var(--hairline);
 }
 .offlineScreen section {
@@ -687,9 +692,34 @@ body:has(.offlineScreen) > :is(.workspace, .rail, footer, .mobileHeader) {
 .offlineScreen p {
   font-size: 18px;
   line-height: 1.55;
-  max-width: 570px;
+  max-width: 572px;
   margin: 0 auto 38px;
   color: var(--slate);
+}
+.offlineScreen .connecting {
+  margin-top: 20.5dvh;
+}
+.connectionMark {
+  width: 112px;
+  margin: auto;
+  background: center / 58% auto no-repeat url("/brand/finproof-mark-color.svg");
+}
+.connectionMark svg {
+  width: 100%;
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .connectionMark svg {
+    animation: connect-spin 1.2s linear infinite;
+  }
+}
+@keyframes connect-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.offlineScreen .connecting h1 {
+  margin: 34px auto 19px;
 }
 .offlineScreen .primaryBtn {
   min-width: 188px;
@@ -1061,8 +1091,14 @@ body:has(.offlineScreen) > :is(.workspace, .rail, footer, .mobileHeader) {
   .source .viewer {
     min-height: 32dvh;
   }
+  .connectionMark {
+    width: 92px;
+  }
+  .offlineScreen .connecting h1 {
+    margin: 26px auto 18px;
+  }
   .offlineScreen header {
-    padding: 16px;
+    padding: 0 14px;
     height: 72px;
   }
   .offlineScreen .railLogo {
@@ -2356,5 +2392,26 @@ body * {
   }
   .workspace .library .libraryWithReports + .reports {
     margin-top: 24px;
+  }
+}
+
+@media (max-height: 620px) {
+  .offlineScreen section,
+  .offlineScreen .connecting {
+    margin-top: 20px;
+    padding-bottom: 20px;
+  }
+  .offlineScreen .connectionMark,
+  .offlineScreen section > span {
+    width: 64px;
+    height: 64px;
+  }
+  .offlineScreen h1,
+  .offlineScreen .connecting h1 {
+    margin: 14px auto;
+    font-size: 30px;
+  }
+  .offlineScreen p {
+    margin-bottom: 16px;
   }
 }

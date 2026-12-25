@@ -256,7 +256,7 @@ export default function Statements() {
               : "Explore financial statements from your annual report."}
           </p>
         </div>
-        {mock && <small className="recordedBadge">Recorded mode</small>}
+        {mock && <small className="recordedBadge">Offline data</small>}
         <ReportSwitcher reports={reports} />
       </header>
       {error ? (

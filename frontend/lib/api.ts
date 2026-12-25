@@ -65,7 +65,7 @@ async function sampleMetadata(): Promise<
   Pick<Doc, "company" | "filename" | "form" | "page_count">
 > {
   const response = await fetch("/sample.json");
-  if (!response.ok) throw Error("Sample unavailable. Try uploading a report.");
+  if (!response.ok) throw Error("Apple’s 10-K is unavailable. Try uploading a report.");
   return response.json();
 }
 async function recordedSample(): Promise<Doc> {
@@ -108,7 +108,7 @@ export async function remove(id: string) {
 }
 export async function upload(file?: File): Promise<Doc> {
   if (mock) {
-    if (file) throw Error("Recorded mode only supports the sample report.");
+    if (file) throw Error("File uploads require a live connection.");
     const demo = await recordedSample();
     sessionStorage.setItem(demoKey, demo.document_id);
     return demo;
@@ -123,7 +123,7 @@ export async function upload(file?: File): Promise<Doc> {
     }
     const demo = await sampleMetadata();
     const res = await fetch("/" + demo.filename);
-    if (!res.ok) throw Error("Sample unavailable. Try uploading a report.");
+    if (!res.ok) throw Error("Apple’s 10-K is unavailable. Try uploading a report.");
     form.append("file", await res.blob(), demo.filename);
   }
   return (await request("/documents", { method: "POST", body: form })).json();
@@ -142,7 +142,7 @@ export async function ask(
   const ids = Array.isArray(document_id) ? document_id : [document_id];
   if (mock) {
     if (ids.length > 1) {
-      throw Error("Recorded demo mode only supports single-report questions.");
+      throw Error("Offline answers cover one report at a time.");
     }
     const { default: answers } =
       await import("../../docs/apple_questions.json");
@@ -153,7 +153,7 @@ export async function ask(
     );
     if (!row)
       throw Error(
-        "Recorded mode has no matching answer. Choose a suggested question.",
+        "No offline answer is available. Choose a suggested question.",
       );
     return row.response as Answer;
   }
@@ -228,7 +228,7 @@ export async function statements(
 }
 export type BenchmarkRun = Schemas["SummaryRun"];
 export async function benchmark(run = false): Promise<BenchmarkRun[]> {
-  if (mock) throw Error("Local runs are unavailable in recorded mode.");
+  if (mock) throw Error("Running a benchmark requires a live connection.");
   const response = run
     ? await request("/benchmark/run", {
         method: "POST",

@@ -61,7 +61,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(
         page.getByRole("link", { name: "Upload an annual report" }),
       ).toBeVisible();
-      await page.getByRole("button", { name: "Try the Apple sample" }).click();
+      await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
       await expect(
         page.getByRole("heading", { name: "Ask Apple's 10-K anything." }),
       ).toBeVisible({ timeout: 45000 });
@@ -176,7 +176,7 @@ test("Pending question keeps the answer area and refusal offers alternatives", a
   await expect(
     page.getByRole("link", { name: "Upload an annual report" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Try the Apple sample" }).click();
+  await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
   await page
     .getByRole("textbox")
     .fill("What was Microsoft's revenue in FY2026?");

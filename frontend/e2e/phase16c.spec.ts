@@ -16,7 +16,7 @@ for (const width of [1280, 375]) {
       await page.goto("/analyst", { waitUntil: "domcontentloaded" });
 
       // 1. Add Apple sample in current session
-      await page.getByRole("button", { name: /Try the Apple sample/i }).click();
+      await page.getByRole("button", { name: /Open Apple’s 10-K/i }).click();
       await expect(page.getByText("Ask Apple's 10-K anything.")).toBeVisible({
         timeout: 45000,
       });

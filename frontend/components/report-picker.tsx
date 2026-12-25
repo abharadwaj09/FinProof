@@ -278,7 +278,7 @@ export function ReportPicker({
           </p>
         </section>
         {mock && (
-          <p className="sub demoNotice">Recorded mode · Sample report only</p>
+          <p className="sub demoNotice">Offline · Apple’s 10-K only</p>
         )}
         {(error || message) && (
           <p role="alert">
@@ -297,7 +297,7 @@ export function ReportPicker({
             disabled={busy || !docs}
             onClick={() => add()}
           >
-            Try the Apple sample <FpIcon name="continue" size={14} />
+            Open Apple’s 10-K <FpIcon name="continue" size={14} />
           </button>
         )}
       </>
@@ -386,7 +386,7 @@ export function ReportPicker({
           </section>
 
           {mock && (
-            <p className="sub demoNotice">Recorded mode · Sample report only</p>
+            <p className="sub demoNotice">Offline · Apple’s 10-K only</p>
           )}
           {(error || message) && (
             <p role="alert">
@@ -406,7 +406,7 @@ export function ReportPicker({
               disabled={busy || !docs}
               onClick={() => add()}
             >
-              Try the Apple sample <FpIcon name="continue" size={14} />
+              Open Apple’s 10-K <FpIcon name="continue" size={14} />
             </button>
             <ReportSwitcher reports={reports} />
           </div>
@@ -432,11 +432,11 @@ export function ReportPicker({
         id="example"
         inert={!showExample}
         className="welcomeRight"
-        aria-label="Sample verified answer"
+        aria-label="Example verified answer"
       >
         <div className="exampleMeta">
           <span className="examplePill">Example</span>
-          <span className="sub">Apple sample / FY2026</span>
+          <span className="sub">Apple / FY2026</span>
         </div>
 
         <div className="compactExample">

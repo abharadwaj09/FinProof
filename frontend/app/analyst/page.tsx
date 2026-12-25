@@ -546,7 +546,7 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
             <button onClick={() => open({})}>
               {isCompare ? `View sources (${docs.length})` : "View source"}
             </button>
-            {mock && " · Recorded demo data"}
+            {mock && " · Precomputed results"}
           </div>
         </div>
         {isCompare && (
@@ -745,7 +745,7 @@ export default function Analyst() {
             <p className="sub">Select an annual report to ask questions about it.</p>
             <ReportSwitcher reports={reports} />
             <Link className="primaryBtn" href="/">
-              Upload a report or try the sample{" "}
+              Upload a report or open Apple’s 10-K{" "}
               <FpIcon name="continue" size={18} />
             </Link>
           </>

@@ -127,7 +127,7 @@ export default function Library() {
             {!docs && !error && <p role="status">Loading reports…</p>}
             {docs?.length === 0 && (
               <p className="sub">
-                No reports yet. Upload a PDF or load the Apple sample above.
+                No reports yet. Upload a PDF or open Apple’s 10-K above.
               </p>
             )}
             {docs?.map((d) => {
@@ -229,7 +229,7 @@ export default function Library() {
             <p>
               {removing &&
                 (sharedDemo(removing.document_id)
-                  ? "Remove the demo from this library?"
+                  ? "Remove Apple’s 10-K from this library?"
                   : "Delete " +
                     removing.filename +
                     " and its facts and history?")}

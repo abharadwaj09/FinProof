@@ -143,12 +143,13 @@ export function WakeNotice() {
     startupFailed,
     () => false,
   );
-  if (failed)
-    return (
-      <div className="offlineScreen" role="alert">
-        <header>
-          <BrandLogo />
-        </header>
+  if (!failed && !waking) return null;
+  return (
+    <div className="offlineScreen" role={failed ? "alert" : "status"}>
+      <header>
+        <BrandLogo />
+      </header>
+      {failed ? (
         <section>
           <span>
             <FpIcon name="cloud-offline" size={44} />
@@ -166,13 +167,32 @@ export function WakeNotice() {
             Try again
           </button>
         </section>
-      </div>
-    );
-  return waking ? (
-    <p role="status" className="wakeNotice">
-      The backend is waking up, this can take up to a minute
-    </p>
-  ) : null;
+      ) : (
+        <section className="connecting">
+          <div className="connectionMark" aria-hidden="true">
+            <svg viewBox="0 0 112 112" fill="none" strokeWidth="5">
+              <circle cx="56" cy="56" r="53" stroke="var(--surface-tint)" />
+              <circle
+                cx="56"
+                cy="56"
+                r="53"
+                stroke="var(--link)"
+                strokeDasharray="125 209"
+                strokeLinecap="round"
+                transform="rotate(-110 56 56)"
+              />
+            </svg>
+          </div>
+          <h1>Connecting to FinProof</h1>
+          <p>
+            Your workspace will open automatically.
+            <br />
+            This can take up to a minute.
+          </p>
+        </section>
+      )}
+    </div>
+  );
 }
 
 function BrandLogo() {
