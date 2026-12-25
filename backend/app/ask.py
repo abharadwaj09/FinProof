@@ -4,7 +4,7 @@ import re
 import unicodedata
 from collections import OrderedDict
 from collections.abc import Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from hashlib import sha256
 from threading import Lock
@@ -1272,6 +1272,10 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         status=response.status,
         latency_ms=int((monotonic() - start) * 1000),
     )
+    if request.scope.get("account_mode") and doc.session_hash == session_key(
+        session_id
+    ):
+        trace.update(sentence=response.answer, saved=datetime.now(UTC).isoformat())
     db.add(
         QueryTrace(
             trace_id=response.trace_id,
@@ -1282,3 +1286,29 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     )
     db.commit()
     return response
+
+
+class Previous(BaseModel):
+    question: str
+    answer: str
+    saved: str
+
+
+@router.get("/documents/{document_id}/history")
+def history(document_id: str, session_id: SessionID, db: DB) -> list[Previous]:
+    doc = owned(document_id, session_id, db)
+    if doc.session_hash != session_key(session_id):
+        return []
+    return sorted(
+        [
+            Previous(
+                question=t.question,
+                answer=t.result["sentence"],
+                saved=t.result["saved"],
+            )
+            for t in db.scalars(select(QueryTrace).filter_by(document_id=document_id))
+            if "sentence" in t.result and "saved" in t.result
+        ],
+        key=lambda x: x.saved,
+        reverse=True,
+    )[:50]

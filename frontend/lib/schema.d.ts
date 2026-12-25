@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{document_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_documents__document_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{document_id}/facts": {
         parameters: {
             query?: never;
@@ -203,6 +220,23 @@ export interface paths {
         get: operations["facts_documents__document_id__facts_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Research */
+        post: operations["research_research_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -301,7 +335,7 @@ export interface components {
             result: components["schemas"]["Number"] | null;
             error: components["schemas"]["Problem"] | null;
             /** Steps */
-            steps?: components["schemas"]["Step"][];
+            steps?: components["schemas"]["app__calculate__Step"][];
             /**
              * Narrative Status
              * @default not_requested
@@ -511,6 +545,25 @@ export interface components {
             /** Extraction Confidence */
             extraction_confidence: number;
         };
+        /** Disclosure */
+        Disclosure: {
+            /** Marker */
+            marker: string;
+            /** Pdf Page Index */
+            pdf_page_index?: number | null;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Note Title */
+            note_title?: string | null;
+            /** Link Type */
+            link_type?: string | null;
+            /** Disclosure Id */
+            disclosure_id?: string | null;
+            /** Bbox */
+            bbox?: number[] | null;
+            /** Breakdown */
+            breakdown?: components["schemas"]["Part"][] | null;
+        };
         /** DisclosureRef */
         DisclosureRef: {
             /** Disclosure Id */
@@ -581,6 +634,15 @@ export interface components {
             op: "add" | "subtract" | "multiply" | "divide" | "percent_change" | "cagr" | "average" | "ratio" | "margin";
             /** Args */
             args: (components["schemas"]["ExprNode"] | components["schemas"]["LeafRef"])[];
+        };
+        /** Findings */
+        Findings: {
+            /** Reports */
+            reports: components["schemas"]["Report"][];
+            /** Difference */
+            difference?: string | null;
+            /** Caution */
+            caution?: string | null;
         };
         /** Footnote */
         Footnote: {
@@ -790,6 +852,29 @@ export interface components {
             /** Definition Note */
             definition_note?: string | null;
         };
+        /** Part */
+        Part: {
+            /** Path */
+            path: string[];
+            /** Raw Text */
+            raw_text: string;
+        };
+        /** Passage */
+        Passage: {
+            /** Pdf Page Index */
+            pdf_page_index: number;
+            /** Text */
+            text: string;
+        };
+        /** Previous */
+        Previous: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Saved */
+            saved: string;
+        };
         /** Problem */
         Problem: {
             /** Code */
@@ -815,6 +900,34 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** Report */
+        Report: {
+            /** Company */
+            company: string;
+            /** Filename */
+            filename: string;
+            cell: components["schemas"]["Cell"];
+            /** Notes */
+            notes: components["schemas"]["Disclosure"][];
+            /** Passages */
+            passages: components["schemas"]["Passage"][];
+            /** Steps */
+            steps: components["schemas"]["app__research__Step"][];
+            /** Restated */
+            restated: boolean;
+            /** Year End */
+            year_end: string | null;
+        };
+        /** Research */
+        Research: {
+            /** Selections */
+            selections: components["schemas"]["Selection"][];
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+        };
         /** Response */
         Response: {
             /** Answer */
@@ -835,7 +948,7 @@ export interface components {
             result: components["schemas"]["Number"] | null;
             error: components["schemas"]["Problem"] | null;
             /** Steps */
-            steps?: components["schemas"]["Step"][];
+            steps?: components["schemas"]["app__calculate__Step"][];
             /**
              * Narrative Status
              * @default not_requested
@@ -868,6 +981,13 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["Line"][];
         };
+        /** Selection */
+        Selection: {
+            /** Document Id */
+            document_id: string;
+            /** Fact Id */
+            fact_id: string;
+        };
         /** Statement */
         Statement: {
             /** Statement */
@@ -897,30 +1017,6 @@ export interface components {
             progress: number;
             /** Error */
             error: string | null;
-        };
-        /** Step */
-        Step: {
-            /** Step Id */
-            step_id: string;
-            /** Op */
-            op: string;
-            /** Inputs */
-            inputs: string[];
-            /** Label */
-            label: string;
-            /** Value */
-            value: string;
-            /** Unit */
-            unit: string;
-            /**
-             * Result Type
-             * @enum {string}
-             */
-            result_type: "currency" | "percent" | "ratio" | "number";
-            /** Fact Ids */
-            fact_ids: string[];
-            /** Depends On */
-            depends_on?: string[];
         };
         /** Summary */
         Summary: {
@@ -1002,6 +1098,41 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Step */
+        app__calculate__Step: {
+            /** Step Id */
+            step_id: string;
+            /** Op */
+            op: string;
+            /** Inputs */
+            inputs: string[];
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Result Type
+             * @enum {string}
+             */
+            result_type: "currency" | "percent" | "ratio" | "number";
+            /** Fact Ids */
+            fact_ids: string[];
+            /** Depends On */
+            depends_on?: string[];
+        };
+        /** Step */
+        app__research__Step: {
+            /** Label */
+            label: string;
+            /** Answer */
+            answer: string;
+            /** Inputs */
+            inputs: string[];
+            /** Citations */
+            citations: components["schemas"]["Citation"][];
         };
     };
     responses: never;
@@ -1560,6 +1691,48 @@ export interface operations {
             };
         };
     };
+    history_documents__document_id__history_get: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Session-Id": string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Previous"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     facts_documents__document_id__facts_get: {
         parameters: {
             query?: {
@@ -1612,6 +1785,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    research_research_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Session-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Research"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Findings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

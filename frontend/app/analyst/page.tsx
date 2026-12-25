@@ -24,6 +24,8 @@ import {
   operandSourceTag,
   type Selection,
 } from "@/components/trail";
+import { History } from "@/components/history";
+import { accountMode } from "@/lib/account";
 const Scope = createContext("");
 const Suggestions = createContext<string[]>([]);
 type Entry = { question: string; answer: Answer };
@@ -474,7 +476,10 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
   const [question, edit] = useState("");
   const [history, setHistory] = useState<Entry[]>(() =>
     JSON.parse(
-      sessionStorage.getItem(storage + ".history." + sessionScopeKey) || "[]",
+      accountMode
+        ? "[]"
+        : sessionStorage.getItem(storage + ".history." + sessionScopeKey) ||
+            "[]",
     ),
   );
   const [pending, setPending] = useState(""),
@@ -501,8 +506,8 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
       const answer = await ask(target, q);
       const next = [...history, { question: q, answer }];
       setHistory(next);
-
-      sessionStorage.setItem(
+      if (!accountMode)
+        sessionStorage.setItem(
         storage + ".history." + sessionScopeKey,
         JSON.stringify(next),
       );
@@ -705,6 +710,7 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
             Edit question
           </button>
         )}
+        {accountMode && !doc.is_sample && <History id={doc.document_id} />}
         {source && doc && (
           <Source
             doc={doc}

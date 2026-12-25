@@ -1,3 +1,4 @@
+import { Account } from "@/components/account";
 import localFont from "next/font/local";
 import Rail, { Footer, WakeNotice } from "@/components/rail";
 import "./globals.css";
@@ -33,10 +34,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             __html: `document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")`,
           }}
         />
-        <Rail />
-        <WakeNotice />
-        <main className="workspace w-full min-w-0">{children}</main>
-        <Footer />
+        <Account>
+          <Rail />
+          <WakeNotice />
+          <main className="workspace w-full min-w-0">{children}</main>
+          <Footer />
+        </Account>
       </body>
     </html>
   );

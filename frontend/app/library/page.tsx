@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import {
+  mock,
   storage,
   type Answer,
   sharedDemo,
@@ -124,6 +125,11 @@ export default function Library() {
 
           <section className="reports">
             <h2>Your reports</h2>
+            {!mock && docs?.some((d) => d.status === "ready") && (
+              <Link className="open" href="/research">
+                Inspect disclosures and compare reports <FpIcon name="continue" size={14} />
+              </Link>
+            )}
             {!docs && !error && <p role="status">Loading reports…</p>}
             {docs?.length === 0 && (
               <p className="sub">

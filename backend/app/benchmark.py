@@ -134,7 +134,16 @@ def local_worker(path=REPORT):
     env["STORAGE_BACKEND"] = "local"
     env["SEED_ON_START"] = "false"
     env["DATABASE_URL"] = "sqlite://"
-    for key in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "SUPABASE_BUCKET"):
+    for key in (
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_KEY",
+        "SUPABASE_BUCKET",
+        "REDIS_URL",
+        "OIDC_ISSUER",
+        "OIDC_AUDIENCE",
+        "OIDC_JWKS_URL",
+        "DURABLE_PROCESSING",
+    ):
         env[key] = ""
     subprocess.run(
         [sys.executable, "-m", "evaluation.custom_tests.run"],

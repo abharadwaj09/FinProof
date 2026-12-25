@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from . import jobs
 from .disclosures import ensure_disclosures_indexed
 from .models import (
     DisclosureItem,
@@ -173,7 +174,8 @@ def upload(
     doc = register(
         engine, session_id, file.file, file.filename or "report.pdf", company
     )
-    tasks.add_task(process, engine, doc.document_id)
+    if not jobs.enabled():
+        tasks.add_task(process, engine, doc.document_id)
     return doc
 
 

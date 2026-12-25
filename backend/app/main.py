@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from .accounts import configure
 from .ask import PlanCache
 from .ask import router as questions
 from .benchmark import router as benchmark
@@ -15,6 +16,7 @@ from .calculate import router as calculations
 from .config import make_engine
 from .documents import router, upload_error
 from .pipeline import UploadError
+from .research import router as research
 from .security import Guard
 from .startup_seed import start_if_enabled
 from .statements import router as statements
@@ -33,6 +35,7 @@ def create_app() -> FastAPI:
             app.state.engine.dispose()
 
     app = FastAPI(title="FinProof", lifespan=lifespan)
+    configure(app)
     app.add_middleware(Guard)
     origins = os.getenv(
         "ALLOWED_ORIGINS",
@@ -45,7 +48,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=allowed,
         allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Content-Type", "X-Session-Id"],
+        allow_headers=["Content-Type", "X-Session-Id", "Authorization"],
     )
     app.add_exception_handler(UploadError, upload_error)
     app.include_router(router)
@@ -53,6 +56,7 @@ def create_app() -> FastAPI:
     app.state.plan_cache = PlanCache()
     app.include_router(questions)
     app.include_router(statements)
+    app.include_router(research)
     app.include_router(benchmark)
 
     @app.exception_handler(StorageError)

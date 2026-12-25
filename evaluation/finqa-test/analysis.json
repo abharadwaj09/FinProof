@@ -1,0 +1,53 @@
+{
+  "numerical_groups": {
+    "numerical": {
+      "correct": 159,
+      "refused": 773,
+      "wrong": 195
+    },
+    "complete": {
+      "correct": 151,
+      "refused": 510,
+      "wrong": 127
+    },
+    "table": {
+      "correct": 147,
+      "wrong": 124,
+      "refused": 421
+    },
+    "single operation": {
+      "correct": 65,
+      "wrong": 95,
+      "refused": 475
+    },
+    "text": {
+      "refused": 237,
+      "wrong": 42
+    },
+    "multiple operations": {
+      "refused": 298,
+      "wrong": 100,
+      "correct": 94
+    },
+    "incomplete": {
+      "wrong": 68,
+      "refused": 263,
+      "correct": 8
+    },
+    "table+text": {
+      "refused": 115,
+      "wrong": 29,
+      "correct": 12
+    }
+  },
+  "refusal_reasons": {
+    "no matching label": 296,
+    "missing comparison labels": 194,
+    "ambiguous label": 87,
+    "unsupported period comparison": 75,
+    "unsupported intent": 58,
+    "missing period pair": 40,
+    "incompatible operands": 14,
+    "different period labels": 9
+  }
+}

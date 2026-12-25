@@ -1,0 +1,55 @@
+{
+  "split": "test",
+  "sha256": "831dbfb2e785dbc227f895ce3f24046433467aec67b09db2bd6ac7692a8a30dc",
+  "all": {
+    "total": 1147,
+    "correct": 159,
+    "wrong": 197,
+    "refused": 791
+  },
+  "numerical": {
+    "total": 1127,
+    "correct": 159,
+    "wrong": 195,
+    "refused": 773
+  },
+  "outside_dev_and_local": {
+    "tickers": [
+      "ABC",
+      "ANET",
+      "BKNG",
+      "CDW",
+      "CE",
+      "D",
+      "DG",
+      "DXC",
+      "ECL",
+      "EL",
+      "EMR",
+      "EOG",
+      "GRMN",
+      "HST",
+      "MAR",
+      "MKTX",
+      "MRK",
+      "NCLH",
+      "RL",
+      "SLG",
+      "TMUS",
+      "WRK"
+    ],
+    "total": 103,
+    "correct": 6,
+    "wrong": 10,
+    "refused": 87
+  },
+  "outside_train_dev_and_local": {
+    "tickers": [
+      "DXC"
+    ],
+    "total": 3,
+    "correct": 0,
+    "wrong": 0,
+    "refused": 3
+  }
+}
