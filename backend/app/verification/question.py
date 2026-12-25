@@ -650,6 +650,45 @@ def disclosure_question_check(
     periods = _extract_periods(question)
     matched_metrics = [key for pat, key, _lbl in _FOOTNOTE_METRICS if pat.search(text)]
 
+    # 0. Restatement comparison (restated minus originally reported)
+    from app.restatement import (
+        extract_metric_and_period,
+        is_restatement_question,
+        restatement_status_of,
+    )
+
+    if is_restatement_question(question):
+        rmetric, rperiod = extract_metric_and_period(question)
+        if (
+            rmetric
+            and rperiod
+            and tree
+            and tree.op == "subtract"
+            and len(tree.args) == 2
+        ):
+            left = (
+                facts_by_id.get(tree.args[0]) if isinstance(tree.args[0], str) else None
+            )
+            right = (
+                facts_by_id.get(tree.args[1]) if isinstance(tree.args[1], str) else None
+            )
+            if (
+                left is not None
+                and right is not None
+                and getattr(left, "period", None) == rperiod
+                and getattr(right, "period", None) == rperiod
+                and restatement_status_of(left) == "restated"
+                and restatement_status_of(right) != "restated"
+            ):
+                return Check(
+                    "scope",
+                    True,
+                    "Restated and originally reported operands match requested metric and period.",
+                )
+            return failed(
+                "Restatement operands do not validly pair restated vs originally reported figures."
+            )
+
     # 1. Maturity schedule range sum
     if re.search(r"\bmaturit(?:y|ies)\b", text) and re.search(
         r"\b(?:sum|total|combined)\b", text

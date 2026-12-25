@@ -17,14 +17,35 @@ from .retrieval import retrieve_disclosures, tokenize
 
 NarrativeStatus = Literal["not_requested", "supported", "unavailable", "unverified"]
 ClaimType = Literal[
-    "management_attribution", "direct_fact", "disclosure_summary", "unverified"
+    "management_attribution",
+    "direct_fact",
+    "disclosure_summary",
+    "legal_regulatory",
+    "restatement",
+    "unverified",
 ]
 
 _NARRATIVE_TRIGGER = re.compile(
     r"\b(?:reasons?|why\b|explain(?:ed|s|ing)?|explanation|drivers?|factors?|attribution|"
-    r"disclose[ds]?|disclosures?|what did\s+.+\s+(?:say|note|state|disclose)|commentary|narrative)\b",
+    r"disclose[ds]?|disclosures?|what did\s+.+\s+(?:say|note|state|disclose)|commentary|narrative|"
+    r"legal\s+proceedings?|litigation|lawsuits?|regulatory|compliance|contingenc(?:y|ies)|"
+    r"consent\s+decree|cybersecurity|risk\s+factors?|penalt(?:y|ies)|basel(?:\s+iii)?|"
+    r"section\s+\d+|rule\s+\d+[a-z0-9-]*|clause|exceptions?|qualifiers?)\b",
     re.IGNORECASE,
 )
+_LEGAL_REG_TRIGGER = re.compile(
+    r"\b(?:legal\s+proceedings?|litigation|lawsuits?|regulatory|compliance|contingenc(?:y|ies)|"
+    r"consent\s+decree|cybersecurity|risk\s+factors?|penalt(?:y|ies)|fines?|basel(?:\s+iii)?|"
+    r"section\s+\d+|rule\s+\d+[a-z0-9-]*|clause|exceptions?|qualifiers?|"
+    r"legal\s+(?:interpretation|advice|opinion|exposure))\b",
+    re.IGNORECASE,
+)
+_LEGAL_ADVICE_REFUSAL_RE = re.compile(
+    r"\b(?:should\s+(?:we|the company|management)|is\s+(?:it|this)\s+(?:legal|unlawful|illegal|a\s+violation)|"
+    r"legal\s+(?:advice|opinion)|will\s+(?:they|the company)\s+(?:win|lose|prevail)|predict\s+(?:the\s+)?outcome)\b",
+    re.IGNORECASE,
+)
+LEGAL_DISCLAIMER = "Grounded regulatory/legal disclosure excerpt only; not legal interpretation or legal advice."
 
 _COMBINED_SPLIT = re.compile(
     r"(?:,?\s*\band\s+(?:what\s+(?:reasons?|drivers?|factors?|explanation)|why\s+did\b|explain\b)|"
@@ -84,6 +105,8 @@ class NarrativeClaim(BaseModel):
     note_number: str | None = None
     note_title: str | None = None
     subsection_title: str | None = None
+    section_id: str | None = None
+    legal_qualifiers: list[str] = []
     disclosure_id: str
     pdf_page_index: int
     printed_page_number: int | None = None
@@ -96,10 +119,15 @@ class NarrativeBundle(BaseModel):
     narrative_answer: str | None = None
     narrative_claims: list[NarrativeClaim] = []
     narrative_only: bool = False
+    legal_disclaimer: str | None = None
 
 
 def requests_narrative(question: str) -> bool:
     return bool(_NARRATIVE_TRIGGER.search(question))
+
+
+def requests_legal_regulatory(question: str) -> bool:
+    return bool(_LEGAL_REG_TRIGGER.search(question))
 
 
 def split_quantitative_and_narrative(question: str) -> tuple[str | None, str]:
@@ -166,8 +194,14 @@ def _pick_grounded_excerpt(
     ):
         start_i -= 1
     quote = " ".join(sentences[start_i:end_i])
-    if _NON_DRIVER_RE.search(quote) or _NEGATED_CAUSAL_RE.search(quote):
-        ctype: ClaimType = "direct_fact"
+    if item.evidence_type == "legal_regulatory_narrative" or requests_legal_regulatory(
+        focus_query
+    ):
+        ctype: ClaimType = "legal_regulatory"
+    elif item.evidence_type == "restatement_narrative":
+        ctype = "restatement"
+    elif _NON_DRIVER_RE.search(quote) or _NEGATED_CAUSAL_RE.search(quote):
+        ctype = "direct_fact"
     elif _CAUSAL_RE.search(quote):
         ctype = "management_attribution"
     else:
@@ -187,6 +221,7 @@ def _is_relevant_narrative(
         or re.search(r'\{"override"\s*:|\bnote to assistant\b', low)
     ):
         return False
+    is_legal_query = requests_legal_regulatory(question)
     is_disclose_query = bool(
         re.search(
             r"\b(?:what did\s+.+\s+disclose|disclose[ds]?)\b", question, re.IGNORECASE
@@ -197,8 +232,15 @@ def _is_relevant_narrative(
             r"\b(?:reasons?|why\b|drivers?|factors?|caused?)\b", question, re.IGNORECASE
         )
     )
-    causal_req = bool(_CAUSAL_QUESTION_RE.search(question)) and (
-        not is_disclose_query or has_explicit_causal
+    causal_req = (
+        bool(_CAUSAL_QUESTION_RE.search(question))
+        and (not is_disclose_query or has_explicit_causal)
+        and not is_legal_query
+        and item.evidence_type
+        not in {
+            "legal_regulatory_narrative",
+            "restatement_narrative",
+        }
     )
     if causal_req:
         if item.evidence_type == "policy_narrative" and not re.search(
@@ -309,12 +351,26 @@ def build_narrative_response(
     """Retrieve and verify narrative disclosure evidence for a question."""
     if not requests_narrative(question):
         return NarrativeBundle(narrative_status="not_requested")
+    is_legal_q = requests_legal_regulatory(question)
+    if is_legal_q and _LEGAL_ADVICE_REFUSAL_RE.search(question):
+        return NarrativeBundle(
+            narrative_status="unavailable",
+            narrative_answer="Grounded disclosure QA cannot provide legal advice, compliance judgments, or predict litigation outcomes.",
+            narrative_claims=[],
+            legal_disclaimer=LEGAL_DISCLAIMER,
+        )
 
     narratives = [
         item
         for item in disclosure_items
         if item.evidence_type
-        in {"mda_narrative", "footnote_narrative", "policy_narrative"}
+        in {
+            "mda_narrative",
+            "footnote_narrative",
+            "policy_narrative",
+            "legal_regulatory_narrative",
+            "restatement_narrative",
+        }
         and not _INJECTION_RE.search(item.text)
     ]
     focus = f"{quant_topic or ''} {question}".strip()
@@ -433,6 +489,7 @@ def build_narrative_response(
             narrative_status="unavailable",
             narrative_answer="No directly grounded explanatory disclosure was found for this metric or period in the extracted narrative sections.",
             narrative_claims=[],
+            legal_disclaimer=LEGAL_DISCLAIMER if is_legal_q else None,
         )
 
     raw_claims: list[NarrativeClaim] = []
@@ -441,11 +498,17 @@ def build_narrative_response(
         if not _is_relevant_narrative(item, quote, question, focus):
             continue
         safe_quote = _sanitize_text(quote)
-        prefix = (
-            f"Per {item.note_title or item.subsection_title or item.source_section.upper()}: "
-            if (item.note_title or item.subsection_title)
-            else ""
+        quals = item.qualifiers or {}
+        sec_id = quals.get("section_id")
+        legal_quals = [str(x) for x in quals.get("legal_qualifiers", [])]
+        header_lbl = (
+            sec_id
+            or item.note_title
+            or item.subsection_title
+            or item.source_section.upper()
         )
+        qual_note = f" [qualifiers: {', '.join(legal_quals)}]" if legal_quals else ""
+        prefix = f"Per {header_lbl}{qual_note}: " if header_lbl else ""
         raw_claims.append(
             NarrativeClaim(
                 claim_id=f"n{idx}",
@@ -458,6 +521,8 @@ def build_narrative_response(
                 note_number=item.note_number,
                 note_title=item.note_title,
                 subsection_title=item.subsection_title,
+                section_id=sec_id,
+                legal_qualifiers=legal_quals,
                 disclosure_id=item.disclosure_id,
                 pdf_page_index=item.pdf_page_index,
                 printed_page_number=item.printed_page_number,
@@ -473,6 +538,7 @@ def build_narrative_response(
             narrative_status="unavailable",
             narrative_answer="No directly grounded explanatory disclosure matching the requested metric and period was found.",
             narrative_claims=[],
+            legal_disclaimer=LEGAL_DISCLAIMER if is_legal_q else None,
         )
 
     verified_claims = verify_narrative_claims(raw_claims, doc, pdf_path)
@@ -482,6 +548,7 @@ def build_narrative_response(
             narrative_status="unverified",
             narrative_answer="Candidate narrative passages failed independent source-span verification.",
             narrative_claims=verified_claims,
+            legal_disclaimer=LEGAL_DISCLAIMER if is_legal_q else None,
         )
 
     answer_parts = [c.text for c in valid_claims]
@@ -489,6 +556,9 @@ def build_narrative_response(
         narrative_status="supported",
         narrative_answer=" ".join(answer_parts),
         narrative_claims=valid_claims,
+        legal_disclaimer=LEGAL_DISCLAIMER
+        if (is_legal_q or any(c.claim_type == "legal_regulatory" for c in valid_claims))
+        else None,
     )
 
 

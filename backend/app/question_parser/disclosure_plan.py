@@ -11,6 +11,12 @@ from app.narrative import requests_narrative, split_quantitative_and_narrative
 from app.question_parser.multihop import ordered_comparison_periods
 from app.question_parser.rules import YEAR
 from app.question_parser.scope import scope_problem
+from app.restatement import (
+    extract_metric_and_period,
+    is_restatement_question,
+    resolve_restatement_pair,
+    wants_original_basis,
+)
 from app.retrieval import retrieve_disclosures
 
 _EXPLICIT_DISCLOSURE = re.compile(
@@ -71,6 +77,16 @@ _FOOTNOTE_METRICS: list[tuple[re.Pattern[str], str, str]] = [
         "pretax_income_foreign",
         "foreign income before income taxes",
     ),
+    (
+        re.compile(r"\bcet1\b|\bcommon equity tier\s*1\b"),
+        "common_equity_tier_1_ratio",
+        "CET1 capital ratio",
+    ),
+    (
+        re.compile(r"\blegal\s+(?:accrual|reserve|settlement|loss)\b"),
+        "legal_accruals",
+        "legal and litigation accruals",
+    ),
 ]
 
 
@@ -87,6 +103,9 @@ class DisclosurePlan:
     definition_note: str | None = None
     clarification: str | None = None
     quant_question: str | None = None
+    allow_restated: bool = False
+    restatement_notices: tuple[str, ...] = ()
+    restatement_disclosure_ids: tuple[str, ...] = ()
 
 
 def is_disclosure_question(question: str) -> bool:
@@ -94,6 +113,12 @@ def is_disclosure_question(question: str) -> bool:
         _EXPLICIT_DISCLOSURE.search(question)
         or _COMBINED_COMPONENT_SHARE.search(question)
         or requests_narrative(question)
+        or is_restatement_question(question)
+        or re.search(
+            r"\b(?:cet1|common equity tier\s*1|legal\s+(?:accrual|reserve|settlement))\b",
+            question,
+            re.IGNORECASE,
+        )
     )
 
 
@@ -257,11 +282,82 @@ def plan_disclosure(
     # Pure narrative disclosure query (e.g. "What did Apple disclose in Note 10...", "What reasons did management provide for SG&A...")
     periods = _extract_periods(question)
     note_req = _requested_note(question)
+    norm = normalize(question)
+
+    # Single-document restatement numerical comparison (e.g. "Compare original and restated FY2024 revenue")
+    if is_restatement_question(question) and not (
+        requests_narrative(question)
+        and quant_q is None
+        and extract_metric_and_period(question)[0] is None
+    ):
+        rmetric, rperiod = extract_metric_and_period(question)
+        if rmetric and rperiod:
+            from types import SimpleNamespace
+
+            did = (
+                facts[0].document_id
+                if facts
+                else (disclosure_items[0].document_id if disclosure_items else "")
+            )
+            r_basis = next(
+                (f.reporting_basis for f in facts if f.reporting_basis), "unspecified"
+            )
+            r_fye = next((f.period_end_date for f in facts if f.period_end_date), None)
+            stub = SimpleNamespace(
+                document_id=did,
+                company=company,
+                accounting_basis=r_basis,
+                fiscal_period_end=r_fye,
+                filename="current",
+            )
+            orig_f, _, rest_f, _, note_items, r_err = resolve_restatement_pair(
+                rmetric,
+                rperiod,
+                [stub],  # type: ignore[list-item]
+                {did: facts},
+                {did: disclosure_items},
+                norm,
+            )
+            if r_err or orig_f is None or rest_f is None:
+                return DisclosurePlan(
+                    mode="refusal",
+                    family="restatement_diff",
+                    clarification=r_err
+                    or f"Incomplete restatement evidence for {rmetric.replace('_', ' ')} in {rperiod}.",
+                )
+            notice = (
+                f"Restatement comparison ({rperiod}): originally reported {orig_f.raw_text} "
+                f"vs restated {rest_f.raw_text}."
+            )
+            return DisclosurePlan(
+                mode="numeric",
+                family="restatement_diff",
+                ids=(rest_f.fact_id, orig_f.fact_id),
+                formula=f"subtract({rest_f.fact_id},{orig_f.fact_id})",
+                operation="multi_hop",
+                metrics=(rmetric,),
+                periods=(rperiod,),
+                label=f"Restatement impact on {rmetric.replace('_', ' ')} ({rperiod}: restated − originally reported)",
+                definition_note=f"Restated minus originally reported {rmetric.replace('_', ' ')} ({rperiod})",
+                allow_restated=True,
+                restatement_notices=(notice,),
+                restatement_disclosure_ids=tuple(
+                    it.disclosure_id for it in note_items[:2]
+                ),
+            )
+        if wants_original_basis(question) or re.search(
+            r"\b(?:adjustment|difference|change|compare|impact|restated)\b",
+            norm,
+        ):
+            return DisclosurePlan(
+                mode="refusal",
+                family="restatement_diff",
+                clarification="Specify one financial metric and fiscal period to inspect originally reported vs restated figures.",
+            )
 
     if requests_narrative(question) and quant_q is None:
         return DisclosurePlan(mode="narrative_only")
 
-    norm = normalize(question)
     tbl_items = [
         i
         for i in disclosure_items

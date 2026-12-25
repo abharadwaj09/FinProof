@@ -318,8 +318,37 @@ def _verify_disclosure_cell_semantics(
                 )
                 matched_header_col = nearest_yr[4].upper().lstrip("FY")
                 break
+        cont_page = (getattr(f, "qualifiers", None) or {}).get("continued_from_page")
         if yr_match:
             target_yr = yr_match.group(1)
+            if (
+                matched_header_col is None
+                and isinstance(cont_page, int)
+                and 0 <= cont_page < index
+            ):
+                prev_pg = pdf.load_page(cont_page)
+                prev_words = prev_pg.get_text("words", sort=True)
+                p_bands: list[list[tuple]] = []
+                for pw in sorted(prev_words, key=lambda item: (-item[1], item[0])):
+                    if not p_bands or abs(pw[1] - p_bands[-1][0][1]) > 4.0:
+                        p_bands.append([])
+                    p_bands[-1].append(pw)
+                for band in p_bands:
+                    yr_toks = [
+                        w
+                        for w in band
+                        if re.fullmatch(
+                            r"(?:FY)?20\d\d|thereafter|after", w[4], re.IGNORECASE
+                        )
+                    ]
+                    if len(yr_toks) >= 2 and not any(
+                        w[4].endswith("%") or w[4] in {"$", "₹"} for w in band
+                    ):
+                        nearest_yr = min(
+                            yr_toks, key=lambda w: abs(((w[0] + w[2]) / 2) - cell_cx)
+                        )
+                        matched_header_col = nearest_yr[4].upper().lstrip("FY")
+                        break
             if matched_header_col is None:
                 return f"Could not verify PDF column header period {period} for {f.fact_id}."
             if matched_header_col != target_yr:
@@ -329,6 +358,19 @@ def _verify_disclosure_cell_semantics(
             "AFTER",
         }:
             return f"Thereafter maturity column mismatch for {f.fact_id}."
+
+    if getattr(f, "restated", False):
+        col_top = hdr_bands[-1][0][1] if hdr_bands else box.y0
+        col_super = " ".join(
+            w[4]
+            for w in words
+            if max(0.0, col_top - 48.0) <= w[1] <= box.y0
+            and abs(((w[0] + w[2]) / 2) - cell_cx) <= 65.0
+        ).lower()
+        if not re.search(r"\b(?:restated|revised)\b", col_super) and not re.search(
+            r"\brestat(?:ed|ement)\b", source_text[:900], re.IGNORECASE
+        ):
+            return f"Restated tag for {f.fact_id} is unsupported by PDF header text."
 
     return None
 
@@ -558,9 +600,22 @@ def valid_period(op, rows, child_calls=False, compatible_children=False):
     )
 
 
-def valid_scope(op, rows, child_calls=False, compatible_children=False):
+def valid_scope(
+    op,
+    rows,
+    child_calls=False,
+    compatible_children=False,
+    *,
+    allow_restated: bool = False,
+):
     multi_doc = len({f.document_id for f in rows}) > 1
-    if (
+    if allow_restated:
+        if (
+            not multi_doc
+            and len({(f.document_id, f.company, f.scope) for f in rows}) != 1
+        ):
+            return False
+    elif (
         not multi_doc
         and len({(f.document_id, f.company, f.scope, f.restated) for f in rows}) != 1
     ):
@@ -831,6 +886,7 @@ def _valid_cross_doc_scope(
     *,
     child_calls: bool = False,
     compatible_children: bool = False,
+    allow_restated: bool = False,
 ) -> bool:
     if not rows:
         return False
@@ -842,7 +898,7 @@ def _valid_cross_doc_scope(
         b in {"unspecified", "disclosed", None, ""} for b in bases
     ):
         return False
-    if any(f.restated for f in rows):
+    if not allow_restated and any(f.restated for f in rows):
         return False
     if len({f.company for f in rows}) > 1:
         if op in {"margin", "cagr"}:
@@ -864,6 +920,7 @@ def verify(
     sources: Sources | None = None,
     result_units: tuple[str, str] | None = None,
     expected_steps: list | None = None,
+    allow_restated: bool = False,
 ) -> list[Check]:
     keys = list(dict.fromkeys(tree.references()))
     missing = [key for key in keys if key not in facts]
@@ -912,14 +969,22 @@ def verify(
                 node.op, inputs, child_calls=has_calls, compatible_children=compat
             )
             scopes &= _valid_cross_doc_scope(
-                node.op, inputs, child_calls=has_calls, compatible_children=compat
+                node.op,
+                inputs,
+                child_calls=has_calls,
+                compatible_children=compat,
+                allow_restated=allow_restated,
             )
         else:
             periods &= valid_period(
                 node.op, inputs, child_calls=has_calls, compatible_children=compat
             )
             scopes &= valid_scope(
-                node.op, inputs, child_calls=has_calls, compatible_children=compat
+                node.op,
+                inputs,
+                child_calls=has_calls,
+                compatible_children=compat,
+                allow_restated=allow_restated,
             )
         return dimension(node.op, [inspect(child) for child in node.args])
 

@@ -311,6 +311,10 @@ export interface components {
             narrative_answer?: string | null;
             /** Narrative Claims */
             narrative_claims?: components["schemas"]["NarrativeClaim"][];
+            /** Legal Disclaimer */
+            legal_disclaimer?: string | null;
+            /** Restatement Notices */
+            restatement_notices?: string[];
         };
         /** Batch */
         Batch: {
@@ -355,6 +359,13 @@ export interface components {
             note_title?: string | null;
             /** Subsection Title */
             subsection_title?: string | null;
+            /** Section Id */
+            section_id?: string | null;
+            /**
+             * Restated
+             * @default false
+             */
+            restated: boolean;
             /** Company */
             company?: string | null;
             /** Metric Raw */
@@ -418,6 +429,13 @@ export interface components {
             note_title?: string | null;
             /** Subsection Title */
             subsection_title?: string | null;
+            /** Section Id */
+            section_id?: string | null;
+            /**
+             * Restated
+             * @default false
+             */
+            restated: boolean;
         };
         /** Demo */
         Demo: Record<string, never>;
@@ -444,6 +462,10 @@ export interface components {
             note_title?: string | null;
             /** Subsection Title */
             subsection_title?: string | null;
+            /** Section Id */
+            section_id?: string | null;
+            /** Restated */
+            restated: boolean;
             /** Company */
             company: string;
             /** Metric Raw */
@@ -478,8 +500,6 @@ export interface components {
             period_end_date: string | null;
             /** Reporting Basis */
             reporting_basis: string;
-            /** Restated */
-            restated: boolean;
             /** Table Id */
             table_id: string | null;
             /** Row */
@@ -645,7 +665,7 @@ export interface components {
              * Claim Type
              * @enum {string}
              */
-            claim_type: "management_attribution" | "direct_fact" | "disclosure_summary" | "unverified";
+            claim_type: "management_attribution" | "direct_fact" | "disclosure_summary" | "legal_regulatory" | "restatement" | "unverified";
             /** Text */
             text: string;
             /** Quote */
@@ -658,6 +678,13 @@ export interface components {
             note_title?: string | null;
             /** Subsection Title */
             subsection_title?: string | null;
+            /** Section Id */
+            section_id?: string | null;
+            /**
+             * Legal Qualifiers
+             * @default []
+             */
+            legal_qualifiers: string[];
             /** Disclosure Id */
             disclosure_id: string;
             /** Pdf Page Index */
@@ -727,6 +754,13 @@ export interface components {
             note_title?: string | null;
             /** Subsection Title */
             subsection_title?: string | null;
+            /** Section Id */
+            section_id?: string | null;
+            /**
+             * Restated
+             * @default false
+             */
+            restated: boolean;
         };
         /** Parsed */
         Parsed: {
@@ -811,6 +845,10 @@ export interface components {
             narrative_answer?: string | null;
             /** Narrative Claims */
             narrative_claims?: components["schemas"]["NarrativeClaim"][];
+            /** Legal Disclaimer */
+            legal_disclaimer?: string | null;
+            /** Restatement Notices */
+            restatement_notices?: string[];
             parsed: components["schemas"]["Parsed"];
             /** Trace Id */
             trace_id: string;
