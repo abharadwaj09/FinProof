@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from contextlib import nullcontext
 from pathlib import Path
@@ -74,6 +75,8 @@ _CAUSAL_QUESTION_RE = re.compile(
 
 class NarrativeClaim(BaseModel):
     claim_id: str
+    document_id: str | None = None
+    company: str | None = None
     claim_type: ClaimType
     text: str
     quote: str
@@ -189,7 +192,14 @@ def _is_relevant_narrative(
             r"\b(?:what did\s+.+\s+disclose|disclose[ds]?)\b", question, re.IGNORECASE
         )
     )
-    causal_req = bool(_CAUSAL_QUESTION_RE.search(question)) and not is_disclose_query
+    has_explicit_causal = bool(
+        re.search(
+            r"\b(?:reasons?|why\b|drivers?|factors?|caused?)\b", question, re.IGNORECASE
+        )
+    )
+    causal_req = bool(_CAUSAL_QUESTION_RE.search(question)) and (
+        not is_disclose_query or has_explicit_causal
+    )
     if causal_req:
         if item.evidence_type == "policy_narrative" and not re.search(
             r"\b(?:accounting\s+polic|policy)\b", focus, re.IGNORECASE
@@ -294,6 +304,7 @@ def build_narrative_response(
     pdf_path,
     *,
     quant_topic: str | None = None,
+    db=None,
 ) -> NarrativeBundle:
     """Retrieve and verify narrative disclosure evidence for a question."""
     if not requests_narrative(question):
@@ -311,12 +322,41 @@ def build_narrative_response(
     if m := re.search(r"\bnote\s+(\d+(?:\.\d+){0,2})\b", question, re.IGNORECASE):
         note_hint = m.group(1)
 
-    ranked = retrieve_disclosures(
+    ranked_wide = retrieve_disclosures(
         narratives,
         focus,
         note_number=note_hint,
-        limit=12,
+        limit=48,
     )
+    ranked = ranked_wide[:12]
+    if ranked_wide and os.getenv("ENABLE_DENSE_RETRIEVAL", "true").lower() not in {
+        "0",
+        "false",
+    }:
+        from .hybrid_retrieval import build_disclosure_candidate, hybrid_search
+
+        shortlist = [it for it, _ in ranked_wide]
+        cands = [build_disclosure_candidate(doc, it) for it in shortlist]
+        hyb = hybrid_search(
+            focus,
+            cands,
+            {doc.document_id},
+            mode="hybrid",
+            note_numbers={note_hint} if note_hint else None,
+            top_k=12,
+            db=db,
+        )
+        seen_r: set[str] = {it.disclosure_id for it, _ in ranked}
+        for res in hyb:
+            it = res.candidate.payload
+            if it.disclosure_id not in seen_r:
+                ranked.append((it, max(2.1, res.score * 40.0)))
+                seen_r.add(it.disclosure_id)
+            else:
+                ranked = [
+                    (orig, sc + 0.5 if orig.disclosure_id == it.disclosure_id else sc)
+                    for orig, sc in ranked
+                ]
     if not ranked and note_hint is not None:
         # Retry without strict note filter only if user asked broadly
         ranked = []
@@ -409,6 +449,8 @@ def build_narrative_response(
         raw_claims.append(
             NarrativeClaim(
                 claim_id=f"n{idx}",
+                document_id=doc.document_id,
+                company=doc.company,
                 claim_type=ctype,
                 text=f'{prefix}"{safe_quote}"',
                 quote=safe_quote,
@@ -447,4 +489,61 @@ def build_narrative_response(
         narrative_status="supported",
         narrative_answer=" ".join(answer_parts),
         narrative_claims=valid_claims,
+    )
+
+
+def build_cross_doc_narrative_response(
+    question: str,
+    docs: list[Document],
+    disclosures_by_doc: dict[str, list[DisclosureItem]],
+    pdf_resolver,
+    *,
+    quant_topic: str | None = None,
+    db=None,
+) -> NarrativeBundle:
+    """Run grounded narrative retrieval and span verification independently per document."""
+    all_claims: list[NarrativeClaim] = []
+    summaries: list[str] = []
+    missing_docs: list[str] = []
+    for d_idx, doc in enumerate(docs, start=1):
+        items = disclosures_by_doc.get(doc.document_id, [])
+        doc_topic = f"{quant_topic or ''} {doc.company}".strip()
+        bundle = build_narrative_response(
+            question,
+            doc,
+            items,
+            pdf_resolver(doc.document_id),
+            quant_topic=doc_topic,
+            db=db,
+        )
+        valid = [c for c in bundle.narrative_claims if c.verified]
+        if bundle.narrative_status != "supported" or not valid:
+            missing_docs.append(doc.company)
+            continue
+        top = valid[0]
+        tagged = top.model_copy(
+            update={
+                "claim_id": f"doc{d_idx}_{top.claim_id}",
+                "document_id": doc.document_id,
+                "company": doc.company,
+                "text": f"{doc.company}: {top.text}",
+            }
+        )
+        all_claims.append(tagged)
+        summaries.append(tagged.text)
+    if not all_claims or missing_docs:
+        note = (
+            f"Could not verify grounded disclosure evidence for: {', '.join(missing_docs)}."
+            if missing_docs
+            else "No verified disclosure evidence matched across the selected documents."
+        )
+        return NarrativeBundle(
+            narrative_status="unavailable",
+            narrative_answer=note,
+            narrative_claims=all_claims,
+        )
+    return NarrativeBundle(
+        narrative_status="supported",
+        narrative_answer=" ".join(summaries),
+        narrative_claims=all_claims,
     )
