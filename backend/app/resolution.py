@@ -160,6 +160,66 @@ def _resolve_expression(
         return Plan(
             clarification="Cannot combine total debt with individual debt components."
         )
+    # Completeness guard: never silently omit unmapped borrowing or marketable-securities
+    # lines extracted from the balance sheet under the same fiscal period.
+    used_ids = set(ordered_ids)
+    used_periods = {f.period for f in facts_list}
+    if (
+        parsed.family in {"net_debt", "total_debt", "debt_to_equity"}
+        and "total_debt" not in by_metric
+    ):
+        term_only = bool(
+            re.search(
+                r"\b(?:term debt|net term debt|excluding commercial paper|without commercial paper)\b",
+                text,
+            )
+        )
+        for row in rows:
+            if (
+                row.statement == "balance"
+                and row.period in used_periods
+                and row.fact_id not in used_ids
+                and row.metric_normalized is None
+            ):
+                raw_low = row.metric_raw.lower()
+                if (
+                    re.search(
+                        r"\b(?:commercial paper|short[- ]term borrowings?|short[- ]term debt|notes payable|loans payable|borrowings?|credit facilit(?:y|ies))\b",
+                        raw_low,
+                    )
+                    and not term_only
+                ) or (
+                    re.search(
+                        r"\blease liabilities\b|\boperating lease\b|\bfinance lease\b",
+                        raw_low,
+                    )
+                    and re.search(r"\bleases?\b", text)
+                ):
+                    return Plan(
+                        clarification=f"Balance sheet contains unmapped borrowing item '{row.metric_raw}'; cannot confirm complete debt total."
+                    )
+    if (
+        parsed.family == "quick_ratio"
+        and "current_securities" not in by_metric
+        and not re.search(
+            r"\b(?:excluding|without)\s+(?:current\s+)?(?:marketable securities|short[- ]term investments)\b|\bcurrent assets (?:minus|less) inventor",
+            text,
+        )
+    ):
+        for row in rows:
+            if (
+                row.statement == "balance"
+                and row.period in used_periods
+                and row.fact_id not in used_ids
+                and row.metric_normalized is None
+                and re.search(
+                    r"\b(?:marketable securities|short[- ]term investments?)\b",
+                    row.metric_raw.lower(),
+                )
+            ):
+                return Plan(
+                    clarification=f"Balance sheet contains unmapped liquid securities line '{row.metric_raw}'; cannot silently omit it from quick ratio."
+                )
     if (
         len(
             {

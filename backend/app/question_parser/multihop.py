@@ -220,7 +220,7 @@ def _debt_expr(
         desc = (
             "current + non-current term debt (excluding commercial paper)"
             if term_only and has_cp
-            else "current + non-current term debt"
+            else "extracted term-debt subtotal (current + non-current term debt; no separate commercial paper or short-term borrowings line extracted)"
         )
     else:
         desc = " + ".join(
@@ -610,19 +610,24 @@ def plan_multihop(
                     LeafRef(metric="current_securities", period=p, statement="balance"),
                 ],
             )
-            cash_desc = "cash and cash equivalents plus current marketable securities"
+            cash_desc = "(cash and cash equivalents + current marketable securities)"
         else:
             cash_desc = (
                 "cash and cash equivalents (excluding marketable securities)"
                 if "current_securities" in catalog_metrics
                 else "cash and cash equivalents"
             )
+        debt_grp = (
+            f"({debt_desc})"
+            if " + " in debt_desc and not debt_desc.endswith(")")
+            else debt_desc
+        )
         return MultiHopPlan(
             family="net_debt",
             metrics=debt_parts + cash_parts,
             periods=[p],
             expression=ExprNode(op="subtract", args=[debt_expr, cash_node]),
-            definition_note=f"{debt_desc} minus {cash_desc}",
+            definition_note=f"{debt_grp} − {cash_desc}",
         )
 
     # 5. Debt-to-equity ratio
@@ -659,6 +664,11 @@ def plan_multihop(
                 needs_clarification=True,
                 reason="Total shareholders' equity is required and unavailable.",
             )
+        debt_grp = (
+            f"({debt_desc})"
+            if " + " in debt_desc and not debt_desc.endswith(")")
+            else debt_desc
+        )
         return MultiHopPlan(
             family="debt_to_equity",
             metrics=debt_parts + ["equity"],
@@ -670,7 +680,7 @@ def plan_multihop(
                     LeafRef(metric="equity", period=p, statement="balance"),
                 ],
             ),
-            definition_note=f"{debt_desc} divided by shareholders' equity",
+            definition_note=f"{debt_grp} ÷ shareholders' equity",
         )
 
     # 6. Quick ratio
@@ -768,7 +778,7 @@ def plan_multihop(
             for m in num_parts
         )
         extra_note = (
-            " (marketable securities not separately reported)"
+            " (component subtotal; no separate current marketable securities line extracted)"
             if "current_securities" not in catalog_metrics and not cash_and_rec_only
             else ""
         )

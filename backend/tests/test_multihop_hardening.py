@@ -868,3 +868,63 @@ def test_intermediate_step_metadata_tampering_rejected(tmp_path, mutation):
     bad_checks = verify(tree, facts, path, Decimal(50), expected_steps=tampered)
     assert not all(c.passed for c in bad_checks), f"Mutation {mutation} was not caught!"
     assert any(c.name == "recomputation" and not c.passed for c in bad_checks)
+
+
+def test_component_completeness_and_grouped_formula_wording():
+    rows = _synth_corpus()
+    cat = Catalog(tuple(sorted({r.metric_normalized for r in rows})), ("FY2026",))
+    q_mkt = "What was net debt including marketable securities in FY2026?"
+    p_mkt = RuleParser().parse(q_mkt, cat)
+    assert "− (cash and cash equivalents + current marketable securities)" in (
+        p_mkt.definition_note or ""
+    )
+
+    # Absent commercial_paper -> clearly qualified as extracted term-debt subtotal
+    no_cp_cat = Catalog(("current_debt", "noncurrent_debt", "cash"), ("FY2026",))
+    p_sub = RuleParser().parse("What was net debt in FY2026?", no_cp_cat)
+    assert "subtotal" in (p_sub.definition_note or "").lower()
+
+    # Unmapped borrowing line on balance sheet -> cannot silently omit as zero
+    unmapped_debt = _fact(
+        "UMB26",
+        "current_debt",
+        "FY2026",
+        Decimal(12),
+        statement="balance",
+        metric_raw="Short-term borrowings and notes payable",
+    )
+    unmapped_debt.metric_normalized = None
+    no_cp_rows = [r for r in rows if r.metric_normalized != "commercial_paper"] + [
+        unmapped_debt
+    ]
+    blocked_debt = resolve(
+        "What was net debt in FY2026?", p_sub, no_cp_rows, "Synth Corp"
+    )
+    assert (
+        blocked_debt.clarification
+        and "unmapped borrowing item" in blocked_debt.clarification.lower()
+    )
+
+    # Unmapped liquid securities line on balance sheet -> cannot silently omit from quick ratio
+    unmapped_sec = _fact(
+        "UMS26",
+        "current_securities",
+        "FY2026",
+        Decimal(9),
+        statement="balance",
+        metric_raw="Short-term investments",
+    )
+    unmapped_sec.metric_normalized = None
+    no_mkt_cat = Catalog(("cash", "receivables", "current_liabilities"), ("FY2026",))
+    p_qr = RuleParser().parse("What was the quick ratio in FY2026?", no_mkt_cat)
+    assert "subtotal" in (p_qr.definition_note or "").lower()
+    no_mkt_rows = [r for r in rows if r.metric_normalized != "current_securities"] + [
+        unmapped_sec
+    ]
+    blocked_qr = resolve(
+        "What was the quick ratio in FY2026?", p_qr, no_mkt_rows, "Synth Corp"
+    )
+    assert (
+        blocked_qr.clarification
+        and "unmapped liquid securities line" in blocked_qr.clarification.lower()
+    )
