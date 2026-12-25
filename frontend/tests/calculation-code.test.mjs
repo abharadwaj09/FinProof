@@ -454,3 +454,76 @@ test("No code for refusals or unsafe operands", () => {
     null,
   );
 });
+
+test("Multi-document Python export includes sanitized document labels and executes to exact parity", () => {
+  const py = findPython();
+  assert.ok(py, "Python interpreter required for parity test");
+  const answer = {
+    status: "verified",
+    formula: "subtract(margin(f1,f2),margin(f3,f4))",
+    parsed: { operation: "multi_hop" },
+    result: {
+      value: "-12.61197783498223761606537661061039",
+      representation: "percentage_points",
+      unit: "pp",
+    },
+    operands: [
+      {
+        fact_id: "f1",
+        document_id: "doc-a",
+        company: 'Apple Inc."; os.system("x")\n#',
+        value: "158063",
+        scale: 1000000,
+        period: "FY2026",
+        metric_normalized: "operating_income",
+      },
+      {
+        fact_id: "f2",
+        document_id: "doc-a",
+        company: "Apple Inc.",
+        value: "478834",
+        scale: 1000000,
+        period: "FY2026",
+        metric_normalized: "revenue",
+      },
+      {
+        fact_id: "f3",
+        document_id: "doc-b",
+        company: "Microsoft Corp",
+        value: "128528",
+        scale: 1000000,
+        period: "FY2025",
+        metric_normalized: "operating_income",
+      },
+      {
+        fact_id: "f4",
+        document_id: "doc-b",
+        company: "Microsoft Corp",
+        value: "281724",
+        scale: 1000000,
+        period: "FY2025",
+        metric_normalized: "revenue",
+      },
+    ],
+    citations: [
+      { document_id: "doc-a", fact_id: "f1", pdf_page_index: 34, printed_page_number: 32 },
+      { document_id: "doc-a", fact_id: "f2", pdf_page_index: 34, printed_page_number: 32 },
+      { document_id: "doc-b", fact_id: "f3", pdf_page_index: 52, printed_page_number: 50 },
+      { document_id: "doc-b", fact_id: "f4", pdf_page_index: 52, printed_page_number: 50 },
+    ],
+  };
+  const code = calculationCode(answer);
+  assert.ok(code);
+  assert.ok(!code.includes('";'));
+  assert.ok(!code.includes("os.system("));
+  assert.ok(code.includes("# doc_1 Apple Inc. os.system x operating_income FY2026 p.32"));
+  assert.ok(code.includes("# doc_2 Microsoft Corp operating_income FY2025 p.50"));
+  const uri = "data:text/plain;charset=utf-8," + encodeURIComponent(code);
+  assert.equal(decodeURIComponent(uri.split(",")[1]), code);
+  const out = execFileSync(
+    py,
+    ["-c", `${code}\n    assert str(result) == "-12.61197783498223761606537661061039"`],
+    { encoding: "utf8" },
+  ).trim();
+  assert.equal(out, "-12.61 percentage points");
+});
