@@ -30,13 +30,15 @@ export function Footer() {
   const path = usePathname();
   const file = useSyncExternalStore(
     subscribe,
-    () => localStorage.getItem(storage + ".filename"),
+    () => sessionStorage.getItem(storage + ".filename"),
     () => null,
   );
   return (
     <footer>
       <span>
-        {path === "/benchmark" ? "apple-10k.pdf" : file || "No filing selected"}
+        {path === "/benchmark"
+          ? "Benchmark filing"
+          : file || "No filing selected"}
       </span>
       <p>Answers are checked against the filing. Not investment advice.</p>
     </footer>

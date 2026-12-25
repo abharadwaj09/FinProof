@@ -668,3 +668,38 @@ body:has(.source[open]) {
 .filing button {
   overflow-wrap: anywhere;
 }
+
+.reportChoices,
+.switchReport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--slate);
+}
+.reportChoices {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.switchReport {
+  max-width: 100%;
+}
+.switchReport select {
+  min-width: 0;
+  max-width: min(65vw, 30rem);
+  text-overflow: ellipsis;
+  min-height: 48px;
+  color: var(--ink);
+}
+.analyst .demo {
+  min-height: 48px;
+}
+.analyst .drop {
+  min-height: 200px;
+}
+.analyst .drop button {
+  flex-shrink: 0;
+}

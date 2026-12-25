@@ -59,25 +59,36 @@ async function request(path: string, options: RequestInit = {}) {
   }
   return response;
 }
-const demoFile = "/apple-10k.pdf";
 const demoKey = storage + ".demo";
-const demo: Doc = {
-  is_sample: true,
-  has_facts: true,
-  document_id: "apple",
-  company: "Apple Inc.",
-  filename: "apple-10k.pdf",
-  page_count: 123,
-  status: "ready",
-};
+async function sampleMetadata(): Promise<
+  Pick<Doc, "company" | "filename" | "form" | "page_count">
+> {
+  const response = await fetch("/sample.json");
+  if (!response.ok) throw Error("Sample unavailable. Try uploading a report.");
+  return response.json();
+}
+async function recordedSample(): Promise<Doc> {
+  return {
+    ...(await sampleMetadata()),
+    is_sample: true,
+    has_facts: true,
+    document_id: "sample",
+    status: "ready",
+  };
+}
 export async function documents(): Promise<Doc[]> {
-  if (mock) return localStorage.getItem(demoKey) ? [demo] : [];
+  if (mock)
+    return sessionStorage.getItem(demoKey) ? [await recordedSample()] : [];
   const [list, shared]: [Doc[], Doc | null] = await Promise.all([
     request("/documents").then((r) => r.json()),
-    localStorage.getItem(demoKey)
+    sessionStorage.getItem(demoKey)
       ? request("/documents/demo").then((r) => r.json())
       : null,
   ]);
+  if (shared && !shared.form) {
+    const sample = await sampleMetadata();
+    if (shared.filename === sample.filename) shared.form = sample.form;
+  }
   return shared ? [...list, shared] : list;
 }
 export async function stage(id: string): Promise<Stage> {
@@ -86,18 +97,19 @@ export async function stage(id: string): Promise<Stage> {
   ).json();
 }
 export function sharedDemo(id: string) {
-  return !mock && localStorage.getItem(demoKey) === id;
+  return !mock && sessionStorage.getItem(demoKey) === id;
 }
 export async function remove(id: string) {
-  if (mock || sharedDemo(id)) localStorage.removeItem(demoKey);
+  if (mock || sharedDemo(id)) sessionStorage.removeItem(demoKey);
   else
     await request("/documents/" + encodeURIComponent(id), { method: "DELETE" });
   sessionStorage.removeItem(storage + ".history." + id);
 }
 export async function upload(file?: File): Promise<Doc> {
   if (mock) {
-    if (file) throw Error("Recorded mode only supports the Apple demo.");
-    localStorage.setItem(demoKey, "1");
+    if (file) throw Error("Recorded mode only supports the sample report.");
+    const demo = await recordedSample();
+    sessionStorage.setItem(demoKey, demo.document_id);
     return demo;
   }
   const form = new FormData();
@@ -105,19 +117,19 @@ export async function upload(file?: File): Promise<Doc> {
   else {
     const seeded: Doc | null = await (await request("/documents/demo")).json();
     if (seeded) {
-      localStorage.setItem(demoKey, seeded.document_id);
+      sessionStorage.setItem(demoKey, seeded.document_id);
       return seeded;
     }
-    const res = await fetch(demoFile);
-    if (!res.ok) throw Error("Apple demo unavailable. Try uploading a report.");
+    const demo = await sampleMetadata();
+    const res = await fetch("/" + demo.filename);
+    if (!res.ok) throw Error("Sample unavailable. Try uploading a report.");
     form.append("file", await res.blob(), demo.filename);
-    form.append("company", demo.company);
   }
   return (await request("/documents", { method: "POST", body: form })).json();
 }
 export async function pdf(id: string) {
   const res = mock
-    ? await fetch(demoFile)
+    ? await fetch("/" + (await sampleMetadata()).filename)
     : await request("/documents/" + encodeURIComponent(id) + "/pdf");
   if (!res.ok) throw Error("Could not load the PDF. Try again.");
   return res.arrayBuffer();
