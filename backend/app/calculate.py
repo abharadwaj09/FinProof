@@ -1,3 +1,4 @@
+import re
 from decimal import ROUND_HALF_EVEN, localcontext
 from typing import Literal
 
@@ -46,7 +47,20 @@ class Number(BaseModel):
     value: str
     result_type: Literal["currency", "percent", "ratio", "number"]
     unit: str
-    representation: Literal["percentage", "base_units", "fraction", "number"]
+    representation: Literal[
+        "percentage", "percentage_points", "base_units", "fraction", "number"
+    ]
+    semantic_kind: (
+        Literal[
+            "monetary",
+            "percentage",
+            "percentage_points",
+            "relative_percentage_change",
+            "ratio",
+            "number",
+        ]
+        | None
+    ) = None
 
 
 class Step(BaseModel):
@@ -117,7 +131,8 @@ def _step_label(
         if ref in prior:
             return prior[ref].step_id.upper()
         f = facts[ref]
-        name = (f.metric_normalized or f.metric_raw).replace("_", " ")
+        raw_slug = re.sub(r"[^a-zA-Z0-9 ]+", " ", f.metric_raw).strip()
+        name = (f.metric_normalized or raw_slug or ref).replace("_", " ")
         return f"{name} ({f.period})"
 
     parts = [arg_name(ref) for ref in step.inputs]
@@ -155,11 +170,24 @@ def execute(
         if isinstance(outcome, evaluator.Result)
         else outcome
     )
-    expected_steps = (
-        [(s.op, s.result.value) for s in traced]
-        if isinstance(traced, list) and traced
-        else None
-    )
+    steps_out: list[Step] = []
+    if isinstance(traced, list):
+        prior_map: dict[str, evaluator.EvalStep] = {}
+        for s in traced:
+            steps_out.append(
+                Step(
+                    step_id=s.step_id,
+                    op=s.op,
+                    inputs=list(s.inputs),
+                    label=_step_label(s, facts, prior_map),
+                    value=str(s.result.value),
+                    unit=s.result.unit,
+                    result_type=s.result.result_type,
+                    fact_ids=list(s.fact_ids),
+                    depends_on=list(s.depends_on),
+                )
+            )
+            prior_map[s.step_id] = s
     checks = verify(
         tree,
         facts,
@@ -169,51 +197,58 @@ def execute(
         result_units=(outcome.result_type, outcome.unit)
         if isinstance(outcome, evaluator.Result)
         else None,
-        expected_steps=expected_steps,
+        expected_steps=steps_out if steps_out else None,
     )
     verdict = status(checks)
     result = None
     error = None
-    steps_out: list[Step] = []
     if isinstance(outcome, evaluator.Failure):
         error = Problem(code=outcome.code, message=outcome.message)
         answer = error.message
+        steps_out = []
     elif verdict == "insufficient_evidence":
         answer = "Insufficient evidence. Review the failed checks."
+        steps_out = []
     else:
         kind = outcome.result_type
-        result = Number(
-            value=str(outcome.value),
-            result_type=kind,
-            unit=outcome.unit,
-            representation={
+        rep = (
+            "percentage_points"
+            if outcome.unit == "pp"
+            else {
                 "percent": "percentage",
                 "currency": "base_units",
                 "ratio": "fraction",
                 "number": "number",
-            }[kind],
+            }[kind]
+        )
+        sem = (
+            "percentage_points"
+            if outcome.unit == "pp"
+            else (
+                "relative_percentage_change"
+                if tree.op == "percent_change"
+                else {
+                    "currency": "monetary",
+                    "percent": "percentage",
+                    "ratio": "ratio",
+                    "number": "number",
+                }[kind]
+            )
+        )
+        result = Number(
+            value=str(outcome.value),
+            result_type=kind,
+            unit=outcome.unit,
+            representation=rep,
+            semantic_kind=sem,
         )
         answer = f"{result.value} {result.unit}"
-        if kind == "percent":
+        if outcome.unit == "pp":
+            with localcontext(rounding=ROUND_HALF_EVEN):
+                answer = f"{outcome.value:.2f} percentage points"
+        elif kind == "percent":
             with localcontext(rounding=ROUND_HALF_EVEN):
                 answer = f"{outcome.value:.2f}% (percentage)"
-        if isinstance(traced, list):
-            prior_map: dict[str, evaluator.EvalStep] = {}
-            for s in traced:
-                steps_out.append(
-                    Step(
-                        step_id=s.step_id,
-                        op=s.op,
-                        inputs=list(s.inputs),
-                        label=_step_label(s, facts, prior_map),
-                        value=str(s.result.value),
-                        unit=s.result.unit,
-                        result_type=s.result.result_type,
-                        fact_ids=list(s.fact_ids),
-                        depends_on=list(s.depends_on),
-                    )
-                )
-                prior_map[s.step_id] = s
     return Answer(
         answer=answer,
         formula=program,

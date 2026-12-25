@@ -57,11 +57,14 @@ def apply(node: Call, args: list[Result], facts: dict[str, Fact]) -> Result | Fa
         return mismatch
     if op in ("add", "subtract", "average"):
         total = sum((v.value for v in args), Decimal(0))
+        unit = a.unit
         if op == "subtract":
             total = x - y
+            if a.result_type == "percent":
+                unit = "pp"
         elif op == "average":
             total /= len(args)
-        return Result(total, a.result_type, a.unit)
+        return Result(total, a.result_type, unit)
     if op == "cagr":
         start, end = (facts[k].period_end_date for k in node.args)
         annual = all(re.fullmatch(r"FY[0-9]{4}", facts[k].period) for k in node.args)

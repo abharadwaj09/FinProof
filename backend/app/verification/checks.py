@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 from pathlib import Path
 
 import pymupdf
@@ -247,6 +247,8 @@ def dimension(op, children):
         return None
     if len(set(children)) != 1:
         return None
+    if op == "subtract" and a[0] in {"percent", "percentage_points"}:
+        return ("percentage_points", None)
     if op in {"ratio", "margin"} and a[0] != "monetary":
         return None
     if op in {"divide", "ratio"}:
@@ -263,6 +265,7 @@ def expected_units(dimension):
         "per_share": ("currency", f"{currency}/share"),
         "ratio": ("ratio", "ratio"),
         "percent": ("percent", "%"),
+        "percentage_points": ("percent", "pp"),
         "count": ("number", "count"),
     }[kind]
 
@@ -284,6 +287,63 @@ def _skeleton(node, facts: dict[str, Fact]):
     return (op, tuple(_skeleton(child, facts) for child in node.args))
 
 
+def _steps_match(expected_steps, recomputed_steps, valid_keys: set[str]) -> bool:
+    if len(expected_steps) != len(recomputed_steps):
+        return False
+    seen_ids: set[str] = set()
+    for raw_step, rec in zip(expected_steps, recomputed_steps, strict=True):
+        if isinstance(raw_step, tuple) and len(raw_step) == 2:
+            op, val_str = raw_step
+            try:
+                step_decimal = Decimal(str(val_str))
+            except (DecimalException, ValueError, TypeError):
+                return False
+            if op != rec.op or step_decimal != rec.value:
+                return False
+            continue
+        if isinstance(raw_step, dict):
+            sid = raw_step.get("step_id")
+            op = raw_step.get("op")
+            inputs = raw_step.get("inputs")
+            fact_ids = raw_step.get("fact_ids")
+            depends_on = raw_step.get("depends_on")
+            val_str = raw_step.get("value")
+            unit = raw_step.get("unit")
+            rtype = raw_step.get("result_type")
+        elif hasattr(raw_step, "step_id"):
+            sid = raw_step.step_id
+            op = raw_step.op
+            inputs = list(raw_step.inputs)
+            fact_ids = list(raw_step.fact_ids)
+            depends_on = list(raw_step.depends_on)
+            val_str = raw_step.value
+            unit = raw_step.unit
+            rtype = raw_step.result_type
+        else:
+            return False
+        if sid in seen_ids:
+            return False
+        seen_ids.add(sid)
+        try:
+            step_decimal = Decimal(str(val_str))
+        except (DecimalException, ValueError, TypeError):
+            return False
+        exp_rtype, exp_unit = expected_units(rec.dimension)
+        if (
+            sid != rec.step_id
+            or op != rec.op
+            or list(inputs or []) != list(rec.inputs)
+            or list(fact_ids or []) != list(rec.fact_ids)
+            or list(depends_on or []) != list(rec.depends_on)
+            or not set(rec.fact_ids) <= valid_keys
+            or step_decimal != rec.value
+            or rtype != exp_rtype
+            or unit != exp_unit
+        ):
+            return False
+    return True
+
+
 def verify(
     tree: Call,
     facts: dict[str, Fact],
@@ -292,7 +352,7 @@ def verify(
     *,
     sources: Sources | None = None,
     result_units: tuple[str, str] | None = None,
-    expected_steps: list[tuple[str, Decimal]] | None = None,
+    expected_steps: list | None = None,
 ) -> list[Check]:
     keys = list(dict.fromkeys(tree.references()))
     missing = [key for key in keys if key not in facts]
@@ -351,14 +411,8 @@ def verify(
     if units and result_units is not None:
         units = expected_units(output) == result_units
     calculated, recomputed_steps, warnings = recompute_steps(tree, facts)
-    steps_match = expected_steps is None or (
-        len(expected_steps) == len(recomputed_steps)
-        and all(
-            op_a == op_b and val_a == val_b
-            for (op_a, val_a), (op_b, val_b) in zip(
-                expected_steps, recomputed_steps, strict=True
-            )
-        )
+    steps_match = expected_steps is None or _steps_match(
+        expected_steps, recomputed_steps, set(keys)
     )
     exact = calculated is not None and calculated == result and steps_match
     checks.extend(
