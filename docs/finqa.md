@@ -117,3 +117,5 @@ fresh questions for future validation. Do not tune to the published misses.
 ```sh
 PYTHONPATH=.:backend python evaluation/finqa_analysis.py /tmp/finqa-data evaluation/finqa-test/questions.jsonl
 ```
+
+See the [narrative operand experiment](narrative.md) for subsequent training and development results. The frozen test run above is unchanged.
