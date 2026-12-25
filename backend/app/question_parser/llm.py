@@ -7,6 +7,7 @@ from time import monotonic
 
 import httpx
 
+from .expression import has_double_counting, iter_leaves
 from .rules import OPERATIONS, Catalog, Parsed, RuleParser
 
 
@@ -65,11 +66,8 @@ class LLMParser:
             if (
                 not set(parsed.metrics) <= set(catalog.metrics)
                 or not set(parsed.periods) <= set(catalog.periods)
-                or parsed.periods != rules.periods
                 or not parsed.periods
                 or not parsed.metrics
-                or parsed.intent
-                != ("lookup" if parsed.operation == "lookup" else "calculation")
                 or parsed.needs_clarification
                 or parsed.reason
                 or (
@@ -79,15 +77,45 @@ class LLMParser:
                         or parsed.entity.casefold() not in question.casefold()
                     )
                 )
-                or (
-                    rules.metrics
-                    and (
-                        parsed.metrics != rules.metrics
-                        or parsed.operation != rules.operation
-                    )
-                )
             ):
                 raise ValueError("Unconfirmed interpretation")
+            if parsed.operation == "multi_hop":
+                if parsed.intent != "calculation" or parsed.expression is None:
+                    raise ValueError("Unconfirmed multi-hop expression")
+                leaves = iter_leaves(parsed.expression)
+                leaf_metrics = [leaf.metric for leaf in leaves]
+                leaf_periods = [leaf.period for leaf in leaves]
+                if (
+                    not set(leaf_metrics) <= set(catalog.metrics)
+                    or not set(leaf_periods) <= set(catalog.periods)
+                    or has_double_counting(leaf_metrics)
+                ):
+                    raise ValueError("Unconfirmed multi-hop leaves")
+                if rules.periods and not set(leaf_periods) <= set(rules.periods):
+                    raise ValueError("Unconfirmed multi-hop periods")
+                if (
+                    rules.operation == "multi_hop"
+                    and rules.expression is not None
+                    and parsed.expression.model_dump() != rules.expression.model_dump()
+                ):
+                    raise ValueError("Unconfirmed multi-hop plan mismatch")
+                if rules.metrics and not set(rules.metrics) <= set(leaf_metrics):
+                    raise ValueError("Missing rule metrics in multi-hop plan")
+            else:
+                if (
+                    parsed.expression is not None
+                    or parsed.periods != rules.periods
+                    or parsed.intent
+                    != ("lookup" if parsed.operation == "lookup" else "calculation")
+                    or (
+                        rules.metrics
+                        and (
+                            parsed.metrics != rules.metrics
+                            or parsed.operation != rules.operation
+                        )
+                    )
+                ):
+                    raise ValueError("Unconfirmed interpretation")
         except (
             ValueError,
             TypeError,

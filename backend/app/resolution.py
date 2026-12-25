@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from .metrics import normalize, taxonomy
 from .models import Fact
+from .question_parser.expression import ExprNode, LeafRef
 from .question_parser.rules import STATEMENT, STATEMENTS, Parsed
 from .question_parser.scope import scope_problem
 
@@ -14,6 +15,7 @@ class Plan:
     ids: tuple[str, ...] = ()
     formula: str | None = None
     clarification: str | None = None
+    definition_note: str | None = None
 
 
 def inputs(parsed):
@@ -36,6 +38,140 @@ def inputs(parsed):
     return []
 
 
+def _match_fact(
+    metric: str,
+    year: str,
+    rows: list[Fact],
+    explicit: set[str],
+    text: str,
+    preferred_statement: str | None = None,
+) -> tuple[Fact | None, str | None]:
+    statements = (
+        {preferred_statement}
+        if preferred_statement
+        else {s for s, items in taxonomy.items() if metric in items}
+    )
+    if explicit:
+        statements &= explicit
+    elif metric == "net_income" and not preferred_statement:
+        # The cash-flow reconciliation repeats the income statement figure.
+        statements = {"income"}
+    matches = [
+        f
+        for f in rows
+        if f.metric_normalized == metric
+        and f.period == year
+        and f.statement in statements
+        and ("consolidated" not in text or f.scope == "consolidated")
+    ]
+    if not matches:
+        return (
+            None,
+            f"No matching {metric.replace('_', ' ')} for {year} in this filing. Try another metric or fiscal year.",
+        )
+    if len(matches) > 1:
+        return (
+            None,
+            "Several facts match. Which statement and scope do you mean?",
+        )
+    fact = matches[0]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", fact.fact_id):
+        return None, "Invalid fact reference. Re-extract the document."
+    return fact, None
+
+
+def _resolve_expression(
+    parsed: Parsed, rows: list[Fact], explicit: set[str], text: str
+) -> Plan:
+    assert parsed.expression is not None
+    bound: dict[tuple[str, str, str | None], Fact] = {}
+    ordered_ids: list[str] = []
+    fcf_note: str | None = None
+
+    def compile_node(node: ExprNode | LeafRef) -> tuple[str | None, str | None]:
+        nonlocal fcf_note
+        if isinstance(node, LeafRef):
+            key = (node.metric, node.period, node.statement)
+            if key not in bound:
+                fact, err = _match_fact(
+                    node.metric, node.period, rows, explicit, text, node.statement
+                )
+                if err:
+                    return None, err
+                assert fact is not None
+                bound[key] = fact
+                if fact.fact_id not in ordered_ids:
+                    ordered_ids.append(fact.fact_id)
+            return bound[key].fact_id, None
+
+        child_exprs: list[str] = []
+        for child in node.args:
+            compiled, err = compile_node(child)
+            if err:
+                return None, err
+            assert compiled is not None
+            child_exprs.append(compiled)
+
+        op = node.op
+        if (
+            parsed.family
+            in {
+                "free_cash_flow",
+                "free_cash_flow_change",
+                "free_cash_flow_margin",
+                "free_cash_flow_ratio",
+            }
+            and op in {"add", "subtract"}
+            and len(node.args) == 2
+            and isinstance(node.args[0], LeafRef)
+            and isinstance(node.args[1], LeafRef)
+            and node.args[0].metric == "operating_cash_flow"
+            and node.args[1].metric == "capex"
+        ):
+            capex_fact = bound[
+                (node.args[1].metric, node.args[1].period, node.args[1].statement)
+            ]
+            if capex_fact.value <= 0:
+                op = "add"
+                fcf_note = "Free cash flow adds reported negative CapEx cash outflow (OCF + CapEx)."
+            else:
+                op = "subtract"
+                fcf_note = (
+                    "Free cash flow subtracts positive CapEx from operating cash flow."
+                )
+        return f"{op}({','.join(child_exprs)})", None
+
+    formula, err = compile_node(parsed.expression)
+    if err:
+        return Plan(clarification=err)
+    facts_list = list(bound.values())
+    if (
+        len(
+            {
+                (
+                    f.document_id,
+                    f.company,
+                    f.scope,
+                    f.reporting_basis,
+                    f.restated,
+                )
+                for f in facts_list
+            }
+        )
+        != 1
+    ):
+        return Plan(clarification="Several facts match incompatible scopes or bases.")
+    if len({f.currency for f in facts_list if f.currency}) > 1:
+        return Plan(
+            clarification="Selected facts use incompatible currencies. Currency conversion is unavailable."
+        )
+    return Plan(
+        ids=tuple(ordered_ids),
+        formula=formula,
+        definition_note=parsed.definition_note or fcf_note,
+    )
+
+
 def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Plan:
     if parsed.intent in {"clarification", "unsupported"}:
         return Plan(clarification=parsed.reason)
@@ -43,6 +179,11 @@ def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Pl
     problem = scope_problem(question, company, parsed.entity)
     if problem:
         return Plan(clarification=problem)
+    explicit = {STATEMENTS[m[0]] for m in STATEMENT.finditer(text)}
+    if len(explicit) > 1:
+        return Plan(clarification="Which single statement should I use?")
+    if parsed.operation == "multi_hop" and parsed.expression is not None:
+        return _resolve_expression(parsed, rows, explicit, text)
     pairs = inputs(parsed)
     if not pairs:
         if parsed.operation in {"percent_change", "cagr", "difference"}:
@@ -53,36 +194,15 @@ def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Pl
             clarification="Specify one metric for a lookup or two for a ratio or margin, and one fiscal year."
         )
     ids = []
-    explicit = {STATEMENTS[m[0]] for m in STATEMENT.finditer(text)}
-    if len(explicit) > 1:
-        return Plan(clarification="Which single statement should I use?")
     for metric, year in pairs:
-        statements = {s for s, items in taxonomy.items() if metric in items}
-        if explicit:
-            statements &= explicit
-        elif metric == "net_income":
-            # The cash-flow reconciliation repeats the income statement figure.
-            statements = {"income"}
-        matches = [
-            f
-            for f in rows
-            if f.metric_normalized == metric
-            and f.period == year
-            and f.statement in statements
-            and ("consolidated" not in text or f.scope == "consolidated")
-        ]
-        if not matches:
-            return Plan(
-                clarification=f"No matching {metric.replace('_', ' ')} for {year} in this filing. Try another metric or fiscal year."
-            )
-        if len(matches) > 1:
-            return Plan(
-                clarification="Several facts match. Which statement and scope do you mean?"
-            )
-        ids.append(matches[0].fact_id)
+        fact, err = _match_fact(metric, year, rows, explicit, text)
+        if err:
+            return Plan(clarification=err)
+        assert fact is not None
+        ids.append(fact.fact_id)
     if len(ids) == 1:
         return Plan(tuple(ids))
     op = "subtract" if parsed.operation == "difference" else parsed.operation
-    if any(not re.fullmatch(r"[A-Za-z0-9_-]+", key) for key in ids):
-        return Plan(clarification="Invalid fact reference. Re-extract the document.")
-    return Plan(tuple(ids), f"{op}({ids[0]},{ids[1]})")
+    return Plan(
+        tuple(ids), f"{op}({ids[0]},{ids[1]})", definition_note=parsed.definition_note
+    )
