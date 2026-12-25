@@ -8,7 +8,9 @@ from app.metrics import normalize
 from .multihop import MULTIHOP_CONCEPT
 from .rules import PHRASE, STATEMENT, YEAR
 
-_SUFFIX = re.compile(r" (?:inc|incorporated|corporation|corp|limited|ltd|plc|llc|co)$")
+_SUFFIX = re.compile(
+    r" (?:inc|incorporated|corporation|corp|limited|ltd|plc|llc|co|ag|sa|nv|se|gmbh|company)$"
+)
 # Closed grammar: unknown modifiers cannot silently collapse to a company total.
 _LANGUAGE = frozenset(
     [
@@ -113,7 +115,10 @@ _LANGUAGE = frozenset(
         "divided",
         "growth",
         "rate",
+        "grow",
         "grew",
+        "continuing",
+        "operations",
         "change",
         "changed",
         "difference",
@@ -200,7 +205,13 @@ def normalize_name(name):
 
 
 def company_names(company):
-    full = normalize_name(company)
+    cleaned = re.sub(
+        r"^(?:shareowners|stockholders|shareholders|owners)\s+of\s+(?:the\s+)?",
+        "",
+        company or "",
+        flags=re.IGNORECASE,
+    )
+    full = normalize_name(cleaned)
     base = _SUFFIX.sub("", full)
     names = {name for name in (full, base) if name}
     if len(base.split()) > 1:

@@ -18,13 +18,39 @@ from .question_parser.scope import company_names
 
 TITLES = {
     "income": r"income statements?|statements? of (?:operations|income|earnings|profit and loss)",
-    "balance": r"balance sheets?|statements? of financial position",
+    "balance": r"balance sheets?|financial position|statements? of financial position",
     "cash_flow": r"cash flows? statements?|statements? of cash flows?",
 }
 METHOD = "pymupdf.tables.v1"
 
 
-def locate(text: str):
+def _page_words(page):
+    raw = page.get_text("words", sort=True)
+    if not raw:
+        return raw
+    merged = []
+    i = 0
+    while i < len(raw):
+        w = list(raw[i])
+        # Merge Swiss/IFRS thin-space thousands groups (e.g. "50" + "317" -> "50\u2005317").
+        while (
+            i + 1 < len(raw)
+            and abs(w[1] - raw[i + 1][1]) <= 2.0
+            and 0.0 <= raw[i + 1][0] - w[2] <= 5.5
+            and re.fullmatch(r"[+\-−–]?\d{1,3}", w[4])
+            and re.fullmatch(r"\d{3}", raw[i + 1][4])
+        ):
+            nxt = raw[i + 1]
+            w[4] = f"{w[4]}\u2005{nxt[4]}"
+            w[2] = max(w[2], nxt[2])
+            w[3] = max(w[3], nxt[3])
+            i += 1
+        merged.append(tuple(w))
+        i += 1
+    return merged
+
+
+def locate(text: str, allow_condensed: bool = True):
     lines = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
     for i, line in enumerate(lines[:8]):
         if re.search(
@@ -36,11 +62,25 @@ def locate(text: str):
             r"^.*?\bconsolidated ", "consolidated ", line, flags=re.IGNORECASE
         )
         for continuation in ["", *lines[i + 1 : i + 3]]:
-            title = (title + " " + continuation).strip()
+            candidate = (title + " " + continuation).strip()
+            candidate = re.sub(
+                r"\s+(?:for the years? ended|at december|as of)\b.*$",
+                "",
+                candidate,
+                flags=re.IGNORECASE,
+            ).strip()
+            if not allow_condensed and re.search(
+                r"\bcondensed\b", candidate, re.IGNORECASE
+            ):
+                continue
+            if re.fullmatch(
+                r"consolidated results of operations", candidate, re.IGNORECASE
+            ) and re.search(r"\bstatement\s+1\b", text[:400], re.IGNORECASE):
+                return "income"
             for name, pattern in TITLES.items():
                 if re.fullmatch(
                     r"(?:(?:condensed|consolidated) )*(?:" + pattern + r")",
-                    title,
+                    candidate,
                     re.IGNORECASE,
                 ):
                     return name
@@ -67,7 +107,7 @@ def column_radius(centers, width):
 
 
 def periods(page):
-    words = page.get_text("words", sort=True)
+    words = _page_words(page)
     candidates = [
         w
         for w in words
@@ -231,7 +271,7 @@ def aligned_rows(page, columns, bottom):
     centers = [c[0] for c in columns]
     gap = min(b - a for a, b in itertools.pairwise(centers))
     lines = []
-    for word in sorted(page.get_text("words"), key=lambda w: w[1]):
+    for word in sorted(_page_words(page), key=lambda w: w[1]):
         if word[1] < bottom - 2:
             continue
         if not lines or word[1] - lines[-1][0][1] > 2:
@@ -338,7 +378,7 @@ def extract(
         groups = [aligned_rows(page, columns, bottom)]
     else:
         groups = [grid_rows(table) for table in tables]
-    words = page.get_text("words", sort=True)
+    words = _page_words(page)
     col_meta = column_superheaders(page, columns)
     record["column_headers"] = {col[2]: col_meta.get(col[2], {}) for col in columns}
     for number, group in enumerate(groups):
@@ -426,6 +466,8 @@ def extract(
                         metric = "net_income"
                     if re.fullmatch("consolidated net income", clean, re.IGNORECASE):
                         metric = "income_including_noncontrolling_interests"
+                    if re.fullmatch("profit", clean, re.IGNORECASE) and not metric:
+                        metric = "net_income"
                 kind, scale = units(caption, metric, raw)
                 center = (box[0] + box[2]) / 2
                 matches = [c for c in columns if abs(c[0] - center) < radius]
@@ -507,6 +549,8 @@ def index_statements(engine, document_id, pdf, pages):
             )
         records = []
         facts = []
+        seen_non_condensed: set[str] = set()
+        pending_by_stmt: list[tuple[str, bool, object, list]] = []
         for index, text in enumerate(pages):
             if form == "integrated annual report":
                 if "crore" not in text.lower():
@@ -514,12 +558,18 @@ def index_statements(engine, document_id, pdf, pages):
                 text = pdf[index].get_text(sort=True)
                 if not re.search(r"^consolidated ", text.lstrip(), re.IGNORECASE):
                     continue
-            statement = locate(text)
+            allow_cond = form not in {
+                "10-K",
+                "20-F",
+                "40-F",
+                "integrated annual report",
+            }
+            statement = locate(text, allow_condensed=allow_cond)
             if (
                 not statement
                 and form
                 and re.search(
-                    r"consolidated (?:statements?|balance sheets?|income statements?)",
+                    r"consolidated (?:statements?|balance sheets?|income statements?|results of operations|financial position)",
                     text,
                     re.IGNORECASE,
                 )
@@ -529,8 +579,8 @@ def index_statements(engine, document_id, pdf, pages):
             ):
                 # Content-stream order may put a footer or the table first.
                 top = pdf[index].get_text(sort=True)
-                if locate(top):
-                    statement = locate(top)
+                if locate(top, allow_condensed=allow_cond):
+                    statement = locate(top, allow_condensed=allow_cond)
                     text = top
             if statement:
                 record, rows = extract(
@@ -544,8 +594,15 @@ def index_statements(engine, document_id, pdf, pages):
                 )
                 if not rows:
                     continue
-                records.append(record)
-                facts.extend(rows)
+                is_cond = bool(re.search(r"\bcondensed\b", text[:600], re.IGNORECASE))
+                if not is_cond:
+                    seen_non_condensed.add(statement)
+                pending_by_stmt.append((statement, is_cond, record, rows))
+        for statement, is_cond, record, rows in pending_by_stmt:
+            if is_cond and statement in seen_non_condensed:
+                continue
+            records.append(record)
+            facts.extend(rows)
         # Retain stable primary keys for relations and citations on a repeat run.
         existing = {
             f.fact_id: f

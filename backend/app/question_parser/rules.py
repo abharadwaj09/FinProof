@@ -59,6 +59,11 @@ for (_, label), metric in aliases.items():
 NAMES.update(
     {
         "sales": "revenue",
+        "net operating revenues": "revenue",
+        "total sales and revenues": "revenue",
+        "net sales from continuing operations": "revenue",
+        "operating profit": "operating_income",
+        "consolidated net income": "income_including_noncontrolling_interests",
         "income tax provision": "income_tax",
         "shareholders equity": "equity",
         "stockholders equity": "equity",
@@ -152,6 +157,17 @@ class RuleParser:
             if re.search(r"\b(" + words + r")\b", target):
                 op = candidate
                 break
+        if (
+            len(metrics) == 2
+            and re.search(r"\bwhat\s+percent(?:age)?\s+of\b", text, re.IGNORECASE)
+            and re.search(
+                r"\b(?:spend|spent|paid|came|derived)\s+(?:on|from)\b",
+                text,
+                re.IGNORECASE,
+            )
+        ):
+            metrics = [metrics[1], metrics[0]]
+            op = "margin"
         if (
             op == "margin"
             and len(metrics) == 1

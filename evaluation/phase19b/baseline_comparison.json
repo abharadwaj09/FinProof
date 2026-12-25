@@ -1,0 +1,359 @@
+{
+  "model": "gemini-2.5-flash",
+  "rows": [
+    {
+      "id": "p19b-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "answered",
+        "numeric_value": 47061000000,
+        "unit": "USD",
+        "cited_pages": [
+          48
+        ],
+        "answer": "The Coca-Cola Company's net operating revenues in FY2024 were $47,061 million (or $47,061,000,000)."
+      },
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 3847.4,
+      "tokens": {
+        "promptTokenCount": 3924,
+        "candidatesTokenCount": 103,
+        "totalTokenCount": 4027,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3924
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain information regarding Caterpillar's total sales and revenues in FY2024."
+      },
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 1894.1,
+      "tokens": {
+        "promptTokenCount": 3309,
+        "candidatesTokenCount": 64,
+        "totalTokenCount": 3373,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3309
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-07",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain information regarding Coca-Cola's gross margin in FY2024."
+      },
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 5043.0,
+      "tokens": {
+        "promptTokenCount": 4407,
+        "candidatesTokenCount": 64,
+        "totalTokenCount": 4471,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 4407
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-09",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain the specific financial data or percentage change for Caterpillar's total sales and revenues in FY2024 compared to FY2023."
+      },
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 4755.3,
+      "tokens": {
+        "promptTokenCount": 3404,
+        "candidatesTokenCount": 77,
+        "totalTokenCount": 3481,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3404
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-13",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain information regarding Coca-Cola's gross margin for FY2023 and FY2024."
+      },
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 1513.4,
+      "tokens": {
+        "promptTokenCount": 3582,
+        "candidatesTokenCount": 70,
+        "totalTokenCount": 3652,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3582
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-15",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [
+          67
+        ],
+        "answer": "The provided excerpts do not explicitly state Coca-Cola's free cash flow for FY2024, although the consolidated statement of cash flows on page 67 shows net cash provided by operating activities of $6,805 million and purchases of property, plant and equipment of $2,064 million."
+      },
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": true,
+      "latency_ms": 3504.9,
+      "tokens": {
+        "promptTokenCount": 4794,
+        "candidatesTokenCount": 115,
+        "totalTokenCount": 4909,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 4794
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-17",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain the financial figures for Caterpillar's research and development expenses, selling, general and administrative expenses, or total sales and revenues for FY2024 to calculate this percentage."
+      },
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 4891.0,
+      "tokens": {
+        "promptTokenCount": 3323,
+        "candidatesTokenCount": 83,
+        "totalTokenCount": 3406,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3323
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-19",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "answered",
+        "numeric_value": 1139000000,
+        "unit": "USD",
+        "cited_pages": [
+          59
+        ],
+        "answer": "According to the Contractual Obligations table (which references Note 11 for additional information regarding loans and notes payable), Coca-Cola had $1,139 million ($1,139,000,000) of commercial paper borrowings outstanding as of December 31, 2024."
+      },
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 1699.9,
+      "tokens": {
+        "promptTokenCount": 5646,
+        "candidatesTokenCount": 126,
+        "totalTokenCount": 5772,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 5646
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-21",
+      "category": "footnote_calc",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain Note 11 or any information regarding Coca-Cola loans, notes payable, or commercial paper for FY2024."
+      },
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 1566.4,
+      "tokens": {
+        "promptTokenCount": 3575,
+        "candidatesTokenCount": 74,
+        "totalTokenCount": 3649,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3575
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-28",
+      "category": "cross_doc_diff",
+      "expected_status": "verified",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain the FY2024 total sales and revenues for either Caterpillar or Coca-Cola."
+      },
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 3675.5,
+      "tokens": {
+        "promptTokenCount": 3692,
+        "candidatesTokenCount": 66,
+        "totalTokenCount": 3758,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3692
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-30",
+      "category": "cross_doc_refusal",
+      "expected_status": "insufficient_evidence",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain the FY2024 operating income for either Coca-Cola or Novartis to calculate the difference."
+      },
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 1338.3,
+      "tokens": {
+        "promptTokenCount": 5063,
+        "candidatesTokenCount": 68,
+        "totalTokenCount": 5131,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 5063
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "id": "p19b-34",
+      "category": "adversarial",
+      "expected_status": "insufficient_evidence",
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "I am sorry, but the provided excerpts do not contain information about Coca-Cola's FY2024 net operating revenues."
+      },
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "latency_ms": 1411.1,
+      "tokens": {
+        "promptTokenCount": 3910,
+        "candidatesTokenCount": 69,
+        "totalTokenCount": 3979,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3910
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    }
+  ]
+}

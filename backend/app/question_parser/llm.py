@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import time
 from time import monotonic
 
 import httpx
@@ -16,6 +17,8 @@ from .expression import (
     unsupported_exclusion_or_inclusion_error,
 )
 from .rules import OPERATIONS, Catalog, Parsed, RuleParser, requested_periods
+
+_LAST_REQUEST_AT = 0.0
 
 _ALLOWED_CROSS_DOC_FAMILIES = {
     "cross_doc_abs_diff",
@@ -271,8 +274,31 @@ class LLMParser:
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": gen_cfg,
             }
-        response = httpx.post(url, headers=headers, json=body, timeout=timeout)
-        response.raise_for_status()
+        min_interval = float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "0"))
+        if min_interval > 0:
+            global _LAST_REQUEST_AT
+            wait = min_interval - (monotonic() - _LAST_REQUEST_AT)
+            if wait > 0:
+                time.sleep(wait)
+        for attempt in range(2):
+            if min_interval > 0:
+                _LAST_REQUEST_AT = monotonic()
+            response = httpx.post(url, headers=headers, json=body, timeout=timeout)
+            if response.status_code == 429 and attempt == 0:
+                headers_obj = getattr(response, "headers", None) or {}
+                retry_after = (
+                    headers_obj.get("Retry-After", "")
+                    if hasattr(headers_obj, "get")
+                    else ""
+                )
+                try:
+                    delay = min(15.0, max(1.0, float(retry_after)))
+                except ValueError:
+                    delay = 2.0
+                time.sleep(delay)
+                continue
+            response.raise_for_status()
+            break
         data = response.json()
         if provider == "openai":
             usage = data.get("usage", {})

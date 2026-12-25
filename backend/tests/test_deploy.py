@@ -76,6 +76,8 @@ def test_seed_twice(client, monkeypatch, capsys):
             )
         return httpx.Response(200, content=uploads[0])
 
+    monkeypatch.setenv("LLM_PROVIDER", "none")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", fake)
     headers = {"X-Session-Id": "reader"}
     assert (

@@ -114,6 +114,8 @@ def basis(pages: list[str], form: str | None = None) -> str:
     if us_gaap and form in {"10-K", "40-F"}:
         # 10-K filings occasionally reference IFRS comparisons in footnotes while reporting US GAAP.
         return "US GAAP"
+    if ifrs and form == "20-F":
+        return "IFRS"
     return "unspecified"
 
 

@@ -694,6 +694,89 @@ def plan_disclosure(
             definition_note=item.note_title,
         )
 
+    # 7. General verified note-table lookup when a specific note and fiscal period are requested
+    if (
+        not matched_metrics
+        and note_req
+        and len(periods) == 1
+        and not re.search(r"\b(?:and\s+(?:where|how|why)|explain)\b", norm)
+    ):
+        p = periods[0]
+        stop_toks = {
+            "what",
+            "were",
+            "was",
+            "are",
+            "is",
+            "the",
+            "and",
+            "for",
+            "in",
+            "of",
+            "as",
+            "at",
+            "by",
+            "to",
+            "on",
+            "per",
+            "according",
+            "note",
+            "did",
+            "have",
+            "how",
+            "much",
+            "many",
+            "total",
+            "end",
+            "december",
+            "fy",
+            note_req.lower(),
+            p.lower(),
+            p[2:].lower(),
+        }
+        q_toks = {
+            t
+            for t in normalize(question).split()
+            if len(t) >= 3 and t not in stop_toks and not t.isdigit()
+        }
+        candidates = [
+            it
+            for it in tbl_items
+            if it.note_number == note_req
+            and it.period == p
+            and it.numeric_value is not None
+            and it.row_label
+        ]
+        scored: list[tuple[int, int, DisclosureItem]] = []
+        for it in candidates:
+            lbl_toks = set(
+                normalize(
+                    f"{it.row_label or ''} {it.subsection_title or ''} {it.note_title or ''}"
+                ).split()
+            )
+            row_only = set(normalize(it.row_label or "").split())
+            row_hits = len(q_toks & row_only)
+            all_hits = len(q_toks & lbl_toks)
+            if row_hits >= 2 or (row_hits >= 1 and all_hits >= 2):
+                scored.append((row_hits, all_hits, it))
+        scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        if scored:
+            top_rh, top_ah, top_it = scored[0]
+            ties = [it for rh, ah, it in scored if (rh, ah) == (top_rh, top_ah)]
+            uniq_vals = {(it.numeric_value, it.currency, it.scale) for it in ties}
+            if len(uniq_vals) == 1:
+                return DisclosurePlan(
+                    mode="numeric",
+                    family="footnote_lookup",
+                    ids=(top_it.disclosure_id,),
+                    formula=None,
+                    operation="lookup",
+                    metrics=(top_it.metric_key or "footnote_item",),
+                    periods=(p,),
+                    label=f"{top_it.row_label} ({top_it.note_title or f'Note {note_req}'})",
+                    definition_note=top_it.note_title,
+                )
+
     return DisclosurePlan(
         mode="refusal",
         clarification="No matching verified footnote schedule or disclosure matches that query and fiscal period.",
