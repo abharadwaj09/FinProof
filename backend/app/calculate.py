@@ -1,3 +1,4 @@
+import re
 from decimal import ROUND_HALF_EVEN, localcontext
 from typing import Literal
 
@@ -46,7 +47,32 @@ class Number(BaseModel):
     value: str
     result_type: Literal["currency", "percent", "ratio", "number"]
     unit: str
-    representation: Literal["percentage", "base_units", "fraction", "number"]
+    representation: Literal[
+        "percentage", "percentage_points", "base_units", "fraction", "number"
+    ]
+    semantic_kind: (
+        Literal[
+            "monetary",
+            "percentage",
+            "percentage_points",
+            "relative_percentage_change",
+            "ratio",
+            "number",
+        ]
+        | None
+    ) = None
+
+
+class Step(BaseModel):
+    step_id: str
+    op: str
+    inputs: list[str]
+    label: str
+    value: str
+    unit: str
+    result_type: Literal["currency", "percent", "ratio", "number"]
+    fact_ids: list[str]
+    depends_on: list[str] = Field(default_factory=list)
 
 
 class Answer(BaseModel):
@@ -58,6 +84,7 @@ class Answer(BaseModel):
     status: Literal["verified", "verified_with_caveats", "insufficient_evidence"]
     result: Number | None
     error: Problem | None
+    steps: list[Step] = Field(default_factory=list)
 
 
 router = APIRouter(tags=["Calculations"])
@@ -95,6 +122,39 @@ def load_facts(document, db, keys):
     }
 
 
+def _step_label(
+    step: evaluator.EvalStep,
+    facts: dict[str, Fact],
+    prior: dict[str, evaluator.EvalStep],
+) -> str:
+    def arg_name(ref: str) -> str:
+        if ref in prior:
+            return prior[ref].step_id.upper()
+        f = facts[ref]
+        raw_slug = re.sub(r"[^a-zA-Z0-9 ]+", " ", f.metric_raw).strip()
+        name = (f.metric_normalized or raw_slug or ref).replace("_", " ")
+        return f"{name} ({f.period})"
+
+    parts = [arg_name(ref) for ref in step.inputs]
+    if step.op == "add":
+        return " + ".join(parts)
+    if step.op == "subtract":
+        return f"{parts[0]} − {parts[1]}"
+    if step.op == "multiply":
+        return f"{parts[0]} × {parts[1]}"
+    if step.op in {"divide", "ratio"}:
+        return f"{parts[0]} ÷ {parts[1]}"
+    if step.op == "margin":
+        return f"({parts[0]} ÷ {parts[1]}) × 100"
+    if step.op == "percent_change":
+        return f"({parts[0]} − {parts[1]}) ÷ {parts[1]} × 100"
+    if step.op == "average":
+        return f"average({', '.join(parts)})"
+    if step.op == "cagr":
+        return f"CAGR({parts[0]} → {parts[1]})"
+    return f"{step.op}({', '.join(parts)})"
+
+
 def execute(
     program: str,
     tree: Call,
@@ -105,6 +165,29 @@ def execute(
     keys = list(dict.fromkeys(tree.references()))
     rows = [facts[k] for k in keys if k in facts]
     outcome = evaluator.evaluate(tree, facts)
+    traced = (
+        evaluator.evaluate_steps(tree, facts)
+        if isinstance(outcome, evaluator.Result)
+        else outcome
+    )
+    steps_out: list[Step] = []
+    if isinstance(traced, list):
+        prior_map: dict[str, evaluator.EvalStep] = {}
+        for s in traced:
+            steps_out.append(
+                Step(
+                    step_id=s.step_id,
+                    op=s.op,
+                    inputs=list(s.inputs),
+                    label=_step_label(s, facts, prior_map),
+                    value=str(s.result.value),
+                    unit=s.result.unit,
+                    result_type=s.result.result_type,
+                    fact_ids=list(s.fact_ids),
+                    depends_on=list(s.depends_on),
+                )
+            )
+            prior_map[s.step_id] = s
     checks = verify(
         tree,
         facts,
@@ -114,6 +197,7 @@ def execute(
         result_units=(outcome.result_type, outcome.unit)
         if isinstance(outcome, evaluator.Result)
         else None,
+        expected_steps=steps_out if steps_out else None,
     )
     verdict = status(checks)
     result = None
@@ -121,23 +205,48 @@ def execute(
     if isinstance(outcome, evaluator.Failure):
         error = Problem(code=outcome.code, message=outcome.message)
         answer = error.message
+        steps_out = []
     elif verdict == "insufficient_evidence":
         answer = "Insufficient evidence. Review the failed checks."
+        steps_out = []
     else:
         kind = outcome.result_type
-        result = Number(
-            value=str(outcome.value),
-            result_type=kind,
-            unit=outcome.unit,
-            representation={
+        rep = (
+            "percentage_points"
+            if outcome.unit == "pp"
+            else {
                 "percent": "percentage",
                 "currency": "base_units",
                 "ratio": "fraction",
                 "number": "number",
-            }[kind],
+            }[kind]
+        )
+        sem = (
+            "percentage_points"
+            if outcome.unit == "pp"
+            else (
+                "relative_percentage_change"
+                if tree.op == "percent_change"
+                else {
+                    "currency": "monetary",
+                    "percent": "percentage",
+                    "ratio": "ratio",
+                    "number": "number",
+                }[kind]
+            )
+        )
+        result = Number(
+            value=str(outcome.value),
+            result_type=kind,
+            unit=outcome.unit,
+            representation=rep,
+            semantic_kind=sem,
         )
         answer = f"{result.value} {result.unit}"
-        if kind == "percent":
+        if outcome.unit == "pp":
+            with localcontext(rounding=ROUND_HALF_EVEN):
+                answer = f"{outcome.value:.2f} percentage points"
+        elif kind == "percent":
             with localcontext(rounding=ROUND_HALF_EVEN):
                 answer = f"{outcome.value:.2f}% (percentage)"
     return Answer(
@@ -151,6 +260,7 @@ def execute(
             Operand.model_validate({**vars(f), "value": str(f.value)}) for f in rows
         ],
         citations=[Citation.model_validate(f, from_attributes=True) for f in rows],
+        steps=steps_out,
     )
 
 

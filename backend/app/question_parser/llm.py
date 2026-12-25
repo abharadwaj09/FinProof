@@ -7,7 +7,14 @@ from time import monotonic
 
 import httpx
 
-from .rules import OPERATIONS, Catalog, Parsed, RuleParser
+from app.metrics import normalize
+
+from .expression import (
+    has_double_counting,
+    iter_leaves,
+    unsupported_exclusion_or_inclusion_error,
+)
+from .rules import OPERATIONS, Catalog, Parsed, RuleParser, requested_periods
 
 
 def configuration():
@@ -65,11 +72,8 @@ class LLMParser:
             if (
                 not set(parsed.metrics) <= set(catalog.metrics)
                 or not set(parsed.periods) <= set(catalog.periods)
-                or parsed.periods != rules.periods
                 or not parsed.periods
                 or not parsed.metrics
-                or parsed.intent
-                != ("lookup" if parsed.operation == "lookup" else "calculation")
                 or parsed.needs_clarification
                 or parsed.reason
                 or (
@@ -79,15 +83,69 @@ class LLMParser:
                         or parsed.entity.casefold() not in question.casefold()
                     )
                 )
-                or (
-                    rules.metrics
-                    and (
-                        parsed.metrics != rules.metrics
-                        or parsed.operation != rules.operation
-                    )
-                )
             ):
                 raise ValueError("Unconfirmed interpretation")
+            if parsed.operation == "multi_hop":
+                if parsed.intent != "calculation" or parsed.expression is None:
+                    raise ValueError("Unconfirmed multi-hop expression")
+                if rules.operation != "multi_hop" and not (
+                    rules.reason and rules.reason.startswith("No matching")
+                ):
+                    raise ValueError(
+                        "Cannot replace deterministic non-multi-hop plan with multi_hop"
+                    )
+                leaves = iter_leaves(parsed.expression)
+                leaf_metrics = [leaf.metric for leaf in leaves]
+                leaf_periods = [leaf.period for leaf in leaves]
+                if (
+                    not set(leaf_metrics) <= set(catalog.metrics)
+                    or not set(leaf_periods) <= set(catalog.periods)
+                    or has_double_counting(leaf_metrics)
+                    or set(parsed.metrics) != set(leaf_metrics)
+                    or set(parsed.periods) != set(leaf_periods)
+                ):
+                    raise ValueError("Unconfirmed multi-hop leaves")
+                excl_err = unsupported_exclusion_or_inclusion_error(
+                    normalize(question), leaf_metrics
+                )
+                if excl_err:
+                    raise ValueError(excl_err)
+                asked_periods = requested_periods(normalize(question), catalog)
+                if (
+                    asked_periods
+                    and not set(asked_periods) <= set(leaf_periods)
+                    and (
+                        len(asked_periods) != 1
+                        or not set(leaf_periods)
+                        <= {asked_periods[0], f"FY{int(asked_periods[0][2:]) - 1}"}
+                    )
+                ):
+                    raise ValueError("Unconfirmed multi-hop period coverage")
+                if rules.periods and not set(leaf_periods) <= set(rules.periods):
+                    raise ValueError("Unconfirmed multi-hop periods")
+                if (
+                    rules.operation == "multi_hop"
+                    and rules.expression is not None
+                    and parsed.expression.model_dump() != rules.expression.model_dump()
+                ):
+                    raise ValueError("Unconfirmed multi-hop plan mismatch")
+                if rules.metrics and not set(rules.metrics) <= set(leaf_metrics):
+                    raise ValueError("Missing rule metrics in multi-hop plan")
+            else:
+                if (
+                    parsed.expression is not None
+                    or parsed.periods != rules.periods
+                    or parsed.intent
+                    != ("lookup" if parsed.operation == "lookup" else "calculation")
+                    or (
+                        rules.metrics
+                        and (
+                            parsed.metrics != rules.metrics
+                            or parsed.operation != rules.operation
+                        )
+                    )
+                ):
+                    raise ValueError("Unconfirmed interpretation")
         except (
             ValueError,
             TypeError,

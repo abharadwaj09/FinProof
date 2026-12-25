@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 from pathlib import Path
 
 import pymupdf
@@ -14,7 +14,7 @@ from app.metrics import parse_value
 from app.models import Fact
 from app.pipeline import _pdf_lock
 
-from .recompute import recompute
+from .recompute import recompute_steps
 
 
 @dataclass(frozen=True)
@@ -141,7 +141,7 @@ def same_period(rows):
     )
 
 
-def valid_period(op, rows):
+def valid_period(op, rows, child_calls=False, compatible_children=False):
     if any(
         not f.period
         or (
@@ -175,15 +175,22 @@ def valid_period(op, rows):
         )
     if op in {"ratio", "margin"}:
         return same_period(rows)
+    if (
+        child_calls
+        and compatible_children
+        and op in {"average", "subtract", "divide", "add"}
+        and len({f.period_type for f in rows}) == 1
+    ):
+        return True
     return same_period(rows) or (
-        op in {"average", "subtract", "divide"}
+        op in {"average", "subtract", "divide", "add"}
         and bool(rows[0].metric_normalized)
         and len({f.metric_normalized for f in rows}) == 1
         and len({f.period_type for f in rows}) == 1
     )
 
 
-def valid_scope(op, rows):
+def valid_scope(op, rows, child_calls=False, compatible_children=False):
     if (
         len(
             {
@@ -198,9 +205,29 @@ def valid_scope(op, rows):
         return False
     if len({(f.statement, f.section) for f in rows}) == 1:
         return True
+    if (
+        child_calls
+        and compatible_children
+        and op in {"average", "subtract", "divide", "add"}
+    ):
+        return True
+    if (
+        op in {"add", "subtract", "divide", "ratio", "margin"}
+        and same_period(rows)
+        and len(rows) >= 2
+        and all(f.statement == "balance" and f.fact_type == "monetary" for f in rows)
+    ):
+        return True
+    if (
+        op in {"add", "subtract"}
+        and same_period(rows)
+        and len(rows) == 2
+        and {f.metric_normalized for f in rows} == {"operating_cash_flow", "capex"}
+    ):
+        return True
     return (
         op in {"margin", "ratio"}
-        and len(rows) == 2
+        and len(rows) >= 2
         and same_period(rows)
         and all(f.fact_type == "monetary" for f in rows)
     )
@@ -220,6 +247,8 @@ def dimension(op, children):
         return None
     if len(set(children)) != 1:
         return None
+    if op == "subtract" and a[0] in {"percent", "percentage_points"}:
+        return ("percentage_points", None)
     if op in {"ratio", "margin"} and a[0] != "monetary":
         return None
     if op in {"divide", "ratio"}:
@@ -236,8 +265,83 @@ def expected_units(dimension):
         "per_share": ("currency", f"{currency}/share"),
         "ratio": ("ratio", "ratio"),
         "percent": ("percent", "%"),
+        "percentage_points": ("percent", "pp"),
         "count": ("number", "count"),
     }[kind]
+
+
+def _skeleton(node, facts: dict[str, Fact]):
+    if isinstance(node, str):
+        f = facts[node]
+        return ("leaf", f.metric_normalized, f.statement)
+    # Normalize FCF op difference when capex signs differ across sub-periods.
+    op = node.op
+    if (
+        op in {"add", "subtract"}
+        and len(node.args) == 2
+        and all(isinstance(c, str) for c in node.args)
+        and {facts[c].metric_normalized for c in node.args}
+        == {"operating_cash_flow", "capex"}
+    ):
+        op = "fcf"
+    return (op, tuple(_skeleton(child, facts) for child in node.args))
+
+
+def _steps_match(expected_steps, recomputed_steps, valid_keys: set[str]) -> bool:
+    if len(expected_steps) != len(recomputed_steps):
+        return False
+    seen_ids: set[str] = set()
+    for raw_step, rec in zip(expected_steps, recomputed_steps, strict=True):
+        if isinstance(raw_step, tuple) and len(raw_step) == 2:
+            op, val_str = raw_step
+            try:
+                step_decimal = Decimal(str(val_str))
+            except (DecimalException, ValueError, TypeError):
+                return False
+            if op != rec.op or step_decimal != rec.value:
+                return False
+            continue
+        if isinstance(raw_step, dict):
+            sid = raw_step.get("step_id")
+            op = raw_step.get("op")
+            inputs = raw_step.get("inputs")
+            fact_ids = raw_step.get("fact_ids")
+            depends_on = raw_step.get("depends_on")
+            val_str = raw_step.get("value")
+            unit = raw_step.get("unit")
+            rtype = raw_step.get("result_type")
+        elif hasattr(raw_step, "step_id"):
+            sid = raw_step.step_id
+            op = raw_step.op
+            inputs = list(raw_step.inputs)
+            fact_ids = list(raw_step.fact_ids)
+            depends_on = list(raw_step.depends_on)
+            val_str = raw_step.value
+            unit = raw_step.unit
+            rtype = raw_step.result_type
+        else:
+            return False
+        if sid in seen_ids:
+            return False
+        seen_ids.add(sid)
+        try:
+            step_decimal = Decimal(str(val_str))
+        except (DecimalException, ValueError, TypeError):
+            return False
+        exp_rtype, exp_unit = expected_units(rec.dimension)
+        if (
+            sid != rec.step_id
+            or op != rec.op
+            or list(inputs or []) != list(rec.inputs)
+            or list(fact_ids or []) != list(rec.fact_ids)
+            or list(depends_on or []) != list(rec.depends_on)
+            or not set(rec.fact_ids) <= valid_keys
+            or step_decimal != rec.value
+            or rtype != exp_rtype
+            or unit != exp_unit
+        ):
+            return False
+    return True
 
 
 def verify(
@@ -248,6 +352,7 @@ def verify(
     *,
     sources: Sources | None = None,
     result_units: tuple[str, str] | None = None,
+    expected_steps: list | None = None,
 ) -> list[Check]:
     keys = list(dict.fromkeys(tree.references()))
     missing = [key for key in keys if key not in facts]
@@ -283,8 +388,20 @@ def verify(
             f = facts[node]
             return f.fact_type, f.currency
         inputs = [facts[key] for key in node.references()]
-        periods &= valid_period(node.op, inputs)
-        scopes &= valid_scope(node.op, inputs)
+        has_calls = any(isinstance(child, Call) for child in node.args)
+        compat = False
+        if has_calls:
+            child_skels = [_skeleton(child, facts) for child in node.args]
+            compat = (
+                all(isinstance(child, Call) for child in node.args)
+                and len(set(child_skels)) == 1
+            )
+        periods &= valid_period(
+            node.op, inputs, child_calls=has_calls, compatible_children=compat
+        )
+        scopes &= valid_scope(
+            node.op, inputs, child_calls=has_calls, compatible_children=compat
+        )
         return dimension(node.op, [inspect(child) for child in node.args])
 
     output = inspect(tree)
@@ -293,8 +410,11 @@ def verify(
     )
     if units and result_units is not None:
         units = expected_units(output) == result_units
-    calculated, warnings = recompute(tree, facts)
-    exact = calculated is not None and calculated == result
+    calculated, recomputed_steps, warnings = recompute_steps(tree, facts)
+    steps_match = expected_steps is None or _steps_match(
+        expected_steps, recomputed_steps, set(keys)
+    )
+    exact = calculated is not None and calculated == result and steps_match
     checks.extend(
         [
             Check(

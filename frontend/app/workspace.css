@@ -513,6 +513,48 @@ button:disabled {
   font-weight: 600;
   padding: 4px;
 }
+.multiHopWorking {
+  line-height: 1.7;
+  margin-top: 8px;
+}
+.workingOperands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.operandTag {
+  font-size: 14px;
+  color: var(--slate);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.operandTag .chip {
+  color: var(--ink);
+}
+.stepsDisclosure summary {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  color: var(--slate);
+  font-weight: 550;
+}
+.calcSteps {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 12px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.calcSteps li {
+  border-left: 2px solid var(--hairline);
+  padding-left: 10px;
+  overflow-wrap: anywhere;
+}
+.calcSteps .stepId {
+  color: var(--emerald);
+  font-weight: 600;
+  margin-right: 4px;
+}
 .skeleton i {
   display: block;
   margin: 24px 0;

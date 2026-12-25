@@ -5,6 +5,7 @@ import unicodedata
 
 from app.metrics import normalize
 
+from .multihop import MULTIHOP_CONCEPT
 from .rules import PHRASE, STATEMENT, YEAR
 
 _SUFFIX = re.compile(r" (?:inc|incorporated|corporation|corp|limited|ltd|plc|llc|co)$")
@@ -36,9 +37,11 @@ _LANGUAGE = frozenset(
         "at",
         "on",
         "between",
+        "through",
         "with",
         "against",
         "over",
+        "relative",
         "versus",
         "vs",
         "what",
@@ -69,6 +72,7 @@ _LANGUAGE = frozenset(
         "earned",
         "generated",
         "came",
+        "derived",
         "attributable",
         "use",
         "using",
@@ -87,6 +91,7 @@ _LANGUAGE = frozenset(
         "value",
         "balance",
         "balances",
+        "end",
         "ending",
         "ended",
         "year",
@@ -96,6 +101,7 @@ _LANGUAGE = frozenset(
         "annual",
         "previous",
         "prior",
+        "preceding",
         "last",
         "compared",
         "compare",
@@ -114,6 +120,22 @@ _LANGUAGE = frozenset(
         "absolute",
         "subtract",
         "minus",
+        "plus",
+        "add",
+        "sum",
+        "combine",
+        "combined",
+        "together",
+        "average",
+        "mean",
+        "across",
+        "both",
+        "each",
+        "two",
+        "three",
+        "four",
+        "five",
+        "share",
         "margin",
         "cagr",
         "compound",
@@ -121,6 +143,9 @@ _LANGUAGE = frozenset(
         "percent",
         "point",
         "points",
+        "pp",
+        "bps",
+        "basis",
         "increase",
         "increased",
         "decrease",
@@ -152,6 +177,20 @@ _LANGUAGE = frozenset(
         "equals",
         "express",
         "expressed",
+        "including",
+        "excluding",
+        "without",
+        "only",
+        "alternative",
+        "variant",
+        "less",
+        "component",
+        "components",
+        "borrowings",
+        "leases",
+        "lease",
+        "prepaid",
+        "consecutive",
     ]
 )
 
@@ -184,7 +223,17 @@ def scope_problem(question, company, entity=None):
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(rf"\b{re.escape(name)}\b", " ", text)
     text = " ".join(text.split())
-    rest = PHRASE.sub(" ", STATEMENT.sub(" ", YEAR.sub(" ", text)))
+    normalized_segment = re.sub(
+        r"\b(sales|net sales|revenue|revenues) (?:came|derived|generated) from (products?|services?)\b",
+        r"\1 from \2",
+        text,
+    )
+    rest = PHRASE.sub(
+        " ",
+        MULTIHOP_CONCEPT.sub(
+            " ", STATEMENT.sub(" ", YEAR.sub(" ", normalized_segment))
+        ),
+    )
     extra = [word for word in rest.split() if word not in _LANGUAGE]
     if extra:
         return (

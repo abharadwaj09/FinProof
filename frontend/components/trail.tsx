@@ -6,9 +6,10 @@ import Viewer from "./viewer";
 const tabs = ["Evidence", "Calculation", "Verification"] as const;
 type Evidence = Pick<
   Answer,
-  "operands" | "citations" | "checks" | "formula" | "answer"
+  "operands" | "citations" | "checks" | "formula" | "answer" | "steps"
 > & {
   parsed: Pick<Answer["parsed"], "operation">;
+  result?: Answer["result"];
 };
 export type Selection = {
   answer: Evidence;
@@ -37,7 +38,97 @@ function baseAmount(item: Answer["operands"][number]) {
     (decimal ? "." + digits.slice(position) : "")
   );
 }
+const SCALE_POWER: Record<number, { shift: number; label: string }> = {
+  1000: { shift: 3, label: "thousand" },
+  1000000: { shift: 6, label: "million" },
+  10000000: { shift: 7, label: "crore" },
+  1000000000: { shift: 9, label: "billion" },
+};
+
+export function dominantMonetaryScale(operands: Answer["operands"]): number | undefined {
+  let maxScale = 0;
+  for (const op of operands) {
+    if (op.fact_type === "monetary" && op.scale in SCALE_POWER && op.scale > maxScale) {
+      maxScale = op.scale;
+    }
+  }
+  return maxScale > 0 ? maxScale : undefined;
+}
+
+function formatScaledDecimal(value: string, shift: number): string | null {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
+  if (!m) return null;
+  const sign = m[1];
+  const rawInt = m[2];
+  const rawFrac = m[3] ?? "";
+  const padded = rawInt.padStart(shift + 1, "0");
+  const wholeDigits = padded.slice(0, padded.length - shift);
+  const fracDigits = padded.slice(padded.length - shift) + rawFrac;
+  const trimmedFrac = fracDigits.replace(/0+$/, "");
+  if (!trimmedFrac) {
+    const neg = sign && wholeDigits !== "0" ? "-" : "";
+    return `${neg}${BigInt(wholeDigits).toLocaleString("en-US")}`;
+  }
+  // Round HALF_UP to 2 decimal places using exact digit arithmetic
+  const d0 = Number(fracDigits[0] ?? "0");
+  const d1 = Number(fracDigits[1] ?? "0");
+  const d2 = Number(fracDigits[2] ?? "0");
+  let cents = BigInt(wholeDigits) * 100n + BigInt(d0 * 10 + d1);
+  if (d2 >= 5) cents += 1n;
+  if (cents === 0n && trimmedFrac.length > 0) {
+    // Non-zero tiny value: keep up to 4 significant decimals
+    const neg = sign ? "-" : "";
+    return `${neg}0.${fracDigits.slice(0, 4).replace(/0+$/, "")}`;
+  }
+  const intOut = cents / 100n;
+  const fracOut = Number(cents % 100n).toString().padStart(2, "0");
+  const neg = sign && cents > 0n ? "-" : "";
+  return `${neg}${intOut.toLocaleString("en-US")}.${fracOut}`;
+}
+
+export function formatStepValue(
+  value: string,
+  unit: string,
+  type: string,
+  scaleHint?: number,
+) {
+  if (unit === "pp") {
+    const n = Number(value);
+    return Number.isFinite(n) ? `${n.toFixed(2)} pp` : `${value} pp`;
+  }
+  if (type === "percent") {
+    const n = Number(value);
+    return Number.isFinite(n) ? `${n.toFixed(2)}%` : `${value}%`;
+  }
+  if (type === "ratio") {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toFixed(2) : value;
+  }
+  if (type === "currency") {
+    const scaleSpec = scaleHint ? SCALE_POWER[scaleHint] : undefined;
+    if (scaleSpec) {
+      const scaled = formatScaledDecimal(value, scaleSpec.shift);
+      if (scaled) {
+        return unit
+          ? `${unit} ${scaled} ${scaleSpec.label}`
+          : `${scaled} ${scaleSpec.label}`;
+      }
+    }
+    const [whole, decimal = ""] = value.split(".");
+    if (/^-?\d+$/.test(whole) && /^[0-9]*$/.test(decimal)) {
+      const formatted =
+        BigInt(whole).toLocaleString("en-US") +
+        (decimal ? "." + decimal.slice(0, 2) : "");
+      return unit ? `${formatted} ${unit}` : formatted;
+    }
+  }
+  return unit && unit !== "ratio" ? `${value} ${unit}` : value;
+}
+
 export function formula(a: Evidence) {
+  if (a.steps && a.steps.length > 0 && (a.parsed.operation === "multi_hop" || a.operands.length > 2)) {
+    return a.steps.at(-1)!.label;
+  }
   const [x, y] = a.operands.map((op) => name(op) + " (" + op.period + ")");
   switch (a.parsed.operation) {
     case "margin":
@@ -245,7 +336,7 @@ export function Trail({
           </>
         ) : active === 1 ? (
           <>
-            <strong>{a.formula ? "Calculation steps" : "Direct lookup"}</strong>
+            <strong>{a.formula ? "Calculation inputs" : "Direct lookup"}</strong>
             <ol>
               {a.operands.map((item) => (
                 <li key={item.fact_id}>
@@ -257,8 +348,37 @@ export function Trail({
               ))}
             </ol>
             <div className="inputs">{chips(a, choose, selection)}</div>
+            {a.steps && a.steps.length > 0 && (
+              <>
+                <strong>Intermediate steps</strong>
+                <ol className="calcSteps">
+                  {a.steps.map((step) => (
+                    <li key={step.step_id}>
+                      <span className="stepId">{step.step_id.toUpperCase()}</span>{" "}
+                      <span>{step.label}</span> ={" "}
+                      <strong className="tabular-nums">
+                        {formatStepValue(
+                          step.value,
+                          step.unit,
+                          step.result_type,
+                          dominantMonetaryScale(a.operands),
+                        )}
+                      </strong>{" "}
+                      <span className="sub tabular-nums">
+                        (exact: {step.value}{step.unit ? ` ${step.unit}` : ""})
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
             {a.formula && <p>{formula(a)}</p>}
             <p>{a.answer.replace(" (percentage)", "")}</p>
+            {a.result && (
+              <p className="sub tabular-nums">
+                Exact verified result: {a.result.value} {a.result.unit}
+              </p>
+            )}
           </>
         ) : (
           <>

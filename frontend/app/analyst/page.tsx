@@ -15,7 +15,13 @@ import { calculationCode } from "@/lib/calculation-code";
 import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
 import { EmptyState, StatusBadge } from "@/components/evidence";
-import { Source, name, type Selection } from "@/components/trail";
+import {
+  Source,
+  dominantMonetaryScale,
+  formatStepValue,
+  name,
+  type Selection,
+} from "@/components/trail";
 const Suggestions = createContext<string[]>([]);
 type Entry = { question: string; answer: Answer };
 
@@ -62,8 +68,8 @@ function Figure({ value, animate }: { value: string; animate: boolean }) {
   );
 }
 function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
-  const [x, y] = a.operands.map((op, index) => (
-    <span key={op.fact_id}>
+  const chips = a.operands.map((op, index) => (
+    <span key={op.fact_id} className="workingOperand">
       <button
         className="chip"
         aria-label={name(op) + " " + op.period + " " + op.raw_text}
@@ -82,6 +88,42 @@ function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
     </span>
   ));
   const op = a.parsed.operation;
+  const steps = a.steps ?? [];
+  if (op === "multi_hop" || a.operands.length > 2) {
+    return (
+      <div className="working multiHopWorking">
+        <div className="workingOperands">
+          {chips.map((chip, index) => (
+            <span key={a.operands[index].fact_id} className="operandTag">
+              {name(a.operands[index])} ({a.operands[index].period}): {chip}
+            </span>
+          ))}
+        </div>
+        {steps.length > 0 && (
+          <details className="stepsDisclosure" open={steps.length > 1}>
+            <summary>Calculation steps ({steps.length})</summary>
+            <ol className="calcSteps">
+              {steps.map((step) => (
+                <li key={step.step_id}>
+                  <span className="stepId">{step.step_id.toUpperCase()}</span>{" "}
+                  <span>{step.label}</span> ={" "}
+                  <strong className="tabular-nums">
+                    {formatStepValue(
+                      step.value,
+                      step.unit,
+                      step.result_type,
+                      dominantMonetaryScale(a.operands),
+                    )}
+                  </strong>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+      </div>
+    );
+  }
+  const [x, y] = chips;
   return (
     <div className="working">
       {op === "margin" ? (
@@ -188,7 +230,10 @@ function Response({
               </summary>
               <p className="sub my-2">
                 Inputs follow the source buttons in order. Output unit is{" "}
-                {a.result?.unit}.
+                {a.result?.unit === "pp"
+                  ? "percentage points (pp)"
+                  : a.result?.unit}
+                .
               </p>
               <pre
                 className="max-w-full overflow-x-auto bg-muted p-3"

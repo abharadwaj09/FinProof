@@ -6,7 +6,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.metrics import aliases, normalize
 
-Operation = Literal["lookup", "percent_change", "margin", "ratio", "difference", "cagr"]
+from .expression import ExprNode, unsupported_exclusion_or_inclusion_error
+from .multihop import plan_multihop
+
+Operation = Literal[
+    "lookup", "percent_change", "margin", "ratio", "difference", "cagr", "multi_hop"
+]
 OPERATIONS = get_args(Operation)
 LATEST = re.compile(r"\b(latest|most recent|this year)\b")
 YEAR = re.compile(r"\b(?:fy\s*)?((?:19|20)\d\d)\b")
@@ -15,12 +20,15 @@ YEAR = re.compile(r"\b(?:fy\s*)?((?:19|20)\d\d)\b")
 class Parsed(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     intent: Literal["lookup", "calculation", "clarification", "unsupported"]
-    metrics: list[str] = Field(max_length=2)
-    periods: list[str] = Field(max_length=2)
+    metrics: list[str] = Field(max_length=8)
+    periods: list[str] = Field(max_length=8)
     operation: Operation
     entity: str | None = Field(max_length=100)
     needs_clarification: bool
     reason: str | None = Field(max_length=300)
+    family: str | None = Field(default=None, max_length=60)
+    expression: ExprNode | None = None
+    definition_note: str | None = Field(default=None, max_length=300)
 
 
 @dataclass(frozen=True)
@@ -53,7 +61,14 @@ NAMES.update(
         "sales": "revenue",
         "shareholders equity": "equity",
         "stockholders equity": "equity",
+        "research and development": "research_and_development",
+        "r d expenses": "research_and_development",
+        "r d": "research_and_development",
+        "selling general and administrative expenses": "selling_general_administrative",
+        "sg a expenses": "selling_general_administrative",
+        "sg a": "selling_general_administrative",
         "capital expenditure": "capex",
+        "capital expenditures": "capex",
         "capital spending": "capex",
         "capital investment payments": "capex",
         "cash flow from operations": "operating_cash_flow",
@@ -107,6 +122,12 @@ class RuleParser:
         text = normalize(question)
         periods = requested_periods(text, catalog)
         labels = STATEMENT.sub(" ", text)
+        # Normalize prepositional segment phrasing like "revenue came from services".
+        labels = re.sub(
+            r"\b(sales|net sales|revenue|revenues) (?:came|derived|generated) from (products?|services?)\b",
+            r"\1 from \2",
+            labels,
+        )
         # A sign convention is a presentation request, not a second metric.
         labels = re.sub(r"\bcash flow (?:sign|convention)\b", " ", labels)
         metrics = list(dict.fromkeys(NAMES[m[0]] for m in PHRASE.finditer(labels)))
@@ -149,6 +170,9 @@ class RuleParser:
             periods.append(f"FY{int(periods[0][2:]) - 1}")
         intent = "lookup" if op == "lookup" else "calculation"
         reason = None
+        family = None
+        expression = None
+        definition_note = None
         if UNSAFE.search(text) or any(c in question for c in "{};"):
             intent, reason = (
                 "unsupported",
@@ -161,34 +185,86 @@ class RuleParser:
             )
         elif re.search(r"\b(?:profit|profitable|profitability)\b", intent_text):
             reason = "Which profit do you mean: net, gross or operating?"
-        elif len(metrics) > 2 or len(periods) > 2:
-            reason = "Please specify at most two metrics and two fiscal periods."
-        elif "ambiguous_cash_flow" in metrics:
+        elif "ambiguous_cash_flow" in metrics and not re.search(
+            r"\b(?:free cash flow|fcf)\b", text
+        ):
             metrics = []
             reason = "Which cash flow do you mean: operating, investing or financing?"
         elif re.search(r"\b(eps|earnings per share)\b", PHRASE.sub(" ", labels)):
             reason = "Which EPS do you mean: basic or diluted?"
-        elif not metrics:
-            intent, reason = (
-                "unsupported",
-                "No matching metric found. Ask about a reported financial metric.",
+        else:
+            mh = plan_multihop(
+                question,
+                text,
+                intent_text,
+                metrics,
+                periods,
+                catalog.metrics,
+                catalog.periods,
             )
-        elif not periods:
-            reason = (
-                "Which period do you mean? Choose " + ", ".join(catalog.periods) + "."
-                if catalog.periods
-                else "No fiscal periods are available in this filing."
-            )
-        elif re.search(r"\b(q[1-4]|quarter\w*|monthly)\b", text):
+            if mh is not None:
+                family = mh.family
+                metrics = mh.metrics
+                periods = mh.periods
+                definition_note = mh.definition_note
+                if mh.needs_clarification:
+                    reason = mh.reason
+                elif mh.expression is not None:
+                    op = "multi_hop"
+                    intent = "calculation"
+                    expression = mh.expression
+            if reason is None and metrics:
+                excl_err = unsupported_exclusion_or_inclusion_error(text, metrics)
+                if excl_err:
+                    reason = excl_err
+                    expression = None
+            if reason is None and expression is None:
+                if len(metrics) > 2 or len(periods) > 2:
+                    reason = (
+                        "Please specify at most two metrics and two fiscal periods."
+                    )
+                elif not metrics:
+                    if (
+                        re.search(
+                            r"\b(?:free cash flow|fcf|working capital|net debt|net term debt|debt[- ]to[- ]equity|quick ratio|acid[- ]test ratio)\b",
+                            text,
+                        )
+                        and not periods
+                    ):
+                        reason = (
+                            "Which period do you mean? Choose "
+                            + ", ".join(catalog.periods)
+                            + "."
+                            if catalog.periods
+                            else "No fiscal periods are available in this filing."
+                        )
+                    else:
+                        intent, reason = (
+                            "unsupported",
+                            "No matching metric found. Ask about a reported financial metric.",
+                        )
+                elif not periods:
+                    reason = (
+                        "Which period do you mean? Choose "
+                        + ", ".join(catalog.periods)
+                        + "."
+                        if catalog.periods
+                        else "No fiscal periods are available in this filing."
+                    )
+        if not reason and re.search(r"\b(q[1-4]|quarter\w*|monthly)\b", text):
             reason = "Only fiscal years are available. Which fiscal year do you mean?"
         if reason and intent != "unsupported":
             intent = "clarification"
+        cap = 8 if expression is not None or family is not None else 2
         return Parsed(
             intent=intent,
-            metrics=metrics[:2],
-            periods=periods[:2],
+            metrics=metrics[:cap],
+            periods=periods[:cap],
             operation=op,
             entity=None,
             needs_clarification=intent == "clarification",
             reason=reason,
+            family=family,
+            expression=expression,
+            definition_note=definition_note,
         )

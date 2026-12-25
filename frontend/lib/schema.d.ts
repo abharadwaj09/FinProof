@@ -247,6 +247,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Step */
+        Step: {
+            /** Step Id */
+            step_id: string;
+            /** Op */
+            op: string;
+            /** Inputs */
+            inputs: string[];
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Result Type
+             * @enum {string}
+             */
+            result_type: "currency" | "percent" | "ratio" | "number";
+            /** Fact Ids */
+            fact_ids: string[];
+            /** Depends On */
+            depends_on?: string[];
+        };
         /** Answer */
         Answer: {
             /** Answer */
@@ -266,6 +290,8 @@ export interface components {
             status: "verified" | "verified_with_caveats" | "insufficient_evidence";
             result: components["schemas"]["Number"] | null;
             error: components["schemas"]["Problem"] | null;
+            /** Steps */
+            steps?: components["schemas"]["Step"][];
         };
         /** Batch */
         Batch: {
@@ -472,7 +498,9 @@ export interface components {
              * Representation
              * @enum {string}
              */
-            representation: "percentage" | "base_units" | "fraction" | "number";
+            representation: "percentage" | "percentage_points" | "base_units" | "fraction" | "number";
+            /** Semantic Kind */
+            semantic_kind?: string | null;
         };
         /** Operand */
         Operand: {
@@ -514,13 +542,19 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "lookup" | "percent_change" | "margin" | "ratio" | "difference" | "cagr";
+            operation: "lookup" | "percent_change" | "margin" | "ratio" | "difference" | "cagr" | "multi_hop";
             /** Entity */
             entity: string | null;
             /** Needs Clarification */
             needs_clarification: boolean;
             /** Reason */
             reason: string | null;
+            /** Family */
+            family?: string | null;
+            /** Expression */
+            expression?: unknown;
+            /** Definition Note */
+            definition_note?: string | null;
         };
         /** Problem */
         Problem: {
@@ -569,6 +603,8 @@ export interface components {
             clarification?: string | null;
             /** Cache Hit */
             cache_hit: boolean;
+            /** Steps */
+            steps?: components["schemas"]["Step"][];
         };
         /** Section */
         Section: {

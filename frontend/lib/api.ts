@@ -3,6 +3,7 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 export type Doc = Schemas["Summary"];
 export type Answer = Schemas["Response"];
+export type CalculationStep = Schemas["Step"];
 export type Citation = Schemas["Citation"];
 export type Stage = Schemas["Status"];
 export const mock = process.env.NEXT_PUBLIC_MOCK === "1";
