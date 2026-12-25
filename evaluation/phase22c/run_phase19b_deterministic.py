@@ -162,7 +162,10 @@ def main() -> int:
             latencies = []
             for q in questions:
                 body = (
-                    {"document_id": doc_ids[q["doc_keys"][0]], "question": q["question"]}
+                    {
+                        "document_id": doc_ids[q["doc_keys"][0]],
+                        "question": q["question"],
+                    }
                     if len(q["doc_keys"]) == 1
                     else {
                         "document_ids": [doc_ids[k] for k in q["doc_keys"]],
@@ -173,7 +176,9 @@ def main() -> int:
                 resp = client.post("/ask", headers=headers, json=body)
                 lat_ms = round((time.perf_counter() - t0) * 1000, 1)
                 latencies.append(lat_ms)
-                data = resp.json() if resp.status_code == 200 else {"status": "http_error"}
+                data = (
+                    resp.json() if resp.status_code == 200 else {"status": "http_error"}
+                )
 
                 exp_status = q["expected_status"]
                 act_status = data.get("status")
