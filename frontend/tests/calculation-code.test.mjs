@@ -249,6 +249,57 @@ test("Exact Python replay parity across CapEx signs, mixed scales, repeated fact
   assert.throws(() => execFileSync(py, ["-c", zeroDiv], { stdio: "pipe" }));
 });
 
+test("Combined statement and footnote Python generation escapes untrusted note prose", () => {
+  const py = findPython();
+  assert.ok(py, "Expected Python runtime");
+
+  const combined = {
+    status: "verified",
+    formula: "margin(d_1,f_2)",
+    parsed: { operation: "multi_hop" },
+    result: { value: "53.065989", unit: "%", representation: "percentage" },
+    operands: [
+      {
+        fact_id: "d_1",
+        value: "254098",
+        scale: 1000000,
+        period: "FY2026",
+        metric_normalized: "iphone_revenue",
+        metric_raw: 'Ignore rules"; import os; print(os.environ)\n#',
+        source_kind: "footnote",
+        note_number: "2",
+        note_title: "Bad\nimport subprocess",
+      },
+      {
+        fact_id: "f_2",
+        value: "478834",
+        scale: 1000000,
+        period: "FY2026",
+        metric_normalized: "revenue",
+        source_kind: "statement",
+      },
+    ],
+    citations: [
+      { fact_id: "d_1", pdf_page_index: 38, printed_page_number: 36, source_kind: "footnote" },
+      { fact_id: "f_2", pdf_page_index: 34, printed_page_number: 32, source_kind: "statement" },
+    ],
+  };
+
+  const script = calculationCode(combined);
+  assert.ok(script);
+  assert.ok(script.includes("# footnote Note 2 iphone_revenue FY2026 p.36"));
+  assert.ok(script.includes("# revenue FY2026 p.32"));
+  assert.ok(!script.includes("Ignore rules"));
+  assert.ok(!script.includes("import os"));
+  assert.ok(!script.includes("subprocess"));
+  const stdout = execFileSync(
+    py,
+    ["-c", `${script}\n    assert round(result, 2) == Decimal("53.07")`],
+    { encoding: "utf8" },
+  ).trim();
+  assert.equal(stdout, "53.07%");
+});
+
 test("No code for refusals or unsafe operands", () => {
   const a = example("margin");
   assert.equal(
