@@ -430,12 +430,28 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
   }
   return (
     <Suggestions.Provider value={starters}>
-      <div className="filing">
-        <FileText size={16} />
-        <button onClick={() => open({})}>
-          {isCompare ? `View sources (${docs.length})` : "View source"}
-        </button>
-        {mock && " · Recorded demo data"}
+      <div className="analystMetaRow">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/finproof-mark-color.svg"
+          alt=""
+          width={28}
+          height={28}
+          className="analystMark"
+          aria-hidden
+        />
+        <span className="analystEyebrow">
+          {isCompare
+            ? `${docs.length} filings selected`
+            : `${company || doc.filename}${doc.form ? ` / ${doc.form.toUpperCase()}` : ""}${doc.fiscal_year ? ` / ${doc.fiscal_year}` : ""}`}
+        </span>
+        <div className="filing">
+          <FileText size={15} aria-hidden />
+          <button onClick={() => open({})}>
+            {isCompare ? `View sources (${docs.length})` : "View source"}
+          </button>
+          {mock && " · Recorded demo data"}
+        </div>
       </div>
       {isCompare && (
         <ul className="compareBadges" aria-label="Selected filings">
@@ -569,7 +585,7 @@ export default function Analyst() {
   const { current, compareDocs, error, reload, progress } = reports;
   if (!current)
     return (
-      <div className="analyst">
+      <div className="analyst analystWelcome">
         <ReportPicker reports={reports} />
       </div>
     );

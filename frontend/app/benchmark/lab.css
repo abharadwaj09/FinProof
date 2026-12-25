@@ -18,9 +18,8 @@
   margin-top: 1.6rem;
 }
 .lab h2 {
-  font:
-    1.85rem/1.2 var(--serif),
-    serif;
+  font: 700 1.45rem/1.25 var(--inter);
+  letter-spacing: -0.02em;
   margin-bottom: 0.75rem;
 }
 .labScroll {
@@ -40,15 +39,16 @@
   border-bottom: 1px solid var(--hairline);
 }
 .lab thead th {
-  background: #0b1f3a;
-  color: white;
-  font-weight: 500;
+  background: var(--surface);
+  color: var(--slate);
+  font-weight: 600;
   vertical-align: bottom;
+  border-bottom: 1px solid var(--hairline);
 }
 .lab th span {
   display: block;
   font-size: 0.8rem;
-  color: white;
+  color: var(--muted);
   font-weight: 400;
 }
 .lab tbody th {

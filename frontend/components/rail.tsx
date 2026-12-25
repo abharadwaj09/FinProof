@@ -5,19 +5,28 @@ import { useEffect, useSyncExternalStore } from "react";
 import {
   FolderOpen,
   MessageSquareText,
-  Table2,
-  ChartNoAxesCombined,
+  FileSpreadsheet,
+  BarChart2,
+  Bookmark,
   Moon,
   Sun,
-  BookOpenCheck,
+  ChevronDown,
+  FileText,
 } from "lucide-react";
 import { isWaking, subscribeWake } from "@/lib/readiness";
 import { storage } from "@/lib/api";
-const pages = [
+
+const primaryPages = [
   ["Ask", "/", MessageSquareText],
-  ["Statements", "/statements", Table2],
-  ["Benchmark", "/benchmark", ChartNoAxesCombined],
+  ["Statements", "/statements", FileSpreadsheet],
+  ["Benchmark", "/benchmark", BarChart2],
 ] as const;
+
+const secondaryPages = [
+  ["My Reports", "/library", FolderOpen],
+  ["Saved Answers", "/library#saved", Bookmark],
+] as const;
+
 function subscribe(update: () => void) {
   window.addEventListener("reportchange", update);
   window.addEventListener("storage", update);
@@ -26,6 +35,13 @@ function subscribe(update: () => void) {
     window.removeEventListener("storage", update);
   };
 }
+
+function toggleTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("theme", root.dataset.theme);
+}
+
 export function Footer() {
   const path = usePathname();
   const file = useSyncExternalStore(
@@ -35,7 +51,8 @@ export function Footer() {
   );
   return (
     <footer>
-      <span>
+      <span className="footerMeta">
+        <FileText size={14} aria-hidden />
         {path === "/benchmark"
           ? "Benchmark filing"
           : file || "No filing selected"}
@@ -44,6 +61,7 @@ export function Footer() {
     </footer>
   );
 }
+
 export function WakeNotice() {
   const waking = useSyncExternalStore(subscribeWake, isWaking, () => false);
   return waking ? (
@@ -52,6 +70,30 @@ export function WakeNotice() {
     </p>
   ) : null;
 }
+
+function BrandLogo() {
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/finproof-horizontal-color.svg"
+        alt="FinProof"
+        width={142}
+        height={30}
+        className="railLogo railLogoLight"
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/finproof-horizontal-reversed.svg"
+        alt="FinProof"
+        width={142}
+        height={30}
+        className="railLogo railLogoDark"
+      />
+    </>
+  );
+}
+
 export default function Rail() {
   const path = usePathname();
   useEffect(() => {
@@ -63,45 +105,89 @@ export default function Rail() {
     scheme.addEventListener("change", update);
     return () => scheme.removeEventListener("change", update);
   }, []);
+
+  const currentPrimary = path === "/analyst" ? "/" : path;
+
   return (
-    <header className="mast">
-      <Link className="brand" href="/">
-        <BookOpenCheck aria-hidden size={27} />
-        FinProof
-      </Link>
-      <nav aria-label="Workspace">
-        {pages.map(([title, url, Icon]) => (
-          <Link
-            key={url}
-            prefetch={false}
-            href={url}
-            aria-current={
-              (path === "/analyst" ? "/" : path) === url ? "page" : undefined
-            }
-          >
-            <Icon size={19} aria-hidden />
-            {title}
-          </Link>
-        ))}
-      </nav>
-      <div>
-        <Link href="/library" aria-label="Library" title="Library">
-          <FolderOpen size={20} />
+    <>
+      <header className="mobileHeader">
+        <Link href="/" aria-label="FinProof">
+          <BrandLogo />
         </Link>
-        <button
-          aria-label="Toggle theme"
-          title="Toggle theme"
-          onClick={() => {
-            const root = document.documentElement;
-            root.dataset.theme =
-              root.dataset.theme === "dark" ? "light" : "dark";
-            localStorage.setItem("theme", root.dataset.theme);
-          }}
-        >
-          <Moon size={19} />
-          <Sun size={19} />
-        </button>
-      </div>
-    </header>
+        <div className="mobileHeaderRight">
+          <Link
+            href="/library"
+            className="mobileIconBtn"
+            aria-label="My Reports"
+            title="My Reports"
+          >
+            <FolderOpen size={20} />
+          </Link>
+          <button
+            type="button"
+            className="mobileIconBtn"
+            aria-label="Toggle theme"
+            title="Toggle theme"
+            onClick={toggleTheme}
+          >
+            <Sun size={19} className="themeIconSun" />
+            <Moon size={19} className="themeIconMoon" />
+          </button>
+        </div>
+      </header>
+
+      <aside className="rail" aria-label="Primary navigation">
+        <Link className="railBrand" href="/" aria-label="FinProof">
+          <BrandLogo />
+        </Link>
+        <nav className="railNav" aria-label="Workspace">
+          {primaryPages.map(([title, url, Icon]) => (
+            <Link
+              key={url}
+              prefetch={false}
+              href={url}
+              aria-current={currentPrimary === url ? "page" : undefined}
+            >
+              <Icon size={18} strokeWidth={1.9} aria-hidden />
+              {title}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="railDivider" />
+        <p className="railSectionLabel">Reports</p>
+        <nav className="railSecondary" aria-label="Reports">
+          {secondaryPages.map(([title, url, Icon]) => (
+            <Link
+              key={url}
+              prefetch={false}
+              href={url}
+              aria-current={path === url ? "page" : undefined}
+            >
+              <Icon size={18} strokeWidth={1.8} aria-hidden />
+              {title}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="railFooter">
+          <button
+            type="button"
+            className="themeBtn"
+            aria-label="Toggle theme"
+            title="Toggle theme"
+            onClick={toggleTheme}
+          >
+            <span className="themeBtnLeft">
+              <Sun size={18} className="themeIconSun" aria-hidden />
+              <Moon size={18} className="themeIconMoon" aria-hidden />
+              <span className="themeLabelLight">Light</span>
+              <span className="themeLabelDark">Dark</span>
+            </span>
+            <ChevronDown size={15} aria-hidden />
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }

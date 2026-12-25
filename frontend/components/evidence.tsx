@@ -59,7 +59,7 @@ export function EmptyState({
       <div className="mb-4 text-muted-foreground">
         <FileChartColumn size={38} strokeWidth={1.3} aria-hidden />
       </div>
-      <h2 className="font-serif text-3xl">{title}</h2>
+      <h2 className="font-sans font-bold text-2xl">{title}</h2>
       <p className="mt-2 max-w-sm leading-relaxed text-muted-foreground">
         {description}
       </p>
@@ -80,7 +80,7 @@ export function PageTitle({ children }: { children: string }) {
       <p className="mb-3 text-sm font-medium text-muted-foreground">
         Workspace
       </p>
-      <h1 className="font-serif text-5xl tracking-tight">{children}</h1>
+      <h1 className="font-sans font-bold text-4xl tracking-tight">{children}</h1>
     </header>
   );
 }
