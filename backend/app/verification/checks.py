@@ -528,17 +528,28 @@ def valid_unit(f, caption):
                 and bool(re.search(r"(?:₹|inr).*?crore\b|\bcrore\b", target_cap))
                 and not re.search(r"usd|\$", target_cap)
             )
-        if f.fact_type in {"monetary", "per_share"} and (
-            f.currency != "USD"
-            or (
-                re.search(r"\b(?:inr|crore|lakh)\b|₹", target_cap)
-                and not re.search(r"\$|usd|dollars?", target_cap)
-            )
-            or not re.search(
-                r"\$|\busd\b|dollars?|millions?|thousands?|billions?", target_cap
-            )
-        ):
-            return False
+        if f.fact_type in {"monetary", "per_share"}:
+            if f.currency == "EUR":
+                if not re.search(r"€|\beur\b|\beuros?\b", target_cap) or re.search(
+                    r"\$|\busd\b|£|\bgbp\b|₹|\binr\b", target_cap
+                ):
+                    return False
+            elif f.currency == "GBP":
+                if not re.search(r"£|\bgbp\b|\bpounds?\b", target_cap) or re.search(
+                    r"\$|\busd\b|€|\beur\b|₹|\binr\b", target_cap
+                ):
+                    return False
+            elif (
+                f.currency != "USD"
+                or (
+                    re.search(r"\b(?:inr|crore|lakh)\b|₹", target_cap)
+                    and not re.search(r"\$|usd|dollars?", target_cap)
+                )
+                or not re.search(
+                    r"\$|\busd\b|dollars?|millions?|thousands?|billions?", target_cap
+                )
+            ):
+                return False
         if f.fact_type in {"percent", "ratio", "per_share"}:
             return f.scale == 1
         match = re.search(r"\b(thousands?|millions?|billions?)\b", target_cap)
@@ -558,34 +569,41 @@ def valid_unit(f, caption):
             and bool(re.search(r"(?:₹|inr)\s*crore\b", caption))
             and not re.search(r"usd|\$", caption)
         )
-    if f.fact_type in {"monetary", "per_share"} and (
-        f.currency != "USD"
-        or re.search(
+    if f.fact_type in {"monetary", "per_share"}:
+        if f.currency == "EUR":
+            if re.search(r"\b(?:usd|gbp|cad|aud|inr|crore|lakh)\b|[$£₹]", caption):
+                return False
+        elif f.currency == "GBP":
+            if re.search(r"\b(?:usd|eur|cad|aud|inr|crore|lakh)\b|[$€₹]", caption):
+                return False
+        elif f.currency != "USD" or re.search(
             r"\b(?:cad|aud|eur|gbp|inr|canadian|australian|crore|lakh)\b|[₹€£]", caption
-        )
-    ):
-        return False
+        ):
+            return False
     extracted = (f.extraction_method or "").startswith("pymupdf.")
-    if (
-        extracted
-        and f.fact_type in {"per_share", "monetary"}
-        and not re.search(r"\$|\busd\b|dollars", caption)
-    ):
-        return False
+    if extracted and f.fact_type in {"per_share", "monetary"}:
+        if f.currency == "EUR" and not re.search(r"€|\beur\b|\beuros?\b", caption):
+            return False
+        if f.currency == "GBP" and not re.search(r"£|\bgbp\b|\bpounds?\b", caption):
+            return False
+        if f.currency == "USD" and not re.search(r"\$|\busd\b|dollars?", caption):
+            return False
     if f.fact_type in {"percent", "ratio", "per_share"}:
         return f.scale == 1
     if (
         f.fact_type == "count"
         and "shares" in caption
-        and len(re.findall(r"\b(?:thousands|millions|billions)\b", caption)) > 1
+        and len(re.findall(r"\b(?:thousands?|millions?|billions?)\b", caption)) > 1
     ):
         caption = caption.partition("shares")[2]
-    match = re.search(r"\b(thousands|millions|billions)\b", caption)
+    match = re.search(r"\b(thousands?|millions?|billions?)\b", caption)
     return (
         (not match and not extracted)
         or match is not None
         and f.scale
-        == {"thousands": 1000, "millions": 1000000, "billions": 1000000000}[match[1]]
+        == {"thousand": 1000, "million": 1000000, "billion": 1000000000}[
+            match[1].rstrip("s")
+        ]
     )
 
 

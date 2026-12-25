@@ -74,8 +74,8 @@ _STOP_TITLE_PHRASES = (
 )
 
 _SCALE_RE = re.compile(
-    r"\((?:dollars?\s+)?(?:in\s+)?(thousands|millions|billions|crore|lakhs?)\b|"
-    r"\b(?:in\s+|(?:₹|inr|\$|usd)\s*)(thousands|millions|billions|crore)\b",
+    r"\((?:dollars?\s+|euros?\s+|pounds?\s+)?(?:in\s+)?(thousands?|millions?|billions?|crore|lakhs?)\b|"
+    r"\b(?:in\s+|(?:₹|inr|\$|usd|€|eur|£|gbp)\s*)(thousands?|millions?|billions?|crore)\b",
     re.IGNORECASE,
 )
 _SCALE_MAP = {
@@ -217,6 +217,10 @@ def _detect_scale_currency(
     curr = default_currency
     if "₹" in caption or re.search(r"\b(?:inr|rupees)\b", caption, re.IGNORECASE):
         curr = "INR"
+    elif "€" in caption or re.search(r"\b(?:eur|euros?)\b", caption, re.IGNORECASE):
+        curr = "EUR"
+    elif "£" in caption or re.search(r"\b(?:gbp|pounds?)\b", caption, re.IGNORECASE):
+        curr = "GBP"
     elif "$" in caption or re.search(r"\b(?:usd|dollars?)\b", caption, re.IGNORECASE):
         curr = "USD"
     scale = default_scale

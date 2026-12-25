@@ -134,7 +134,9 @@ def _verify_frozen_digests(frozen: dict) -> None:
     q_sha = hashlib.sha256(QS_PATH.read_bytes()).hexdigest()
     assert q_sha == frozen["questions_sha256"], "Questions checksum mismatch!"
     for key, info in frozen["filings"].items():
-        p_sha = hashlib.sha256((CANDIDATES_DIR / info["filename"]).read_bytes()).hexdigest()
+        p_sha = hashlib.sha256(
+            (CANDIDATES_DIR / info["filename"]).read_bytes()
+        ).hexdigest()
         assert p_sha == info["sha256"], f"PDF checksum mismatch for {key}!"
 
 
@@ -224,7 +226,10 @@ def _run_finproof(
             latencies = []
             for q in questions:
                 body = (
-                    {"document_id": doc_ids[q["doc_keys"][0]], "question": q["question"]}
+                    {
+                        "document_id": doc_ids[q["doc_keys"][0]],
+                        "question": q["question"],
+                    }
                     if len(q["doc_keys"]) == 1
                     else {
                         "document_ids": [doc_ids[k] for k in q["doc_keys"]],
@@ -235,7 +240,9 @@ def _run_finproof(
                 resp = client.post("/ask", headers=headers, json=body)
                 lat_ms = round((time.perf_counter() - t0) * 1000, 1)
                 latencies.append(lat_ms)
-                data = resp.json() if resp.status_code == 200 else {"status": "http_error"}
+                data = (
+                    resp.json() if resp.status_code == 200 else {"status": "http_error"}
+                )
 
                 exp_status = q["expected_status"]
                 act_status = data.get("status")
@@ -419,7 +426,7 @@ def _run_rag_baseline(
             )
             txt = data["candidates"][0]["content"]["parts"][0]["text"]
             parsed = json.loads(txt)
-        except Exception as exc:
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, RuntimeError) as exc:
             error = f"{type(exc).__name__}: {exc}"
         lat_ms = round((time.perf_counter() - t0) * 1000, 1)
         latencies.append(lat_ms)
@@ -495,6 +502,7 @@ def _run_rag_baseline(
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", choices=["A", "B", "C"], required=True)
+    ap.add_argument("--out-suffix", default="")
     args = ap.parse_args()
 
     frozen = json.loads(FROZEN_PATH.read_text(encoding="utf-8"))
@@ -514,7 +522,8 @@ def main() -> int:
     else:
         out = _run_rag_baseline(questions, frozen, pdf_docs)
 
-    out_path = HERE / f"results_config_{args.config}.json"
+    out_name = f"results_config_{args.config}{args.out_suffix}.json"
+    out_path = HERE / out_name
     out_path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print("SAVED:", out_path)
     print("METRICS:", json.dumps(out["metrics"], indent=2))

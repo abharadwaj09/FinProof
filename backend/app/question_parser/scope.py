@@ -211,9 +211,17 @@ def company_names(company):
         company or "",
         flags=re.IGNORECASE,
     )
+    cleaned = re.sub(r"^(?:the|a|an)\s+", "", cleaned.strip(), flags=re.IGNORECASE)
     full = normalize_name(cleaned)
-    base = _SUFFIX.sub("", full)
+    base = _SUFFIX.sub("", full).strip()
     names = {name for name in (full, base) if name}
+    # Also allow "and" <-> "&" equivalence when "&" was normalized to space
+    if "&" in cleaned:
+        and_variant = normalize_name(cleaned.replace("&", " and "))
+        and_base = _SUFFIX.sub("", and_variant).strip()
+        for v in (and_variant, and_base):
+            if v:
+                names.add(v)
     if len(base.split()) > 1:
         names.add(base.replace(" ", ""))
     return names
@@ -231,8 +239,9 @@ def scope_problem(question, company, entity=None):
             "I cannot establish the requested company or segment in these statements."
         )
     text = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
+    text = re.sub(r"^(?:the)\s+", "", text)
     for name in sorted(names, key=len, reverse=True):
-        text = re.sub(rf"\b{re.escape(name)}\b", " ", text)
+        text = re.sub(rf"\b(?:the\s+)?{re.escape(name)}\b", " ", text)
     text = " ".join(text.split())
     normalized_segment = re.sub(
         r"\b(sales|net sales|revenue|revenues) (?:came|derived|generated) from (products?|services?)\b",

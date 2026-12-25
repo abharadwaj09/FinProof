@@ -4,25 +4,33 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import random
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 HARD_RPM = 15
 HARD_TPM = 250_000
 HARD_RPD = 500
 
-SAFE_RPM = 12
-SAFE_TPM = 200_000
-SAFE_RPD = 400
-MIN_INTERVAL_SECONDS = 5.5
+SAFE_RPM = 8
+SAFE_TPM = 150_000
+SAFE_RPD = 350
+MIN_INTERVAL_SECONDS = 8.0
 
 DEFAULT_LEDGER_PATH = Path(__file__).resolve().parent / "quota_ledger.json"
+DEFAULT_LOCK_PATH = Path(__file__).resolve().parent / "quota_ledger.lock"
 DEFAULT_CACHE_PATH = Path(__file__).resolve().parent / "llm_cache.json"
 
 
@@ -49,6 +57,7 @@ class QuotaManager:
         external_used_today: int = 0,
     ) -> None:
         self.ledger_path = ledger_path
+        self.lock_path = ledger_path.with_suffix(".lock")
         self.cache_path = cache_path
         self.safe_rpm = safe_rpm
         self.safe_tpm = safe_tpm
@@ -88,7 +97,32 @@ class QuotaManager:
 
     def _save_json(self, path: Path, data: dict) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+
+    @contextmanager
+    def _cross_process_lock(self):
+        self.lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.lock_path.open("a+b") as fh:
+            if os.name == "nt":
+                fh.seek(0)
+                if fh.tell() == 0 and self.lock_path.stat().st_size == 0:
+                    fh.write(b"\0")
+                    fh.flush()
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+                try:
+                    yield
+                finally:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
     def _today_key(self) -> str:
         return datetime.now(UTC).strftime("%Y-%m-%d")
@@ -109,6 +143,7 @@ class QuotaManager:
         return entry
 
     def remaining_today(self) -> int:
+        self._ledger = self._load_json(self.ledger_path, {})
         used = int(self._today_entry().get("attempts", 0)) + self.external_used_today
         return max(0, self.safe_rpd - used)
 
@@ -182,27 +217,34 @@ class QuotaManager:
 
             last_exc: Exception | None = None
             for attempt in range(3):
-                if self.remaining_today() <= 0:
-                    raise QuotaExceededError(
-                        f"Safe daily cap ({self.safe_rpd} RPD) reached."
+                with self._cross_process_lock():
+                    self._ledger = self._load_json(self.ledger_path, {})
+                    if self.remaining_today() <= 0:
+                        raise QuotaExceededError(
+                            f"Safe daily cap ({self.safe_rpd} RPD) reached."
+                        )
+                    global_last = float(self._ledger.get("_last_start_epoch", 0.0))
+                    since_global = time.time() - global_last
+                    if since_global < self.min_interval_s:
+                        time.sleep(self.min_interval_s - since_global)
+                    self._wait_for_budget(est_tokens)
+                    now = time.monotonic()
+                    self._last_start = now
+                    self._ledger["_last_start_epoch"] = time.time()
+                    self._req_times.append(now)
+                    self._tok_events.append((now, est_tokens))
+                    self.peak_rpm = max(self.peak_rpm, len(self._req_times))
+                    self.peak_tpm = max(
+                        self.peak_tpm, sum(t for _, t in self._tok_events)
                     )
-                self._wait_for_budget(est_tokens)
-                now = time.monotonic()
-                self._last_start = now
-                self._req_times.append(now)
-                self._tok_events.append((now, est_tokens))
-                self.peak_rpm = max(self.peak_rpm, len(self._req_times))
-                self.peak_tpm = max(
-                    self.peak_tpm, sum(t for _, t in self._tok_events)
-                )
 
-                self.run_attempts += 1
-                entry = self._today_entry()
-                entry["attempts"] = int(entry.get("attempts", 0)) + 1
-                if attempt > 0:
-                    self.run_retries += 1
-                    entry["retries"] = int(entry.get("retries", 0)) + 1
-                self._save_json(self.ledger_path, self._ledger)
+                    self.run_attempts += 1
+                    entry = self._today_entry()
+                    entry["attempts"] = int(entry.get("attempts", 0)) + 1
+                    if attempt > 0:
+                        self.run_retries += 1
+                        entry["retries"] = int(entry.get("retries", 0)) + 1
+                    self._save_json(self.ledger_path, self._ledger)
 
                 try:
                     resp = httpx.post(url, headers=headers, json=body, timeout=timeout)

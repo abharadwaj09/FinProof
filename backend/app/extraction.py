@@ -377,7 +377,7 @@ def extract(
     section = ""
     activity = None
     if not columns or not re.search(
-        r"\b(thousands|millions|billions|crore)\b", caption, re.IGNORECASE
+        r"\b(thousands?|millions?|billions?|crore)\b", caption, re.IGNORECASE
     ):
         return record, []
     radius = column_radius([c[0] for c in columns], page.rect.width)

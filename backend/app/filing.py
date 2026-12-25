@@ -30,13 +30,25 @@ def cover(pages):
                     re.IGNORECASE,
                 ):
                     return name, form[1].upper()
-    for text in pages[:2]:
+    for text in pages[:5]:
         if re.search("integrated annual report", text, re.IGNORECASE):
             signed = re.search(
                 r"^For ([A-Za-z][A-Za-z &.]+ Limited) *$", text, re.MULTILINE
             )
             if signed:
                 return signed[1], "integrated annual report"
+        if re.search(r"\bannual report and accounts\b", text, re.IGNORECASE):
+            flat = " ".join(text.split())
+            m = re.search(
+                r"\b(?:of\s+the|of)\s+([A-Z][A-Za-z0-9&.,' -]{1,60}?)\s+Annual Report and Accounts\b",
+                flat,
+            )
+            if m:
+                cand = re.sub(
+                    r"^(?:the)\s+", "", m.group(1).strip(), flags=re.IGNORECASE
+                )
+                if cand and len(cand) <= 80:
+                    return cand, "annual report and accounts"
     return "", None
 
 
@@ -51,11 +63,25 @@ def currency(header, text, form):
         r"USD|\$", header
     ):
         return "INR"
-    if re.search(
-        r"\b(?:CAD|AUD|EUR|GBP|INR|Canadian|Australian|crore|lakh)\b|[₹€£]",
-        header,
-        re.IGNORECASE,
-    ):
+    has_eur = bool(re.search(r"€|\bEUR\b|\beuros?\b", header, re.IGNORECASE))
+    has_gbp = bool(
+        re.search(r"£|\bGBP\b|\bpounds?\s+sterling\b", header, re.IGNORECASE)
+    )
+    has_usd = bool(
+        re.search(r"\$|\bUSD\b|U\.?S\.?\s*(?:dollars|\$)", header, re.IGNORECASE)
+    )
+    has_other = bool(
+        re.search(
+            r"\b(?:CAD|AUD|INR|Canadian|Australian|crore|lakh)\b|₹",
+            header,
+            re.IGNORECASE,
+        )
+    )
+    if has_eur and not (has_gbp or has_usd or has_other):
+        return "EUR"
+    if has_gbp and not (has_eur or has_usd or has_other):
+        return "GBP"
+    if has_eur or has_gbp or has_other:
         return None
     if re.search(r"\bUSD\b|U\.?S\.?\s*(?:dollars|\$)", header, re.IGNORECASE):
         return "USD"
