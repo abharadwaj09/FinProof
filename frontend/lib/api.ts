@@ -136,10 +136,14 @@ export async function pdf(id: string) {
   return res.arrayBuffer();
 }
 export async function ask(
-  document_id: string,
+  document_id: string | string[],
   question: string,
 ): Promise<Answer> {
+  const ids = Array.isArray(document_id) ? document_id : [document_id];
   if (mock) {
+    if (ids.length > 1) {
+      throw Error("Recorded demo mode only supports single-report questions.");
+    }
     const { default: answers } =
       await import("../../docs/apple_questions.json");
     const { default: more } = await import("../../docs/apple_followups.json");
@@ -153,7 +157,10 @@ export async function ask(
       );
     return row.response as Answer;
   }
-  const body: Schemas["Question"] = { document_id, question };
+  const body: Schemas["Question"] =
+    ids.length > 1
+      ? { document_ids: ids, question }
+      : { document_id: ids[0], question };
   return (
     await request("/ask", {
       method: "POST",
@@ -179,7 +186,7 @@ export async function filingFacts(
 ): Promise<Filing["data"]> {
   if (mock)
     return (
-      (await import("../../docs/apple_statements.json")).default as Filing
+      (await import("../../docs/apple_statements.json")).default as unknown as Filing
     ).data;
   return (
     await request("/documents/" + encodeURIComponent(id) + "/facts", { signal })
@@ -191,7 +198,8 @@ export async function statements(
   onFacts: (data: Filing["data"]) => void,
 ): Promise<Filing> {
   if (mock)
-    return (await import("../../docs/apple_statements.json")).default as Filing;
+    return (await import("../../docs/apple_statements.json"))
+      .default as unknown as Filing;
   const data = await filingFacts(id, signal);
   onFacts(data);
   const programs = data.statements.flatMap((s) =>

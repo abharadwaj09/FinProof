@@ -149,6 +149,14 @@ export function calculationCode(answer: Answer): string | null {
     citationPage.set(c.fact_id, c.printed_page_number ?? c.pdf_page_index + 1);
   }
 
+  const distinctDocs = new Map<string, number>();
+  for (const f of facts) {
+    if (f.document_id && !distinctDocs.has(f.document_id)) {
+      distinctDocs.set(f.document_id, distinctDocs.size + 1);
+    }
+  }
+  const multiDoc = distinctDocs.size > 1;
+
   const varByFact = new Map<string, string>();
   const periodByFact = new Map<string, string>();
   const factLines: string[] = [];
@@ -168,6 +176,18 @@ export function calculationCode(answer: Answer): string | null {
       f.note_number && /^[A-Za-z0-9.]{1,12}$/.test(f.note_number)
         ? f.note_number
         : null;
+    const docNum = f.document_id ? distinctDocs.get(f.document_id) : undefined;
+    const safeCompany = f.company
+      ? f.company
+          .replace(/[^A-Za-z0-9 &.,-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 32)
+      : "";
+    const docPrefix =
+      multiDoc && docNum
+        ? `doc_${docNum}${safeCompany ? ` ${safeCompany}` : ""}`
+        : null;
     const isFootnote =
       f.source_kind === "footnote" ||
       (typeof f.fact_id === "string" && f.fact_id.startsWith("d_"));
@@ -179,8 +199,17 @@ export function calculationCode(answer: Answer): string | null {
     let comment = "";
     if (isFootnote) {
       const parts = [
+        docPrefix,
         "footnote",
         noteSlug ? `Note ${noteSlug}` : null,
+        metricSlug,
+        periodSlug,
+        page ? `p.${page}` : null,
+      ].filter(Boolean);
+      comment = `  # ${parts.join(" ")}`;
+    } else if (multiDoc && metricSlug && periodSlug) {
+      const parts = [
+        docPrefix,
         metricSlug,
         periodSlug,
         page ? `p.${page}` : null,

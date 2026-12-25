@@ -38,6 +38,72 @@ export function ReportSwitcher({ reports }: { reports: Reports }) {
   );
 }
 
+export function ComparePicker({ reports }: { reports: Reports }) {
+  const { docs, compareIds, toggleCompare, clearCompare } = reports;
+  const ready = docs?.filter((d) => d.status === "ready") ?? [];
+  const [open, setOpen] = useState(false);
+  if (ready.length < 2) return null;
+  return (
+    <div className="comparePicker">
+      <div className="compareBar">
+        <button
+          type="button"
+          className="compareToggle"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {compareIds.length >= 2
+            ? `Comparing ${compareIds.length} reports`
+            : "Compare reports"}
+        </button>
+        {compareIds.length > 0 && (
+          <button
+            type="button"
+            className="compareClear"
+            onClick={() => {
+              clearCompare();
+              setOpen(false);
+            }}
+          >
+            Single report mode
+          </button>
+        )}
+      </div>
+      {open && (
+        <fieldset className="compareList">
+          <legend className="sub">Select 2 to 5 ready reports to compare</legend>
+          {ready.map((d) => {
+            const checked = compareIds.includes(d.document_id);
+            const disabled = !checked && compareIds.length >= 5;
+            return (
+              <label key={d.document_id} className="compareItem">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={() => toggleCompare(d.document_id)}
+                />
+                <span>
+                  <strong>{d.company || d.filename}</strong>
+                  <span className="sub">
+                    {" "}
+                    · {d.filename}
+                    {d.fiscal_year ? ` · ${d.fiscal_year}` : ""}
+                    {d.currency ? ` · ${d.currency}` : ""}
+                    {d.accounting_basis && d.accounting_basis !== "unspecified"
+                      ? ` · ${d.accounting_basis}`
+                      : ""}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
 export function ReportPicker({
   reports,
   library = false,
