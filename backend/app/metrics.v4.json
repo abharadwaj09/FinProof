@@ -44,7 +44,8 @@
     "total_debt": [],
     "short_term_borrowings": [],
     "lease_liabilities": [],
-    "prepaid_expenses": []
+    "prepaid_expenses": [],
+    "receivables": ["trade receivables"]
   },
   "cash_flow": {
     "operating_cash_flow": [

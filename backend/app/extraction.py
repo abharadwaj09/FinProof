@@ -32,12 +32,25 @@ def _page_words(page):
     i = 0
     while i < len(raw):
         w = list(raw[i])
+        # Merge standalone sign before Swiss/IFRS thin-space number (e.g. "–" + "12" -> "–\u200512").
+        if (
+            i + 1 < len(raw)
+            and abs(w[1] - raw[i + 1][1]) <= 2.0
+            and 0.0 <= raw[i + 1][0] - w[2] <= 5.5
+            and re.fullmatch(r"[+\-−–]", w[4])
+            and re.fullmatch(r"\d{1,3}", raw[i + 1][4])
+        ):
+            nxt = raw[i + 1]
+            w[4] = f"{w[4]}\u2005{nxt[4]}"
+            w[2] = max(w[2], nxt[2])
+            w[3] = max(w[3], nxt[3])
+            i += 1
         # Merge Swiss/IFRS thin-space thousands groups (e.g. "50" + "317" -> "50\u2005317").
         while (
             i + 1 < len(raw)
             and abs(w[1] - raw[i + 1][1]) <= 2.0
             and 0.0 <= raw[i + 1][0] - w[2] <= 5.5
-            and re.fullmatch(r"[+\-−–]?\d{1,3}", w[4])
+            and re.fullmatch(r"(?:[+\-−–]\u2005?)?\d{1,3}", w[4])
             and re.fullmatch(r"\d{3}", raw[i + 1][4])
         ):
             nxt = raw[i + 1]
@@ -369,16 +382,29 @@ def extract(
         return record, []
     radius = column_radius([c[0] for c in columns], page.rect.width)
     tables = grids(page, bottom)
+    words = _page_words(page)
+    has_thin_space_nums = any(
+        re.search(r"\d[\u2005\u2009\u202f]\d", w[4]) for w in words
+    )
+    has_merged_period_cells = len(columns) > 1 and any(
+        isinstance(raw, str)
+        and parse_value(raw) is None
+        and len(re.findall(r"\d[\d,.]*", raw)) >= 2
+        for table in tables
+        for row in grid_rows(table)
+        for raw, _ in row[1:]
+    )
     if len(columns) > 1 and (
         denomination == "INR"
         or not tables
         or max(t.row_count for t in tables) < 4
         or re.search(r"note\s+reference", caption, re.IGNORECASE)
+        or has_thin_space_nums
+        or has_merged_period_cells
     ):
         groups = [aligned_rows(page, columns, bottom)]
     else:
         groups = [grid_rows(table) for table in tables]
-    words = _page_words(page)
     col_meta = column_superheaders(page, columns)
     record["column_headers"] = {col[2]: col_meta.get(col[2], {}) for col in columns}
     for number, group in enumerate(groups):
@@ -446,8 +472,12 @@ def extract(
                 clean = re.sub(
                     r"\s*\((?:notes? [^)]*|[a-z])\)$", "", label, flags=re.IGNORECASE
                 )
-                if re.search(r"note\s+reference", caption, re.IGNORECASE):
-                    clean = re.sub(r"\s+\d{1,2}$", "", clean)
+                if re.search(r"note\s+reference", caption, re.IGNORECASE) or re.search(
+                    r"\bnotes?\b", text[:600], re.IGNORECASE
+                ):
+                    stripped = re.sub(r"\s+\d{1,2}(?:\.\d+)?$", "", clean)
+                    if stripped:
+                        clean = stripped
                 if denomination == "INR":
                     clean = re.sub(r"\s+\d+(?:\.\d+)+$", "", clean)
                 metric = lookup(statement, section, clean)

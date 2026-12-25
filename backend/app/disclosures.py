@@ -390,6 +390,57 @@ def _extract_note_tables(
             r"20\d\d\s*[–—-]\s*20\d\d", txt
         ):
             continue
+        if (
+            len(year_words) == 1
+            and len(band) <= 4
+            and re.fullmatch(
+                r"(?:(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+)?(?:fy\s*)?20\d\d",
+                txt.strip(),
+                re.IGNORECASE,
+            )
+        ):
+            yw = year_words[0]
+            yr = yw[4][-4:]
+            y_cx = (yw[0] + yw[2]) / 2
+            matched_cons = False
+            for off in range(1, 5):
+                if b_idx + off < len(bands) and re.search(
+                    r"\bconsolidated\b",
+                    _band_text(bands[b_idx + off]),
+                    re.IGNORECASE,
+                ):
+                    cons_words = [
+                        w
+                        for w in bands[b_idx + off]
+                        if re.fullmatch(r"consolidated", w[4], re.IGNORECASE)
+                    ]
+                    if cons_words:
+                        cw = cons_words[0]
+                        c_cx = (cw[0] + cw[2]) / 2
+                        header_indices.append(
+                            (
+                                b_idx + off,
+                                [(c_cx, f"FY{yr}", False, "Consolidated", None)],
+                            )
+                        )
+                        matched_cons = True
+                        break
+            if matched_cons:
+                continue
+            if len(band) == 1 and b_idx + 1 < len(bands):
+                nxt_b = bands[b_idx + 1]
+                if any(
+                    parse_value(w[4]) is not None
+                    and abs((w[0] + w[2]) / 2 - y_cx) <= page.rect.width / 8
+                    for w in nxt_b
+                ) and any(
+                    (w[0] + w[2]) / 2 < y_cx - 20 and re.search(r"[A-Za-z]", w[4])
+                    for w in nxt_b
+                ):
+                    header_indices.append(
+                        (b_idx, [(y_cx, f"FY{yr}", False, None, None)])
+                    )
+                    continue
         if len(year_words) < 2 or len(band) > 14:
             continue
         if (
@@ -469,9 +520,13 @@ def _extract_note_tables(
         continued_from_page: int | None = None,
     ) -> int:
         centers = [c[0] for c in cols]
-        radius = 0.48 * min(
-            (b - a for a, b in itertools.pairwise(centers)), default=page.rect.width / 8
-        )
+        if len(cols) == 1 and cols[0][3] == "Consolidated":
+            radius = min(55.0, page.rect.width / 10)
+        else:
+            radius = 0.48 * min(
+                (b - a for a, b in itertools.pairwise(centers)),
+                default=page.rect.width / 8,
+            )
         first_col_left = min(centers) - radius
         row_count = 0
         cur_sub = sub_title
@@ -767,6 +822,110 @@ def _extract_note_tables(
             )
 
     return items, last_table_state
+
+
+_NARRATIVE_RESPECTIVELY_RE = re.compile(
+    r"\b(?:As of|At)\s+(?:[A-Za-z]+\s+\d{1,2},\s*)?(20\d\d)\s+and\s+(20\d\d),\s+"
+    r"(?:we|the\s+Company)\s+had\s+"
+    r"([$€£₹])([\d,]+(?:\.\d+)?)\s*(million|billion|thousand)?\s+and\s+"
+    r"(?:[$€£₹])?([\d,]+(?:\.\d+)?)\s*(million|billion|thousand)?,\s*respectively,\s+"
+    r"in\s+(?:outstanding\s+)?([A-Za-z][A-Za-z0-9 ,/&()-]{2,70}?)(?:\.|,|;|$)",
+    re.IGNORECASE,
+)
+
+
+def _extract_narrative_facts(
+    page,
+    doc: Document,
+    idx: int,
+    printed: int | None,
+    section: str,
+    narr_items: list[DisclosureItem],
+    default_currency: str,
+    default_scope: str,
+) -> list[DisclosureItem]:
+    """Extract grounded numeric facts from explicit 'respectively' narrative sentences."""
+    words = page.get_text("words", sort=True)
+    if not words:
+        return []
+    scale_map = {"thousand": 1000, "million": 1_000_000, "billion": 1_000_000_000}
+    curr_map = {"$": "USD", "€": "EUR", "£": "GBP", "₹": "INR"}
+    out: list[DisclosureItem] = []
+    seen_ids: set[str] = set()
+    for ni in narr_items:
+        if ni.pdf_page_index != idx or not ni.note_number:
+            continue
+        for m in _NARRATIVE_RESPECTIVELY_RE.finditer(ni.text):
+            y1, y2 = m.group(1), m.group(2)
+            curr = curr_map.get(m.group(3), default_currency)
+            v1_raw, u1 = m.group(4), (m.group(5) or "").lower()
+            v2_raw, u2 = m.group(6), (m.group(7) or u1).lower()
+            label = " ".join(m.group(8).split()).strip()
+            if not label:
+                continue
+            for yr, v_raw, u_word in ((y1, v1_raw, u1), (y2, v2_raw, u2)):
+                val = parse_value(v_raw)
+                if val is None:
+                    continue
+                sc = scale_map.get(u_word, 1)
+                target_norm = v_raw.replace(",", "")
+                cand_words = [
+                    w
+                    for w in words
+                    if w[4].lstrip("$€£₹").replace(",", "") == target_norm
+                ]
+                if not cand_words:
+                    continue
+                if ni.bbox and len(ni.bbox) == 4:
+                    w = min(
+                        cand_words,
+                        key=lambda cw: abs(
+                            ((cw[1] + cw[3]) / 2) - ((ni.bbox[1] + ni.bbox[3]) / 2)
+                        ),
+                    )
+                else:
+                    w = cand_words[0]
+                box = _exact_word_box(page, w, w[4])
+                did = _make_item_id(
+                    doc.document_id, "narr_fact", idx, ni.note_number, yr, label, w[4]
+                )
+                if did in seen_ids:
+                    continue
+                seen_ids.add(did)
+                out.append(
+                    DisclosureItem(
+                        disclosure_id=did,
+                        document_id=doc.document_id,
+                        evidence_type="footnote_table_cell",
+                        source_section=section,
+                        note_number=ni.note_number,
+                        note_title=ni.note_title,
+                        subsection_title=ni.subsection_title,
+                        table_id=f"note:{ni.note_number}:{idx}:narr",
+                        row_label=label,
+                        col_label=f"FY{yr}",
+                        metric_key=_metric_key_for_row(
+                            label, ni.subsection_title, ni.text[:160]
+                        ),
+                        text=w[4],
+                        numeric_value=val,
+                        unit=curr,
+                        currency=curr,
+                        scale=sc,
+                        period=f"FY{yr}",
+                        scope=default_scope,
+                        qualifiers={
+                            "caption": m.group(0)[:240],
+                            "narrative_fact": True,
+                        },
+                        pdf_page_index=idx,
+                        printed_page_number=printed,
+                        bbox=box,
+                        extraction_method="pymupdf.disclosures.narrative.v1",
+                        extraction_confidence=0.92,
+                    )
+                )
+    return out
 
 
 def _extract_narratives(
@@ -1236,6 +1395,18 @@ def index_disclosures(
             default_scope,
         )
         all_items.extend(nar_items)
+        all_items.extend(
+            _extract_narrative_facts(
+                page,
+                doc,
+                idx,
+                printed,
+                section,
+                nar_items,
+                default_currency,
+                default_scope,
+            )
+        )
 
         if section in {"notes", "accounting_policies", "legal_regulatory"}:
             tbl_items, prev_table_state = _extract_note_tables(

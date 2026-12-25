@@ -28,7 +28,11 @@ from .models import (
     FactDisclosureLink,
     QueryTrace,
 )
-from .narrative import build_cross_doc_narrative_response, build_narrative_response
+from .narrative import (
+    build_cross_doc_narrative_response,
+    build_narrative_response,
+    requests_narrative,
+)
 from .pipeline import UploadError, session_key
 from .question_parser.cross_doc import cross_doc_question_check, plan_cross_document
 from .question_parser.disclosure_plan import plan_disclosure
@@ -137,6 +141,110 @@ def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
     return Detail.model_validate(
         {**vars(fact), "value": str(fact.value), "footnotes": notes}
     )
+
+
+def _match_hierarchical_statement_fact(
+    question: str, company: str, rows: Sequence[Fact]
+) -> Fact | None:
+    """Match a hierarchical primary-statement row using both parent section and child label."""
+    norm = normalize(question)
+    years = re.findall(r"\b(?:fy\s*)?((?:19|20)\d\d)\b", norm)
+    periods = list(dict.fromkeys(f"FY{y}" for y in years))
+    if len(periods) != 1:
+        return None
+    target_period = periods[0]
+    if re.search(
+        r"\b(?:guidance|forecast|outlook|margin|ratio|change|growth|percent)\b", norm
+    ):
+        return None
+    from .question_parser.scope import company_names
+
+    comp_toks = company_names(company) | {
+        t for t in normalize(company).split() if len(t) >= 2
+    }
+    stop = {
+        "what",
+        "was",
+        "were",
+        "is",
+        "are",
+        "the",
+        "and",
+        "or",
+        "of",
+        "in",
+        "at",
+        "as",
+        "by",
+        "to",
+        "for",
+        "from",
+        "on",
+        "end",
+        "ending",
+        "ended",
+        "december",
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "fy",
+        "year",
+        "years",
+        "total",
+        "reported",
+        target_period.lower(),
+        target_period[2:].lower(),
+    } | comp_toks
+    q_toks = {
+        t for t in norm.split() if len(t) >= 2 and t not in stop and not t.isdigit()
+    }
+    if len(q_toks) < 3:
+        return None
+
+    scored: list[tuple[int, Fact]] = []
+    for f in rows:
+        if f.period != target_period or not f.section:
+            continue
+        sec_toks = {
+            t
+            for t in normalize(f.section).split()
+            if len(t) >= 2 and t not in {"and", "or", "of", "in", "to", "for"}
+        }
+        row_toks = {
+            t
+            for t in normalize(f.metric_raw).split()
+            if len(t) >= 2 and t not in {"and", "or", "of", "in", "to", "for"}
+        }
+        if not sec_toks or not row_toks:
+            continue
+        sec_only = sec_toks - row_toks
+        row_only = row_toks - sec_toks
+        sec_hits = len(q_toks & sec_only)
+        row_hits = len(q_toks & row_only)
+        combined = sec_toks | row_toks
+        if (
+            sec_hits >= 2
+            and row_hits >= 2
+            and len(q_toks - combined) == 0
+            and len(combined - q_toks) <= 2
+        ):
+            scored.append((sec_hits + row_hits, f))
+    if not scored:
+        return None
+    top_score = max(s for s, _ in scored)
+    winners = [f for s, f in scored if s == top_score]
+    uniq_vals = {(f.value, f.statement, f.section, f.metric_raw) for f in winners}
+    if len(uniq_vals) == 1:
+        return winners[0]
+    return None
 
 
 class PlanCache:
@@ -1143,6 +1251,14 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                     )
         if data["result"]:
             data["answer"] = _disclosure_sentence(d_plan, data, doc.company)
+            if requests_narrative(question):
+                nar_resp = build_narrative_response(
+                    question, doc, disclosure_rows, pdf_source(doc.document_id), db=db
+                )
+                data["narrative_status"] = nar_resp.narrative_status
+                data["narrative_answer"] = nar_resp.narrative_answer
+                data["narrative_claims"] = nar_resp.narrative_claims
+                data["legal_disclaimer"] = nar_resp.legal_disclaimer
         parsed_disc = Parsed(
             intent="lookup" if d_plan.operation == "lookup" else "calculation",
             metrics=list(d_plan.metrics)[:8],
@@ -1194,13 +1310,28 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     parsed, plan, trace = request.app.state.plan_cache.get_plan(
         doc, quant_question, rows, session_key(session_id)
     )
+    hier_fact: Fact | None = None
+    if (
+        plan.clarification
+        and not UNSAFE.search(normalize(quant_question))
+        and not ADVICE.search(normalize(quant_question))
+        and "does not match" not in plan.clarification
+        and "Which period" not in plan.clarification
+    ):
+        hier_fact = _match_hierarchical_statement_fact(
+            quant_question, doc.company, rows
+        )
     match = (
         None
-        if plan.clarification
+        if (plan.clarification or hier_fact is not None)
         else question_check(quant_question, doc.company, rows, plan.ids, plan.formula)
     )
-    refusal = plan.clarification or (
-        match.detail if match and not match.passed else None
+    refusal = (
+        None
+        if hier_fact is not None
+        else (
+            plan.clarification or (match.detail if match and not match.passed else None)
+        )
     )
     if any(f.currency == "INR" for f in rows) and re.search(
         r"\b(?:usd|dollars?)\b", normalize(quant_question)
@@ -1222,6 +1353,8 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             "status": "insufficient_evidence",
             "steps": [],
         }
+    elif hier_fact is not None:
+        data = lookup(hier_fact)
     elif plan.formula:
         data = run_program(
             Program(document_id=doc.document_id, program=plan.formula), doc, db

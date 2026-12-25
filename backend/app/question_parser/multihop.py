@@ -51,7 +51,7 @@ FLOW_STATEMENTS = {"income", "cash_flow"}
 MULTIHOP_CONCEPT = re.compile(
     r"\b(?:"
     r"free cash flow|fcf|working capital|net debt|net term debt|term debt|total debt|"
-    r"debt[- ]to[- ]equity|debt equity|quick ratio|acid[- ]test ratio|"
+    r"debt[- ]to[- ]equity|debt equity|current ratio|quick ratio|acid[- ]test ratio|"
     r"(?:current\s+)?marketable securities|(?:current\s+)?short[- ]term investments|"
     r"gross profit margin|operating profit margin|net profit margin|"
     r"gross margin|operating margin|net margin"
@@ -681,6 +681,36 @@ def plan_multihop(
                 ],
             ),
             definition_note=f"{debt_grp} ÷ shareholders' equity",
+        )
+
+    # 6a. Current ratio
+    if re.search(r"\bcurrent ratio\b", text) and len(periods) == 1:
+        p = periods[0]
+        if (
+            "current_assets" not in catalog_metrics
+            or "current_liabilities" not in catalog_metrics
+        ):
+            return MultiHopPlan(
+                family="current_ratio",
+                metrics=[],
+                periods=[p],
+                needs_clarification=True,
+                reason="Total current assets and total current liabilities are both required for current ratio.",
+            )
+        return MultiHopPlan(
+            family="current_ratio",
+            metrics=["current_assets", "current_liabilities"],
+            periods=[p],
+            expression=ExprNode(
+                op="ratio",
+                args=[
+                    LeafRef(metric="current_assets", period=p, statement="balance"),
+                    LeafRef(
+                        metric="current_liabilities", period=p, statement="balance"
+                    ),
+                ],
+            ),
+            definition_note="total current assets ÷ total current liabilities",
         )
 
     # 6. Quick ratio

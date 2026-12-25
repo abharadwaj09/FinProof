@@ -30,7 +30,9 @@ _NARRATIVE_TRIGGER = re.compile(
     r"disclose[ds]?|disclosures?|what did\s+.+\s+(?:say|note|state|disclose)|commentary|narrative|"
     r"legal\s+proceedings?|litigation|lawsuits?|regulatory|compliance|contingenc(?:y|ies)|"
     r"consent\s+decree|cybersecurity|risk\s+factors?|penalt(?:y|ies)|basel(?:\s+iii)?|"
-    r"section\s+\d+|rule\s+\d+[a-z0-9-]*|clause|exceptions?|qualifiers?)\b",
+    r"section\s+\d+|rule\s+\d+[a-z0-9-]*|clause|exceptions?|qualifiers?|"
+    r"where\s+is\s+.{1,40}\s+included|how\s+does\s+(?:the|this|that)\s+\w+\s+work|"
+    r"what\s+are\s+the\s+(?:three|main|key|global|credit|terms|details))\b",
     re.IGNORECASE,
 )
 _LEGAL_REG_TRIGGER = re.compile(
@@ -48,8 +50,8 @@ _LEGAL_ADVICE_REFUSAL_RE = re.compile(
 LEGAL_DISCLAIMER = "Grounded regulatory/legal disclosure excerpt only; not legal interpretation or legal advice."
 
 _COMBINED_SPLIT = re.compile(
-    r"(?:,?\s*\band\s+(?:what\s+(?:reasons?|drivers?|factors?|explanation)|why\s+did\b|explain\b)|"
-    r"\?\s*(?:what\s+(?:reasons?|drivers?|factors?)|why\s+did\b|explain\b))",
+    r"(?:,?\s*\band\s+(?:what\s+(?:reasons?|drivers?|factors?|explanation)|why\s+did\b|explain\b|where\s+is\s+.{1,40}\s+included\b|how\s+does\s+(?:the|this|that)\s+\w+\s+work\b|what\s+are\s+the\b)|"
+    r"\?\s*(?:what\s+(?:reasons?|drivers?|factors?)|why\s+did\b|explain\b|where\s+is\s+.{1,40}\s+included\b|how\s+does\s+(?:the|this|that)\s+\w+\s+work\b|what\s+are\s+the\b))",
     re.IGNORECASE,
 )
 

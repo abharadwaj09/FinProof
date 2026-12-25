@@ -306,7 +306,7 @@ def _verify_disclosure_cell_semantics(
                     if re.fullmatch(r"(?:FY)?20\d\d", w[4], re.IGNORECASE)
                 ]
                 yr_toks.extend(lower_yr)
-            band_txt = " ".join(w[4] for w in band)
+            band_txt = " ".join(w[4] for w in band).strip()
             if (
                 len(yr_toks) >= 2
                 and not any(w[4].endswith("%") or w[4] in {"$", "₹"} for w in band)
@@ -317,6 +317,17 @@ def _verify_disclosure_cell_semantics(
                     yr_toks, key=lambda w: abs(((w[0] + w[2]) / 2) - cell_cx)
                 )
                 matched_header_col = nearest_yr[4].upper().lstrip("FY")
+                break
+            if (
+                len(yr_toks) == 1
+                and len(band) <= 4
+                and re.fullmatch(
+                    r"(?:(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+)?(?:fy\s*)?20\d\d",
+                    band_txt,
+                    re.IGNORECASE,
+                )
+            ):
+                matched_header_col = yr_toks[0][4].upper().lstrip("FY")
                 break
         cont_page = (getattr(f, "qualifiers", None) or {}).get("continued_from_page")
         if yr_match:
@@ -397,7 +408,8 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                     ]
                     captions[index] = " ".join(header).lower()
                     if any(
-                        getattr(c, "extraction_method", "") == "pymupdf.disclosures.v1"
+                        (getattr(c, "extraction_method", "") or "")
+                        == "pymupdf.disclosures.v1"
                         for c in cells
                     ):
                         # Build independent caption strictly from PDF text (no qualifier trust).
@@ -411,6 +423,34 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                         captions[index] = _pdf_disclosure_caption(
                             pdf, page, index, ref_box
                         )
+                    if any(
+                        (getattr(c, "extraction_method", "") or "")
+                        == "pymupdf.disclosures.narrative.v1"
+                        for c in cells
+                    ):
+                        narr_cells = [
+                            c
+                            for c in cells
+                            if getattr(c, "extraction_method", "")
+                            == "pymupdf.disclosures.narrative.v1"
+                        ]
+                        nb = pymupdf.Rect(narr_cells[0].bbox)
+                        line_clip = pymupdf.Rect(
+                            0,
+                            max(0.0, nb.y0 - 24),
+                            page.rect.width,
+                            min(page.rect.height, nb.y1 + 24),
+                        )
+                        narr_cap = " ".join(
+                            page.get_text("text", clip=line_clip).split()
+                        ).lower()
+                        if not re.search(
+                            r"\b(?:thousands?|millions?|billions?)\b",
+                            captions.get(index, ""),
+                        ):
+                            captions[index] = (
+                                f"{captions.get(index, '')} {narr_cap}".strip()
+                            )
                     if "₹" in source_text and not any(
                         getattr(c, "extraction_method", "") == "pymupdf.disclosures.v1"
                         for c in cells
@@ -429,9 +469,22 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                             errors[f.fact_id] = "Invalid source box."
                             continue
                         words = page.get_text("words", clip=box, sort=True)
-                        text = " ".join(w[4] for w in words)
+                        text = " ".join(" ".join(w[4] for w in words).split())
                         if text and text == " ".join(f.raw_text.split()):
-                            if (f.extraction_method or "").startswith(
+                            if (
+                                f.extraction_method or ""
+                            ) == "pymupdf.disclosures.narrative.v1":
+                                note_num = getattr(f, "note_number", None)
+                                if note_num:
+                                    pdf_note = _active_pdf_note_for_cell(
+                                        pdf, page, index, box
+                                    )
+                                    if pdf_note != note_num:
+                                        errors[f.fact_id] = (
+                                            f"Note mismatch for {f.fact_id}: PDF indicates Note {pdf_note or 'none'}, claimed Note {note_num}."
+                                        )
+                                        continue
+                            elif (f.extraction_method or "").startswith(
                                 "pymupdf.disclosures"
                             ):
                                 cap_cell = _pdf_disclosure_caption(
@@ -482,21 +535,21 @@ def valid_unit(f, caption):
                 and not re.search(r"\$|usd|dollars?", target_cap)
             )
             or not re.search(
-                r"\$|\busd\b|dollars|millions|thousands|billions", target_cap
+                r"\$|\busd\b|dollars?|millions?|thousands?|billions?", target_cap
             )
         ):
             return False
         if f.fact_type in {"percent", "ratio", "per_share"}:
             return f.scale == 1
-        match = re.search(r"\b(thousands|millions|billions)\b", target_cap)
+        match = re.search(r"\b(thousands?|millions?|billions?)\b", target_cap)
         return (
             match is not None
             and f.scale
             == {
-                "thousands": 1000,
-                "millions": 1000000,
-                "billions": 1000000000,
-            }[match[1]]
+                "thousand": 1000,
+                "million": 1000000,
+                "billion": 1000000000,
+            }[match[1].rstrip("s")]
         )
     if f.currency == "INR":
         return (
