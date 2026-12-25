@@ -1,0 +1,10 @@
+{
+  "2026-12-25": {
+    "attempts": 13,
+    "succeeded": 12,
+    "failed": 1,
+    "retries": 1,
+    "tokens_in": 49041,
+    "tokens_out": 1017
+  }
+}

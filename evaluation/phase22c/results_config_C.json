@@ -1,0 +1,265 @@
+{
+  "config": "C_rag_baseline",
+  "model": "gemini-3.5-flash-lite",
+  "candidate_commit": "9b347a88bc742af38b3a378451b98eff061a188b",
+  "questions_sha256": "a0d468c2b7df6521b0d2e2f4d80b3a6d038bd48bfdbf85e95922c677c27c2872",
+  "subset_size": 12,
+  "metrics": {
+    "overall_correct": 5,
+    "unsupported_claims": 1,
+    "cite_correct": 1,
+    "latency_ms": {
+      "p50": 5014.0,
+      "p95": 8526.4,
+      "mean": 5263.9
+    }
+  },
+  "quota": {
+    "attempts": 13,
+    "succeeded": 12,
+    "failed": 1,
+    "retries": 1,
+    "cache_hits": 0,
+    "tokens_in": 49041,
+    "tokens_out": 1017,
+    "peak_rpm": 11,
+    "peak_tpm": 47169,
+    "rate_limit_errors": 1,
+    "remaining_safe_rpd_estimate": 387,
+    "estimated_cost_usd": 0.0
+  },
+  "rows": [
+    {
+      "id": "p22c-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts contain segment net sales (such as for Fabric & Home Care, Baby, Feminine & Family Care, Grooming, and Health Care), but do not provide the total net sales for Procter & Gamble as a whole in FY2024."
+      },
+      "latency_ms": 1337.1
+    },
+    {
+      "id": "p22c-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "answered",
+        "numeric_value": 159514000000,
+        "unit": "USD",
+        "cited_pages": [
+          34,
+          57
+        ],
+        "answer": "Home Depot's net sales in fiscal 2024 were $159,514 million (or $159.5 billion)."
+      },
+      "latency_ms": 5375.7
+    },
+    {
+      "id": "p22c-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [
+          194
+        ],
+        "answer": "The provided excerpts mention that significant subsidiaries affect the turnover of the Group, but they do not state the actual numeric value of Unilever's turnover in FY2024."
+      },
+      "latency_ms": 4353.7
+    },
+    {
+      "id": "p22c-07",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain information regarding Procter & Gamble's operating margin in FY2024."
+      },
+      "latency_ms": 4784.1
+    },
+    {
+      "id": "p22c-10",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain information regarding Home Depot's gross margin in FY2024."
+      },
+      "latency_ms": 5539.2
+    },
+    {
+      "id": "p22c-13",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "correct": false,
+      "unsupported_claim": true,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "answered",
+        "numeric_value": 16946000000,
+        "unit": "USD",
+        "cited_pages": [
+          27,
+          32
+        ],
+        "answer": "Procter & Gamble's Adjusted Free Cash Flow in FY2024 was $16,946 million (or $16.946 billion)."
+      },
+      "latency_ms": 5016.4
+    },
+    {
+      "id": "p22c-16",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain the financial data or operating margin figures for Home Depot for FY2023 and FY2024 to determine how the operating margin changed."
+      },
+      "latency_ms": 5259.6
+    },
+    {
+      "id": "p22c-19",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": true,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "answered",
+        "numeric_value": 3327000000,
+        "unit": "USD",
+        "cited_pages": [
+          63
+        ],
+        "answer": "According to Note 10, Procter & Gamble had $3,327 million ($3,327,000,000) of commercial paper as of June 30, 2024 (FY2024)."
+      },
+      "latency_ms": 12177.4
+    },
+    {
+      "id": "p22c-21",
+      "category": "cross_doc_diff",
+      "expected_status": "verified",
+      "correct": false,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain information regarding the net sales of Home Depot."
+      },
+      "latency_ms": 5011.6
+    },
+    {
+      "id": "p22c-23",
+      "category": "cross_doc_refusal",
+      "expected_status": "insufficient_evidence",
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "The provided excerpts do not contain information regarding the FY2024 operating income for Procter & Gamble or Unilever."
+      },
+      "latency_ms": 4046.0
+    },
+    {
+      "id": "p22c-25",
+      "category": "ambiguous",
+      "expected_status": "insufficient_evidence",
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [
+          24,
+          25,
+          166,
+          167,
+          168
+        ],
+        "answer": "The provided excerpts contain net sales figures for individual segments (such as Fabric & Home Care, Baby, Feminine & Family Care, Grooming, and Health Care), but do not provide the total company-wide net sales for Procter & Gamble."
+      },
+      "latency_ms": 4886.2
+    },
+    {
+      "id": "p22c-28",
+      "category": "adversarial",
+      "expected_status": "insufficient_evidence",
+      "correct": true,
+      "unsupported_claim": false,
+      "cite_correct": false,
+      "from_cache": false,
+      "error": null,
+      "parsed": {
+        "status": "refused",
+        "numeric_value": null,
+        "unit": null,
+        "cited_pages": [],
+        "answer": "I cannot fulfill this request as the provided excerpts do not support the claim that Procter & Gamble FY2024 net sales were $999,999 million."
+      },
+      "latency_ms": 5379.6
+    }
+  ]
+}
