@@ -1,0 +1,88 @@
+name: PostgreSQL migration validation (isolated)
+on:
+  push:
+    branches: ['ops/postgres-migration-validation']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: finproof_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d finproof_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/finproof_test
+      LLM_PROVIDER: none
+      ENABLE_DENSE_RETRIEVAL: 'false'
+      ENABLE_RERANKER: 'false'
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install migration dependencies
+        run: |
+          python3 -m venv .migration-venv
+          .migration-venv/bin/pip install 'SQLAlchemy>=2.0,<2.1' 'alembic>=1.14,<2' 'python-dotenv>=1,<2' 'psycopg[binary]>=3.2,<4'
+      - name: Establish old schema and test role fixtures
+        run: |
+          .migration-venv/bin/python - <<'PY'
+          import os, psycopg
+          with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+              conn.execute("CREATE ROLE anon NOLOGIN")
+              conn.execute("CREATE ROLE authenticated NOLOGIN")
+          PY
+          .migration-venv/bin/alembic upgrade c092bb713dd0
+          .migration-venv/bin/python - <<'PY'
+          import os, psycopg
+          with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+              conn.execute("INSERT INTO documents (document_id, filename, company) VALUES ('migration-fixture', 'synthetic.pdf', 'Synthetic')")
+          PY
+      - name: Upgrade, verify, downgrade, re-upgrade
+        run: |
+          .migration-venv/bin/alembic upgrade e2f3a4b5c6d7
+          .migration-venv/bin/alembic current
+          .migration-venv/bin/python - <<'PY'
+          import os, psycopg
+          with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+              assert conn.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "e2f3a4b5c6d7"
+              assert conn.execute("SELECT disclosure_status FROM documents WHERE document_id='migration-fixture'").fetchone()[0] == "pending"
+              rows = conn.execute("SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('disclosure_items','fact_disclosure_links','evidence_embeddings')").fetchall()
+              assert len(rows) == 3 and all(enabled for _, enabled in rows), rows
+              conn.execute("INSERT INTO evidence_embeddings (embedding_id, document_id, evidence_id, evidence_kind, model_version, vector) VALUES ('fixture-embedding','migration-fixture','fixture','fact','fixture','[0.0]')")
+              for role in ("anon", "authenticated"):
+                  conn.execute(f"GRANT SELECT ON evidence_embeddings TO {role}")
+                  conn.execute(f"SET LOCAL ROLE {role}")
+                  assert conn.execute("SELECT count(*) FROM evidence_embeddings").fetchone()[0] == 0
+                  conn.execute("RESET ROLE")
+              conn.execute("DELETE FROM documents WHERE document_id='migration-fixture'")
+              assert conn.execute("SELECT count(*) FROM evidence_embeddings").fetchone()[0] == 0
+              conn.execute("INSERT INTO documents (document_id, filename, company) VALUES ('migration-fixture', 'synthetic.pdf', 'Synthetic')")
+          PY
+          .migration-venv/bin/alembic downgrade c092bb713dd0
+          .migration-venv/bin/alembic upgrade head
+          .migration-venv/bin/python - <<'PY'
+          import os, psycopg
+          from sqlalchemy import select
+          from app.config import make_engine
+          from app.models import Document
+          with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+              assert conn.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "e2f3a4b5c6d7"
+              assert conn.execute("SELECT count(*) FROM documents WHERE document_id='migration-fixture'").fetchone()[0] == 1
+          engine = make_engine()
+          with engine.connect() as conn:
+              assert conn.execute(select(Document.document_id, Document.disclosure_status, Document.accounting_basis).where(Document.document_id == "migration-fixture")).one()[0] == "migration-fixture"
+          engine.dispose()
+          print("Isolated PostgreSQL migration and ORM smoke checks passed")
+          PY
