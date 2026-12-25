@@ -97,6 +97,15 @@ def locate(text: str, allow_condensed: bool = True):
                     re.IGNORECASE,
                 ):
                     return name
+                # Handle PDF glyph-kerning splits inside headings (e.g. "statem ent")
+                condensed_cand = re.sub(r"[\s\u00a0\u2000-\u200b]+", "", candidate)
+                condensed_pat = pattern.replace(" ", "")
+                if re.fullmatch(
+                    r"(?:condensed|consolidated)*(?:" + condensed_pat + r")",
+                    condensed_cand,
+                    re.IGNORECASE,
+                ):
+                    return name
     return None
 
 

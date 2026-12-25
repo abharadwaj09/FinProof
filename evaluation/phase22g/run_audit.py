@@ -735,6 +735,11 @@ def main() -> int:
         action="store_true",
         help="Skip deterministic pass and run only Config B and C",
     )
+    ap.add_argument(
+        "--out-suffix",
+        default="",
+        help="Optional suffix for output JSON filenames (e.g. _post_tuning) to preserve original artifacts",
+    )
     args = ap.parse_args()
 
     frozen = json.loads(FROZEN_PATH.read_text(encoding="utf-8"))
@@ -758,10 +763,11 @@ def main() -> int:
         det_out, adv_out = run_deterministic_audit(
             questions, adversarial, frozen, pdf_docs
         )
-        (HERE / "results_deterministic.json").write_text(
+        suffix = args.out_suffix or ""
+        (HERE / f"results_deterministic{suffix}.json").write_text(
             json.dumps(det_out, indent=2) + "\n", encoding="utf-8"
         )
-        (HERE / "results_adversarial.json").write_text(
+        (HERE / f"results_adversarial{suffix}.json").write_text(
             json.dumps(adv_out, indent=2) + "\n", encoding="utf-8"
         )
         print("DETERMINISTIC METRICS:", json.dumps(det_out["metrics"], indent=2))

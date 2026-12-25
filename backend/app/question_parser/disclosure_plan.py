@@ -7,7 +7,11 @@ from dataclasses import dataclass
 
 from app.metrics import normalize
 from app.models import DisclosureItem, Fact
-from app.narrative import requests_narrative, split_quantitative_and_narrative
+from app.narrative import (
+    legal_advice_refusal,
+    requests_narrative,
+    split_quantitative_and_narrative,
+)
 from app.question_parser.multihop import ordered_comparison_periods
 from app.question_parser.rules import YEAR
 from app.question_parser.scope import scope_problem
@@ -262,6 +266,9 @@ def plan_disclosure(
     """Plan deterministic footnote, combined statement+footnote, reconciliation, or narrative answers."""
     if not is_disclosure_question(question):
         return DisclosurePlan(mode="none")
+
+    if legal_ref := legal_advice_refusal(question):
+        return DisclosurePlan(mode="refusal", clarification=legal_ref)
 
     problem = scope_problem(question, company)
     # Note: scope_problem is bypassed ONLY for structured footnote concepts & narrative wording;

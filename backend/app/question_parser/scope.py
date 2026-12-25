@@ -9,7 +9,19 @@ from .multihop import MULTIHOP_CONCEPT
 from .rules import PHRASE, STATEMENT, YEAR
 
 _SUFFIX = re.compile(
-    r" (?:inc|incorporated|corporation|corp|limited|ltd|plc|llc|co|ag|sa|nv|se|gmbh|company)$"
+    r" (?:inc|incorporated|corporation|corp|limited|ltd|plc|llc|co|ag|sa|s a|nv|n v|se|gmbh|company)$"
+)
+_GENERIC_BRAND_PREFIX = frozenset(
+    {
+        "american",
+        "general",
+        "united",
+        "national",
+        "standard",
+        "first",
+        "global",
+        "international",
+    }
 )
 # Closed grammar: unknown modifiers cannot silently collapse to a company total.
 _LANGUAGE = frozenset(
@@ -222,6 +234,11 @@ def company_names(company):
         for v in (and_variant, and_base):
             if v:
                 names.add(v)
+    desc_base = re.sub(
+        r" (?:technology|technologies|holdings|group)$", "", base
+    ).strip()
+    if desc_base and desc_base not in _GENERIC_BRAND_PREFIX and len(desc_base) >= 4:
+        names.add(desc_base)
     if len(base.split()) > 1:
         names.add(base.replace(" ", ""))
     return names

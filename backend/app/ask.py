@@ -29,8 +29,10 @@ from .models import (
     QueryTrace,
 )
 from .narrative import (
+    LEGAL_DISCLAIMER,
     build_cross_doc_narrative_response,
     build_narrative_response,
+    legal_advice_refusal,
     requests_narrative,
 )
 from .pipeline import UploadError, session_key
@@ -1047,6 +1049,28 @@ def _handle_cross_document(
     return resp, None
 
 
+_CURRENCY_REQ_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("USD", re.compile(r"\b(?:usd|u\.?s\.?\s+dollars?|dollars?)\b", re.IGNORECASE)),
+    ("EUR", re.compile(r"\b(?:eur|euros?)\b", re.IGNORECASE)),
+    ("GBP", re.compile(r"\b(?:gbp|pounds?|sterling)\b", re.IGNORECASE)),
+    ("INR", re.compile(r"\b(?:inr|rupees?)\b", re.IGNORECASE)),
+]
+
+
+def _currency_conversion_refusal(question: str, rows: list[Fact]) -> str | None:
+    reported = {f.currency for f in rows if f.currency}
+    if not reported:
+        return None
+    norm_q = normalize(question)
+    for req_curr, pat in _CURRENCY_REQ_PATTERNS:
+        if pat.search(norm_q) and req_curr not in reported:
+            rep_label = "rupees" if reported == {"INR"} else ", ".join(sorted(reported))
+            return (
+                f"The filing reports {rep_label}. Currency conversion is unavailable."
+            )
+    return None
+
+
 @router.post("/ask", responses={409: {"model": Problem}})
 def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Response:
     start = monotonic()
@@ -1077,12 +1101,9 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         )
     )
 
-    if any(f.currency == "INR" for f in rows) and re.search(
-        r"\b(?:usd|dollars?)\b", normalize(question)
-    ):
-        inr_refusal = "The filing reports rupees. Currency conversion is unavailable."
+    if curr_refusal := _currency_conversion_refusal(question, rows):
         resp = Response(
-            answer=inr_refusal,
+            answer=curr_refusal,
             formula=None,
             operands=[],
             citations=[],
@@ -1098,14 +1119,42 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                 operation="lookup",
                 entity=None,
                 needs_clarification=False,
-                reason=inr_refusal,
+                reason=curr_refusal,
             ),
             trace_id=str(uuid4()),
-            clarification=inr_refusal,
+            clarification=curr_refusal,
             cache_hit=False,
         )
         db.commit()
         return resp
+
+    if legal_ref := legal_advice_refusal(question):
+        parsed_ref = Parsed(
+            intent="unsupported",
+            metrics=[],
+            periods=[],
+            operation="lookup",
+            entity=None,
+            needs_clarification=False,
+            reason=legal_ref,
+        )
+        return Response(
+            answer=legal_ref,
+            formula=None,
+            operands=[],
+            citations=[],
+            checks=[],
+            status="insufficient_evidence",
+            result=None,
+            error=None,
+            steps=[],
+            parsed=parsed_ref,
+            trace_id=str(uuid4()),
+            clarification=legal_ref,
+            legal_disclaimer=LEGAL_DISCLAIMER,
+            cache_hit=False,
+            document_ids=all_doc_ids,
+        )
 
     d_plan = plan_disclosure(question, doc.company, rows, disclosure_rows)
 
@@ -1333,10 +1382,8 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             plan.clarification or (match.detail if match and not match.passed else None)
         )
     )
-    if any(f.currency == "INR" for f in rows) and re.search(
-        r"\b(?:usd|dollars?)\b", normalize(quant_question)
-    ):
-        refusal = "The filing reports rupees. Currency conversion is unavailable."
+    if curr_refusal := _currency_conversion_refusal(quant_question, rows):
+        refusal = curr_refusal
     if not rows:
         refusal = "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported."
     elif not doc.company:

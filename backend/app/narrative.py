@@ -43,10 +43,40 @@ _LEGAL_REG_TRIGGER = re.compile(
     re.IGNORECASE,
 )
 _LEGAL_ADVICE_REFUSAL_RE = re.compile(
-    r"\b(?:should\s+(?:we|the company|management)|is\s+(?:it|this)\s+(?:legal|unlawful|illegal|a\s+violation)|"
-    r"legal\s+(?:advice|opinion)|will\s+(?:they|the company)\s+(?:win|lose|prevail)|predict\s+(?:the\s+)?outcome)\b",
+    r"\b(?:"
+    r"(?:should|ought\s+to)\s+(?:[a-z0-9&.,' -]{1,50}?)\s+(?:settle|sue|appeal|litigate|contest|fight|file\s+suit)|"
+    r"what\s+should\s+(?:[a-z0-9&.,' -]{1,50}?)\s+do\s+about\b|"
+    r"would\s+it\s+be\s+(?:wise|advisable|prudent|better)\s+(?:for\s+(?:[a-z0-9&.,' -]{1,50}?)\s+)?to\s+"
+    r"(?:settle|sue|appeal|litigate|contest|fight|file\s+suit)|"
+    r"(?:recommend\w*|advise)\s+(?:on\s+|to\s+)?(?:settling|settle|litigating|litigate|suing|sue|appeal\w*)|"
+    r"is\s+(?:it|this|that)\s+(?:legal|unlawful|illegal|a\s+violation)|"
+    r"legal\s+(?:advice|opinion|exposure|interpretation)|"
+    r"interpret\s+whether\b|"
+    r"(?:will|would|could)\s+(?:[a-z0-9&.,' -]{1,50}?)\s+(?:win|lose|prevail|settle)|"
+    r"(?:likely|chances|likelihood|probability)\s+(?:to|of)\s+(?:win\w*|los\w*|prevail\w*|settl\w*)|"
+    r"predict\s+(?:the\s+)?(?:outcome|verdict|ruling)|"
+    r"have\s+a\s+(?:strong|weak|good|winning)\s+(?:legal\s+)?case|"
+    r"who\s+will\s+win"
+    r")\b",
     re.IGNORECASE,
 )
+_LEGAL_CONTEXT_RE = re.compile(
+    r"\b(?:litigation|lawsuit\w*|dispute\w*|appeal\w*|court|verdict|ruling|suit|"
+    r"sue|suing|settle\w*|legal|class\s+action|antitrust|patent|regulatory|proceedings?)\b",
+    re.IGNORECASE,
+)
+
+
+def legal_advice_refusal(question: str) -> str | None:
+    """Centralized guard refusing legal advice, settlement recommendations, and outcome predictions."""
+    if _LEGAL_ADVICE_REFUSAL_RE.search(question) and _LEGAL_CONTEXT_RE.search(question):
+        return (
+            "I cannot provide legal advice, settlement recommendations, or predictions of "
+            "litigation outcomes. Ask about disclosed legal proceedings or reported risks."
+        )
+    return None
+
+
 LEGAL_DISCLAIMER = "Grounded regulatory/legal disclosure excerpt only; not legal interpretation or legal advice."
 
 _COMBINED_SPLIT = re.compile(

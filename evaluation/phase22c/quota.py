@@ -99,7 +99,14 @@ class QuotaManager:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        for attempt in range(5):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
 
     @contextmanager
     def _cross_process_lock(self):
@@ -186,6 +193,22 @@ class QuotaManager:
                 return
             time.sleep(wait)
 
+    def _record_ledger_outcome(
+        self, *, failed: int = 0, succeeded: int = 0, tin: int = 0, tout: int = 0
+    ) -> None:
+        with self._cross_process_lock():
+            self._ledger = self._load_json(self.ledger_path, {})
+            entry = self._today_entry()
+            if failed:
+                entry["failed"] = int(entry.get("failed", 0)) + failed
+            if succeeded:
+                entry["succeeded"] = int(entry.get("succeeded", 0)) + succeeded
+            if tin:
+                entry["tokens_in"] = int(entry.get("tokens_in", 0)) + tin
+            if tout:
+                entry["tokens_out"] = int(entry.get("tokens_out", 0)) + tout
+            self._save_json(self.ledger_path, self._ledger)
+
     def gemini_generate(
         self,
         *,
@@ -251,8 +274,7 @@ class QuotaManager:
                 except httpx.HTTPError as exc:
                     last_exc = exc
                     self.run_failed += 1
-                    entry["failed"] = int(entry.get("failed", 0)) + 1
-                    self._save_json(self.ledger_path, self._ledger)
+                    self._record_ledger_outcome(failed=1)
                     if attempt < 2:
                         time.sleep(min(15.0, (2.0**attempt) + random.uniform(0.2, 0.8)))
                         continue
@@ -261,15 +283,13 @@ class QuotaManager:
                 if resp.status_code == 404:
                     self._unavailable_models.add(model)
                     self.run_failed += 1
-                    entry["failed"] = int(entry.get("failed", 0)) + 1
-                    self._save_json(self.ledger_path, self._ledger)
+                    self._record_ledger_outcome(failed=1)
                     raise ModelUnavailableError(f"HTTP 404 for {model}")
 
                 if resp.status_code == 429:
                     self.rate_limit_errors += 1
                     self.run_failed += 1
-                    entry["failed"] = int(entry.get("failed", 0)) + 1
-                    self._save_json(self.ledger_path, self._ledger)
+                    self._record_ledger_outcome(failed=1)
                     if attempt < 2:
                         ra = resp.headers.get("Retry-After", "")
                         try:
@@ -284,8 +304,7 @@ class QuotaManager:
 
                 if resp.status_code >= 400:
                     self.run_failed += 1
-                    entry["failed"] = int(entry.get("failed", 0)) + 1
-                    self._save_json(self.ledger_path, self._ledger)
+                    self._record_ledger_outcome(failed=1)
                     resp.raise_for_status()
 
                 data = resp.json()
@@ -303,10 +322,7 @@ class QuotaManager:
                 self.run_succeeded += 1
                 self.run_tokens_in += tin
                 self.run_tokens_out += tout
-                entry["succeeded"] = int(entry.get("succeeded", 0)) + 1
-                entry["tokens_in"] = int(entry.get("tokens_in", 0)) + tin
-                entry["tokens_out"] = int(entry.get("tokens_out", 0)) + tout
-                self._save_json(self.ledger_path, self._ledger)
+                self._record_ledger_outcome(succeeded=1, tin=tin, tout=tout)
 
                 if use_cache:
                     self._cache[ck] = data
