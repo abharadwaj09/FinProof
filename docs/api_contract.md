@@ -521,3 +521,33 @@ A failed worker or a timeout after 120 seconds returns 503. The lock
 and cooldown apply per API process. Use a shared limiter before deploying
 multiple workers. Running requires a Git checkout with a writable
 evaluation/results directory and the backend Python environment.
+
+## Research and account history
+
+Use the same session header as for documents. In optional account mode
+send an Authorization bearer access token. The server derives the owner
+from the verified issuer and subject and replaces any client session ID.
+
+`POST /research` accepts one or two selections from the facts endpoint.
+The optional query searches the filing text (maximum 180 characters).
+
+```json
+{"selections":[{"document_id":"document-id","fact_id":"fact-id"}],"query":"contingencies"}
+```
+
+The response contains `reports` in selection order, `difference` (first
+minus second in base units, otherwise null) and `caution` (reason for
+withholding the difference, otherwise null). Each report contains
+company, filename, cell, notes, passages, steps, restated and year_end.
+Passages have zero-based pdf_page_index and text. Notes extend the
+footnote schema with optional breakdown entries containing path and
+raw_text. Steps include label, answer, inputs and citations. See the
+generated Findings schema for all fields. An inaccessible filing or
+unknown cell returns 404. A pending or unverifiable cell returns 409.
+The rate limit is 30 requests per minute per IP.
+
+`GET /documents/{document_id}/history` returns up to 50 saved question,
+answer and saved (UTC timestamp) records, newest first. Only account
+owners have saved answer snapshots. The shared demo returns `[]`.
+An inaccessible document returns 404. Saved sentences describe prior
+answers and do not trigger fresh verification.

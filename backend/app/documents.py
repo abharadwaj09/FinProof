@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from . import jobs
 from .models import Document, Fact, FactRelation, QueryTrace
 from .pipeline import UploadError, process, register, session_key
 from .seed import DIGEST, published
@@ -127,7 +128,8 @@ def upload(
     doc = register(
         engine, session_id, file.file, file.filename or "report.pdf", company
     )
-    tasks.add_task(process, engine, doc.document_id)
+    if not jobs.enabled():
+        tasks.add_task(process, engine, doc.document_id)
     return doc
 
 

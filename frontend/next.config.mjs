@@ -12,6 +12,7 @@ if (
 export default {
   async headers() {
     const origin = new URL(api || "http://127.0.0.1:8000").origin;
+    const issuer = process.env.NEXT_PUBLIC_OIDC_ISSUER;
     const dev = process.env.NODE_ENV === "development";
     const policy = [
       "default-src 'self'",
@@ -23,7 +24,10 @@ export default {
       "worker-src 'self' blob:",
       "style-src 'self' 'unsafe-inline'",
       "script-src 'self' 'unsafe-inline'" + (dev ? " 'unsafe-eval'" : ""),
-      "connect-src 'self' " + origin + (dev ? " ws: wss:" : ""),
+      "connect-src 'self' " +
+        origin +
+        (issuer ? " " + new URL(issuer).origin : "") +
+        (dev ? " ws: wss:" : ""),
     ].join("; ");
     return [
       {

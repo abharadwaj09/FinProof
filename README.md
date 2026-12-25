@@ -13,6 +13,11 @@ adapters have been tested with mocks.
 
 ## Filing support and limits
 
+See [Research and operational limits](docs/research.md) for the disclosure
+viewer, comparison rules, FinQA retrieval audit and local OCR conversion.
+[Optional services](docs/deployment.md#optional-services) cover accounts,
+saved answers, recoverable processing, shared limits and health checks.
+
 Upload a complete annual report with selectable text. Scanned and
 image-only PDFs are unsupported. A searchable PDF can still have
 unreadable tables. If no statement figures were indexed, try a different
@@ -170,6 +175,9 @@ for status polling, downloads and deletion.
 | Filing analysis | Upload a selectable-text report in Library, then open Ask or Statements. | [Extraction](docs/extraction.md) and [filing support](#filing-support-and-limits) |
 | Reproducible calculation | In Ask, select **Show Python calculation** under an answered question. | The display uses fixed Decimal templates, the cited operands in order and their scales. The server runs the [calculation engine](docs/data_contract.md). It never runs the displayed Python. |
 | Source inspection | Select an operand to open its highlighted cell, then open a footnote in Evidence. | [Limited footnote links](docs/footnotes-audit.md) resolved 91 of 92 detected references across four filings. Ten inspected links matched. Note-only questions remain unsupported. |
+| Linked disclosures and calculations | In Library, select **Inspect disclosures and compare reports**. | [Research](docs/research.md) reconciles supported note totals and shows a verified revenue-to-margin calculation when compatible inputs exist. |
+| Cross-document analysis | Compare selected cells, inspect sources and export JSON. | Differences require compatible periods, scope, currency and accounting metadata. |
+| Text retrieval | Search filing text alongside figures. | FinQA development retrieval found complete evidence for 620 of 883 questions in the top five. [Method and misses](docs/research.md#finqa-development-retrieval). Answer accuracy remains unmeasured. |
 | Citation precision | Open Benchmark Lab and select a recorded Apple question set. | Matching printed-page citations divided by all returned page citations for answers without errors. Repeated pages count per operand. Refusals are excluded. No citations yields n/a. |
 | Cell precision | Benchmark Lab, recorded runs and multi-company replay | Correct numerical answers only. Lookup cells checked directly. Calculation operand cells verified and result recomputed. |
 
