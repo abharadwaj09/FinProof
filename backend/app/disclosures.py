@@ -26,11 +26,30 @@ _TOC_RE = re.compile(r"\btable of contents\b", re.IGNORECASE)
 _MDA_START = re.compile(
     r"(?im)^\s*(?:item\s+7\.?\s+management[’']?s discussion|management[’']?s discussion and analysis)"
 )
+_LEGAL_REG_START = re.compile(
+    r"(?im)^\s*(?:item\s+3\.?\s+legal proceedings|item\s+1c\.?\s+cybersecurity|"
+    r"item\s+1a\.?\s+risk factors|legal proceedings\b|regulatory (?:matters|capital|compliance|proceedings)\b)"
+)
 _ITEM8_START = re.compile(
     r"(?im)^\s*(?:item\s+8\.?\s+financial statements|consolidated financial statements\b)"
 )
 _NOTES_END = re.compile(
     r"(?im)^\s*(?:item\s+9[A-Za-z]?\.|part\s+(?:iii|iv)\b|signatures\b|exhibit\s+\d)"
+)
+_SECTION_ID_RE = re.compile(
+    r"\b(?:Item\s+\d+[A-Za-z]?|Note\s+\d+(?:\.\d+)?|Rule\s+\d+[a-z0-9-]*|"
+    r"Section\s+\d+(?:\([a-z0-9]+\))*|ASC\s+\d{3}(?:-\d+)?|Regulation\s+S-[KX]|Basel\s+III)\b",
+    re.IGNORECASE,
+)
+_LEGAL_QUALIFIER_RE = re.compile(
+    r"\b(?:except(?:\s+(?:for|as|to\s+the\s+extent))?|subject\s+to|unless|provided\s+that|"
+    r"excluding|without\s+admitting|no\s+assurance|may\s+not|could\s+result)\b",
+    re.IGNORECASE,
+)
+_RESTATEMENT_TEXT_RE = re.compile(
+    r"\b(?:restated|restatement|as\s+previously\s+reported|originally\s+reported|"
+    r"reclassified|reclassification|revision\s+of\s+prior)\b",
+    re.IGNORECASE,
 )
 _NOTES_SECTION = re.compile(
     r"(?im)^\s*(?:\d+\.\s+)?notes to (?:the )?(?:consolidated )?financial statements\b"
@@ -85,6 +104,8 @@ _METRIC_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bincome taxes payable\b"), "income_taxes_payable"),
     (re.compile(r"\btotal term debt principal\b"), "term_debt_principal"),
     (re.compile(r"\btotal term debt\b"), "total_term_debt"),
+    (re.compile(r"\bcet1\b|\bcommon equity tier\s*1\b"), "common_equity_tier_1_ratio"),
+    (re.compile(r"\blegal\s+(?:accrual|reserve|settlement|loss)\b"), "legal_accruals"),
     (re.compile(r"\bin current and deposit accounts\b"), "bank_cash_balances"),
     (re.compile(r"\bu\.?s\.?\s*federal\b"), "current_taxes_federal"),
     (re.compile(r"\bu\.?s\.?\s*state and local\b"), "current_taxes_state"),
@@ -144,6 +165,8 @@ def _segment_pages(pages: list[str], statement_pages: set[int]) -> dict[int, str
             sections[idx] = "financial_statements"
             cur = "financial_statements"
             continue
+        elif _LEGAL_REG_START.search(head):
+            cur = "legal_regulatory"
         elif _MDA_START.search(head) and idx > 3:
             cur = "mda"
         elif (
@@ -153,7 +176,9 @@ def _segment_pages(pages: list[str], statement_pages: set[int]) -> dict[int, str
         ):
             cur = "notes"
             notes_seen = True
-        elif _ITEM8_START.search(head) and idx > 5 and cur == "mda":
+        elif (
+            _ITEM8_START.search(head) and idx > 5 and cur in {"mda", "legal_regulatory"}
+        ):
             cur = "financial_statements"
         elif (
             cur == "financial_statements"
@@ -168,6 +193,11 @@ def _segment_pages(pages: list[str], statement_pages: set[int]) -> dict[int, str
             if re.search(r"(?im)^\s*(?:note\s+\d|notes to)", text):
                 cur = "notes"
                 notes_seen = True
+            elif re.search(
+                r"(?im)\b(?:item\s+3|legal proceedings|regulatory (?:capital|compliance|matters))\b",
+                text,
+            ):
+                cur = "legal_regulatory"
             elif re.search(r"(?im)\bmanagement[’']?s discussion\b|\bmd&a\b", text):
                 cur = "mda"
         # Scan any heading inside top 12 lines in case statements ended mid-page
@@ -260,6 +290,36 @@ def _make_item_id(doc_id: str, *parts: object) -> str:
     return "d_" + str(uuid5(NAMESPACE_URL, identity))
 
 
+def _col_superheader(
+    bands: list[list[tuple]], b_idx: int, cx: float, tol: float = 55.0
+) -> tuple[str | None, str | None]:
+    """Read merged/multi-level column superheader words directly above column center cx."""
+    base_y = bands[b_idx][0][1]
+    parts: list[str] = []
+    for back in range(1, 3):
+        if b_idx - back < 0:
+            break
+        up = bands[b_idx - back]
+        if base_y - up[0][1] > 34:
+            break
+        hits = [w[4] for w in up if abs((w[0] + w[2]) / 2 - cx) <= tol]
+        if hits:
+            parts.insert(0, " ".join(hits))
+    super_txt = " ".join(parts).strip() or None
+    low = (super_txt or "").lower()
+    rstat: str | None = None
+    if re.search(
+        r"\b(?:as\s+previously\s+reported|previously\s+reported|as\s+originally\s+reported|original)\b",
+        low,
+    ):
+        rstat = "original"
+    elif re.search(r"\b(?:adjustments?|reclassif(?:ications?)?)\b", low):
+        rstat = "adjustment"
+    elif re.search(r"\b(?:as\s+)?(?:restated|revised)\b", low):
+        rstat = "restated"
+    return super_txt, rstat
+
+
 def _extract_note_tables(
     page,
     doc: Document,
@@ -271,10 +331,11 @@ def _extract_note_tables(
     default_currency: str,
     default_scale: int,
     default_scope: str,
-) -> list[DisclosureItem]:
+    prev_table_state: dict | None = None,
+) -> tuple[list[DisclosureItem], dict | None]:
     words = page.get_text("words", sort=True)
     if not words:
-        return []
+        return [], None
     bands = _group_bands(words)
     items: list[DisclosureItem] = []
 
@@ -302,8 +363,10 @@ def _extract_note_tables(
             return f"{prefix} {local}".strip()[-320:]
         return local[-320:]
 
-    # 1. Detect multi-year column headers (e.g., "2026 2025 2024" or "2025 2026 2027 2028 2029 After 2029")
-    header_indices: list[tuple[int, list[tuple[float, str, bool]]]] = []
+    # 1. Detect multi-year and multi-level column headers
+    header_indices: list[
+        tuple[int, list[tuple[float, str, bool, str | None, str | None]]]
+    ] = []
     for b_idx, band in enumerate(bands):
         txt = _band_text(band)
         year_words = [
@@ -322,8 +385,7 @@ def _extract_note_tables(
             ]
             if len(nxt_years) == 1 and abs(bands[b_idx + 1][0][1] - band[0][1]) <= 14:
                 year_words = sorted([year_words[0], nxt_years[0]], key=lambda w: w[0])
-        # Exclude prose sentences containing years ("as of September 26, 2026 and ...")
-        # Exclude data rows containing currency/rates or date ranges like "2026 - 2062"
+        # Exclude prose sentences containing years or date ranges
         if any(w[4].endswith("%") or w[4] in {"$", "₹"} for w in band) or re.search(
             r"20\d\d\s*[–—-]\s*20\d\d", txt
         ):
@@ -336,7 +398,7 @@ def _extract_note_tables(
             )
             and len(band) > 6
             and not re.search(
-                r"\b(?:year ended|years ended|as at|commencing in)\b",
+                r"\b(?:year ended|years ended|as at|commencing in|restated|previously reported)\b",
                 txt,
                 re.IGNORECASE,
             )
@@ -344,13 +406,21 @@ def _extract_note_tables(
             continue
         _n_num, n_title, _ = note_for_y(band[0][1], band[0][0])
         cap_hdr = " ".join(_band_text(b) for b in bands[max(0, b_idx - 3) : b_idx + 1])
-        cols: list[tuple[float, str, bool]] = []
-        seen_years: set[str] = set()
+        year_counts: dict[str, int] = defaultdict(int)
         for w in year_words:
+            year_counts[w[4][-4:]] += 1
+        cols: list[tuple[float, str, bool, str | None, str | None]] = []
+        seen_cols: set[tuple[str, str | None, str | None]] = set()
+        for w in sorted(year_words, key=lambda x: x[0]):
             yr = w[4][-4:]
-            if yr in seen_years:
+            cx = (w[0] + w[2]) / 2
+            super_hdr, rstat = _col_superheader(bands, b_idx, cx)
+            if year_counts[yr] > 1 and not (rstat or super_hdr):
                 continue
-            seen_years.add(yr)
+            col_key = (yr, rstat, super_hdr if year_counts[yr] > 1 else None)
+            if col_key in seen_cols:
+                continue
+            seen_cols.add(col_key)
             is_future = bool(
                 (
                     (
@@ -361,21 +431,20 @@ def _extract_note_tables(
                 )
                 and yr >= "2025"
                 and len(year_words) >= 4
+                and rstat is None
             )
             period_label = yr if is_future else f"FY{yr}"
-            cols.append(((w[0] + w[2]) / 2, period_label, is_future))
-        # Check optional "After YYYY" / "Thereafter" rightmost column in horizontal maturity tables
+            cols.append((cx, period_label, is_future, super_hdr, rstat))
         for w in band:
             if re.fullmatch(r"thereafter|after", w[4], re.IGNORECASE):
-                cols.append(((w[0] + w[2]) / 2, "Thereafter", True))
+                cols.append(((w[0] + w[2]) / 2, "Thereafter", True, None, None))
         if len(cols) >= 2:
             cols.sort(key=lambda c: c[0])
-            # Snap year column centers to matching "Amount" subheaders when multiple subcolumns sit under each year
             if b_idx + 1 < len(bands):
                 amt_words = [w for w in bands[b_idx + 1] if w[4].lower() == "amount"]
                 if len(amt_words) == len(cols):
                     cols = [
-                        ((aw[0] + aw[2]) / 2, c[1], c[2])
+                        ((aw[0] + aw[2]) / 2, c[1], c[2], c[3], c[4])
                         for aw, c in zip(
                             sorted(amt_words, key=lambda w: w[0]), cols, strict=True
                         )
@@ -383,37 +452,38 @@ def _extract_note_tables(
             header_indices.append((b_idx, cols))
 
     used_word_keys: set[tuple[float, float, str]] = set()
-    table_seq = 0
-    for h_idx, (band_i, cols) in enumerate(header_indices):
-        next_band_limit = (
-            header_indices[h_idx + 1][0]
-            if h_idx + 1 < len(header_indices)
-            else len(bands)
-        )
-        y_header = bands[band_i][0][1]
-        note_number, note_title, caption_hint = note_for_y(
-            y_header, bands[band_i][0][0]
-        )
-        cap = nearby_caption(y_header, caption_hint)
-        curr, tbl_scale = _detect_scale_currency(cap, default_currency, default_scale)
+    last_table_state: dict | None = None
+
+    def _emit_table_rows(
+        row_start: int,
+        row_end: int,
+        cols: list[tuple[float, str, bool, str | None, str | None]],
+        table_id: str,
+        note_number: str | None,
+        note_title: str | None,
+        cap: str,
+        curr: str,
+        tbl_scale: int,
+        sub_title: str | None,
+        *,
+        continued_from_page: int | None = None,
+    ) -> int:
         centers = [c[0] for c in cols]
         radius = 0.48 * min(
             (b - a for a, b in itertools.pairwise(centers)), default=page.rect.width / 8
         )
         first_col_left = min(centers) - radius
-        sub_title = sub_for_y(y_header)
-        table_id = f"note:{note_number or section}:{idx}:{table_seq}"
-        table_seq += 1
-
         row_count = 0
-        row_ctx = cap + " " + (sub_title or "")
-        for row_bi in range(band_i + 1, next_band_limit):
+        cur_sub = sub_title
+        row_ctx = cap + " " + (cur_sub or "")
+        row_stack: list[tuple[float, str]] = []
+        for row_bi in range(row_start, row_end):
             band = bands[row_bi]
-            # Track sub-sections inside multi-section tables (e.g. Microsoft Note 11 Current Taxes vs Deferred Taxes)
             txt_band = _band_text(band).strip()
             if txt_band.lower() in {"current taxes", "deferred taxes"}:
-                sub_title = txt_band
+                cur_sub = txt_band
                 row_ctx = cap + " " + txt_band
+                row_stack.clear()
                 continue
             if (
                 len(band) > 16
@@ -426,11 +496,27 @@ def _extract_note_tables(
                 if (w[0] + w[2]) / 2 < first_col_left and w[4] not in {"$", "₹", "USD"}
             ]
             label = " ".join(w[4] for w in label_words).strip()
+            has_nums = any(
+                (w[0] + w[2]) / 2 >= first_col_left and parse_value(w[4]) is not None
+                for w in band
+            )
+            if label and not has_nums:
+                lx = label_words[0][0] if label_words else 0.0
+                while row_stack and row_stack[-1][0] >= lx - 3.0:
+                    row_stack.pop()
+                row_stack.append((lx, label.rstrip(":")))
+                continue
             is_horiz_maturity = not label and all(c[2] for c in cols)
             if is_horiz_maturity:
                 label = "Maturity principal"
             if not label:
                 continue
+            lx = label_words[0][0] if label_words else 0.0
+            active_parents = [
+                nm for px, nm in row_stack if px < lx - 3.0 or nm != label
+            ]
+            row_path = " > ".join([*active_parents, label]) if active_parents else label
+            parent_row = active_parents[-1] if active_parents else None
             row_count += 1
             for w in band:
                 cx = (w[0] + w[2]) / 2
@@ -446,7 +532,7 @@ def _extract_note_tables(
                 matched = [c for c in cols if abs(c[0] - cx) <= radius]
                 if len(matched) != 1:
                     continue
-                _, period_col, is_maturity = matched[0]
+                _, period_col, is_maturity, super_hdr, rstat = matched[0]
                 key_tok = (round(w[0], 1), round(w[1], 1), w[4])
                 if key_tok in used_word_keys:
                     continue
@@ -457,11 +543,40 @@ def _extract_note_tables(
                 mkey = (
                     f"debt_maturity_{period_col.lower()}"
                     if is_maturity
-                    else _metric_key_for_row(label, sub_title, row_ctx)
+                    else _metric_key_for_row(label, cur_sub, row_ctx)
                 )
-                did = _make_item_id(
-                    doc.document_id, table_id, row_count, period_col, raw_clean
+                col_tag = (
+                    f"{period_col} ({rstat})"
+                    if rstat
+                    else (
+                        f"{period_col} ({super_hdr})"
+                        if super_hdr and continued_from_page is None and rstat
+                        else period_col
+                    )
                 )
+                id_parts: tuple[object, ...] = (
+                    (table_id, idx, row_count, col_tag, raw_clean)
+                    if continued_from_page is not None
+                    else (
+                        (table_id, row_count, col_tag, raw_clean)
+                        if rstat
+                        else (table_id, row_count, period_col, raw_clean)
+                    )
+                )
+                did = _make_item_id(doc.document_id, *id_parts)
+                quals: dict = {
+                    "caption": cap[-320:],
+                    "is_maturity": is_maturity,
+                }
+                if row_path != label:
+                    quals["row_path"] = row_path
+                    quals["parent_row"] = parent_row
+                if super_hdr:
+                    quals["column_superheader"] = super_hdr
+                if rstat:
+                    quals["restatement_status"] = rstat
+                if continued_from_page is not None:
+                    quals["continued_from_page"] = continued_from_page
                 items.append(
                     DisclosureItem(
                         disclosure_id=did,
@@ -470,10 +585,10 @@ def _extract_note_tables(
                         source_section=section,
                         note_number=note_number,
                         note_title=note_title,
-                        subsection_title=sub_title,
+                        subsection_title=cur_sub,
                         table_id=table_id,
                         row_label=label,
-                        col_label=period_col,
+                        col_label=col_tag if rstat else period_col,
                         metric_key=mkey,
                         text=w[4],
                         numeric_value=val,
@@ -482,10 +597,7 @@ def _extract_note_tables(
                         scale=cell_scale,
                         period=period_col,
                         scope=default_scope,
-                        qualifiers={
-                            "caption": cap[-320:],
-                            "is_maturity": is_maturity,
-                        },
+                        qualifiers=quals,
                         pdf_page_index=idx,
                         printed_page_number=printed,
                         bbox=box,
@@ -493,6 +605,89 @@ def _extract_note_tables(
                         extraction_confidence=0.95,
                     )
                 )
+        return row_count
+
+    # 1b. Handle multi-page continuation rows before the first header on this page
+    if prev_table_state is not None:
+        first_hdr = header_indices[0][0] if header_indices else len(bands)
+        top_n_num, _, _ = note_for_y(bands[0][0][1], bands[0][0][0])
+        if (
+            prev_table_state["note_number"]
+            and top_n_num == prev_table_state["note_number"]
+        ):
+            cont_cols = prev_table_state["cols"]
+            centers = [c[0] for c in cont_cols]
+            radius = 0.48 * min(
+                (b - a for a, b in itertools.pairwise(centers)),
+                default=page.rect.width / 8,
+            )
+            first_left = min(centers) - radius
+            aligned_hits = 0
+            for b in bands[:first_hdr]:
+                if any(
+                    (w[0] + w[2]) / 2 >= first_left and parse_value(w[4]) is not None
+                    for w in b
+                ):
+                    aligned_hits += 1
+            if aligned_hits >= 1:
+                rc = _emit_table_rows(
+                    0,
+                    first_hdr,
+                    cont_cols,
+                    prev_table_state["table_id"],
+                    prev_table_state["note_number"],
+                    prev_table_state["note_title"],
+                    prev_table_state["caption"],
+                    prev_table_state["currency"],
+                    prev_table_state["scale"],
+                    prev_table_state["sub_title"],
+                    continued_from_page=prev_table_state["page"],
+                )
+                if rc > 0 and not header_indices:
+                    last_table_state = {**prev_table_state}
+
+    for h_idx, (band_i, cols) in enumerate(header_indices):
+        next_band_limit = (
+            header_indices[h_idx + 1][0]
+            if h_idx + 1 < len(header_indices)
+            else len(bands)
+        )
+        y_header = bands[band_i][0][1]
+        note_number, note_title, caption_hint = note_for_y(
+            y_header, bands[band_i][0][0]
+        )
+        cap = nearby_caption(y_header, caption_hint)
+        curr, tbl_scale = _detect_scale_currency(cap, default_currency, default_scale)
+        sub_title = sub_for_y(y_header)
+        table_id = f"note:{note_number or section}:{idx}:{h_idx}"
+        rc = _emit_table_rows(
+            band_i + 1,
+            next_band_limit,
+            cols,
+            table_id,
+            note_number,
+            note_title,
+            cap,
+            curr,
+            tbl_scale,
+            sub_title,
+        )
+        if (
+            rc > 0
+            and h_idx == len(header_indices) - 1
+            and next_band_limit == len(bands)
+        ):
+            last_table_state = {
+                "cols": cols,
+                "table_id": table_id,
+                "note_number": note_number,
+                "note_title": note_title,
+                "caption": cap,
+                "currency": curr,
+                "scale": tbl_scale,
+                "sub_title": sub_title,
+                "page": idx,
+            }
 
     # 2. Extract 2-column vertical maturity schedules (e.g. Apple Note 10: "2027 $ 9,991")
     mat_bands = [
@@ -571,7 +766,7 @@ def _extract_note_tables(
                 )
             )
 
-    return items
+    return items, last_table_state
 
 
 def _extract_narratives(
@@ -628,15 +823,43 @@ def _extract_narratives(
         ) or (len(toks) > 0 and num_toks / len(toks) > 0.3):
             continue
         note_number, note_title, _ = note_for_y(y0, x0)
+        section_ids = sorted(
+            {m for m in _SECTION_ID_RE.findall(text)}, key=len, reverse=True
+        )[:4]
+        legal_quals = sorted({m.lower() for m in _LEGAL_QUALIFIER_RE.findall(text)})[:6]
+        is_restate = bool(_RESTATEMENT_TEXT_RE.search(text))
+        is_legal = bool(
+            section == "legal_regulatory"
+            or re.search(
+                r"\b(?:legal proceedings|litigation|lawsuit|consent decree|regulatory|"
+                r"contingencies|compliance|antitrust|penalty|cet1|tier\s*1|cybersecurity)\b",
+                (note_title or "") + " " + (cur_sub or "") + " " + text[:400],
+                re.IGNORECASE,
+            )
+        )
         etype = (
             "mda_narrative"
             if section == "mda"
+            else "legal_regulatory_narrative"
+            if is_legal
+            else "restatement_narrative"
+            if is_restate
             else "policy_narrative"
             if note_number == "1" or section == "accounting_policies"
             else "footnote_narrative"
         )
         yrs = re.findall(r"\b(20\d\d)\b", text)
         period = f"FY{max(yrs)}" if yrs else None
+        quals: dict | None = None
+        if section_ids or legal_quals or is_restate:
+            quals = {}
+            if section_ids:
+                quals["section_id"] = section_ids[0]
+                quals["section_ids"] = section_ids
+            if legal_quals:
+                quals["legal_qualifiers"] = legal_quals
+            if is_restate:
+                quals["restatement_disclosure"] = True
         did = _make_item_id(doc.document_id, "nar", idx, b_idx, text[:48])
         items.append(
             DisclosureItem(
@@ -658,7 +881,7 @@ def _extract_narratives(
                 scale=None,
                 period=period,
                 scope=default_scope,
-                qualifiers=None,
+                qualifiers=quals,
                 pdf_page_index=idx,
                 printed_page_number=printed,
                 bbox=[round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)],
@@ -806,7 +1029,7 @@ class FootnoteFactProxy:
         self.period_type = "annual"
         self.scope = item.scope or "consolidated"
         self.reporting_basis = reporting_basis or "unspecified"
-        self.restated = False
+        self.restated = (item.qualifiers or {}).get("restatement_status") == "restated"
         self.pdf_page_index = item.pdf_page_index
         self.printed_page_number = item.printed_page_number
         self.table_id = item.table_id
@@ -875,16 +1098,18 @@ def index_disclosures(
     cur_note_title: str | None = None
     cur_note_start_page: int | None = None
     cur_note_caption_hint = ""
+    prev_table_state: dict | None = None
 
     for idx, text in enumerate(pages):
         section = page_sections.get(idx, "skip")
-        if section not in {"mda", "notes", "accounting_policies"}:
+        if section not in {"mda", "notes", "accounting_policies", "legal_regulatory"}:
+            prev_table_state = None
             continue
         page = pdf[idx]
         printed = _printed_page(text)
         # Update active note heading if found on this page (supports multi-page note continuations).
         blocks = page.get_text("blocks", sort=True)
-        in_notes = section in {"notes", "accounting_policies"}
+        in_notes = section in {"notes", "accounting_policies", "legal_regulatory"}
         page_note_markers: list[tuple[float, float, str, str]] = []
         for blk in blocks:
             for line in blk[4].splitlines():
@@ -1012,8 +1237,8 @@ def index_disclosures(
         )
         all_items.extend(nar_items)
 
-        if section in {"notes", "accounting_policies"}:
-            tbl_items = _extract_note_tables(
+        if section in {"notes", "accounting_policies", "legal_regulatory"}:
+            tbl_items, prev_table_state = _extract_note_tables(
                 page,
                 doc,
                 idx,
@@ -1024,8 +1249,11 @@ def index_disclosures(
                 default_currency,
                 default_scale,
                 default_scope,
+                prev_table_state=prev_table_state,
             )
             all_items.extend(tbl_items)
+        else:
+            prev_table_state = None
 
     # Deduplicate by disclosure_id defensively
     seen_ids: set[str] = set()

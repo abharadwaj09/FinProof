@@ -3,6 +3,7 @@
 import re
 import unicodedata
 from collections import OrderedDict
+from collections.abc import Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from hashlib import sha256
@@ -231,7 +232,7 @@ def lookup(fact):
             }[value.result_type],
             semantic_kind={
                 "currency": "monetary",
-                "percent": "percent",
+                "percent": "percentage",
                 "ratio": "ratio",
                 "number": "number",
             }[value.result_type],
@@ -541,6 +542,81 @@ def _cross_doc_sentence(c_plan, data: dict) -> str:
     return base
 
 
+def _attach_restatement_evidence(
+    data: dict,
+    docs: Sequence[Document] | Document,
+    disclosures_by_doc: dict[str, list[DisclosureItem]],
+    disclosure_ids: tuple[str, ...],
+    question: str,
+) -> None:
+    if not disclosure_ids or data.get("status") == "insufficient_evidence":
+        return
+    from app.narrative import (
+        NarrativeClaim,
+        _pick_grounded_excerpt,
+        verify_narrative_claims,
+    )
+
+    doc_list = [docs] if isinstance(docs, Document) else list(docs)
+    doc_map = {d.document_id: d for d in doc_list}
+    for r_idx, r_did in enumerate(disclosure_ids, start=1):
+        it = next(
+            (
+                x
+                for dlist in disclosures_by_doc.values()
+                for x in dlist
+                if x.disclosure_id == r_did
+            ),
+            None,
+        )
+        if it is None or it.document_id not in doc_map:
+            continue
+        r_doc = doc_map[it.document_id]
+        quote, _ = _pick_grounded_excerpt(it, question)
+        claim = verify_narrative_claims(
+            [
+                NarrativeClaim(
+                    claim_id=f"rest_{r_idx}",
+                    document_id=r_doc.document_id,
+                    company=r_doc.company,
+                    claim_type="restatement",
+                    text=f'{r_doc.company} ({it.note_title or it.subsection_title or "Restatement disclosure"}): "{quote}"',
+                    quote=quote,
+                    source_section=it.source_section,
+                    note_number=it.note_number,
+                    note_title=it.note_title,
+                    subsection_title=it.subsection_title,
+                    section_id=(it.qualifiers or {}).get("section_id"),
+                    disclosure_id=it.disclosure_id,
+                    pdf_page_index=it.pdf_page_index,
+                    printed_page_number=it.printed_page_number,
+                    bbox=it.bbox,
+                    verified=False,
+                )
+            ],
+            r_doc,
+            pdf_source(r_doc.document_id),
+        )
+        if claim and claim[0].verified:
+            data.setdefault("narrative_claims", []).append(claim[0])
+            data["narrative_status"] = "supported"
+            data.setdefault("citations", []).append(
+                Citation(
+                    document_id=r_doc.document_id,
+                    fact_id=it.disclosure_id,
+                    pdf_page_index=it.pdf_page_index,
+                    printed_page_number=it.printed_page_number,
+                    bbox=it.bbox,
+                    source_kind="footnote",
+                    note_number=it.note_number,
+                    note_title=it.note_title,
+                    subsection_title=it.subsection_title,
+                    section_id=(it.qualifiers or {}).get("section_id"),
+                    restated=True,
+                ).model_dump()
+            )
+
+
 def _handle_cross_document(
     question: str,
     docs: list[Document],
@@ -676,6 +752,8 @@ def _handle_cross_document(
                 note_number=c.note_number,
                 note_title=c.note_title,
                 subsection_title=c.subsection_title,
+                section_id=c.section_id,
+                restated=(c.claim_type == "restatement"),
             )
             for c in bundle.narrative_claims
             if c.verified
@@ -714,6 +792,7 @@ def _handle_cross_document(
             narrative_status=bundle.narrative_status,
             narrative_answer=bundle.narrative_answer,
             narrative_claims=bundle.narrative_claims,
+            legal_disclaimer=bundle.legal_disclaimer,
             parsed=parsed_nar,
             trace_id=str(uuid4()),
             clarification=None if nar_ok else bundle.narrative_answer,
@@ -800,7 +879,10 @@ def _handle_cross_document(
         }
     elif c_plan.formula:
         data = run_program(
-            Program(document_ids=all_doc_ids, program=c_plan.formula), docs, db
+            Program(document_ids=all_doc_ids, program=c_plan.formula),
+            docs,
+            db,
+            allow_restated=c_plan.allow_restated,
         ).model_dump()
     else:
         data = lookup(c_plan.operands[0].fact)
@@ -825,6 +907,10 @@ def _handle_cross_document(
         family=c_plan.family,
         definition_note=c_plan.definition_note,
     )
+    _attach_restatement_evidence(
+        data, docs, disclosures_by_doc, c_plan.restatement_disclosure_ids, question
+    )
+    data["restatement_notices"] = list(c_plan.restatement_notices)
     resp = Response(
         **data,
         parsed=parsed_cd,
@@ -931,6 +1017,8 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                 note_number=c.note_number,
                 note_title=c.note_title,
                 subsection_title=c.subsection_title,
+                section_id=c.section_id,
+                restated=(c.claim_type == "restatement"),
             )
             for c in narrative.narrative_claims
             if c.verified
@@ -952,7 +1040,9 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             entity=None,
             needs_clarification=False,
             reason=None if nar_ok else narrative.narrative_answer,
-            definition_note="Grounded narrative disclosure",
+            definition_note="Legal/regulatory grounded disclosure excerpt"
+            if narrative.legal_disclaimer
+            else "Grounded narrative disclosure",
         )
         resp = Response(
             answer=narrative.narrative_answer
@@ -968,6 +1058,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             narrative_status=narrative.narrative_status,
             narrative_answer=narrative.narrative_answer,
             narrative_claims=narrative.narrative_claims,
+            legal_disclaimer=narrative.legal_disclaimer,
             parsed=parsed_nar,
             trace_id=str(uuid4()),
             clarification=None if nar_ok else narrative.narrative_answer,
@@ -1034,7 +1125,10 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             }
         elif d_plan.formula:
             data = run_program(
-                Program(document_id=doc.document_id, program=d_plan.formula), doc, db
+                Program(document_id=doc.document_id, program=d_plan.formula),
+                doc,
+                db,
+                allow_restated=d_plan.allow_restated,
             ).model_dump()
         else:
             item = next(d for d in disclosure_rows if d.disclosure_id == d_plan.ids[0])
@@ -1060,6 +1154,14 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             family=d_plan.family,
             definition_note=d_plan.definition_note,
         )
+        _attach_restatement_evidence(
+            data,
+            doc,
+            {doc.document_id: disclosure_rows},
+            d_plan.restatement_disclosure_ids,
+            question,
+        )
+        data["restatement_notices"] = list(d_plan.restatement_notices)
         resp = Response(
             **data,
             parsed=parsed_disc,
@@ -1067,6 +1169,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             clarification=refusal,
             cache_hit=False,
             document_ids=all_doc_ids,
+            compatibility_notes=list(d_plan.restatement_notices),
         )
         db.add(
             QueryTrace(
@@ -1154,6 +1257,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         data["narrative_status"] = narrative_bundle.narrative_status
         data["narrative_answer"] = narrative_bundle.narrative_answer
         data["narrative_claims"] = narrative_bundle.narrative_claims
+        data["legal_disclaimer"] = narrative_bundle.legal_disclaimer
     response = Response(
         **data,
         parsed=parsed,

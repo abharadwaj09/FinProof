@@ -10,6 +10,13 @@ from app.models import DisclosureItem, Document, Fact
 from app.question_parser.disclosure_plan import _FOOTNOTE_METRICS
 from app.question_parser.rules import NAMES, PHRASE, YEAR
 from app.question_parser.scope import _LANGUAGE, _SUFFIX, company_names
+from app.restatement import (
+    collect_restatement_disclosures,
+    is_restatement_question,
+    resolve_restatement_pair,
+    restatement_status_of,
+    wants_original_basis,
+)
 from app.verification.checks import Check
 
 _KNOWN_PRIMARY = set().union(*taxonomy.values())
@@ -39,6 +46,9 @@ class CrossDocPlan:
     clarification: str | None = None
     compatibility_notes: tuple[str, ...] = ()
     target_docs: tuple[Document, ...] = ()
+    allow_restated: bool = False
+    restatement_notices: tuple[str, ...] = ()
+    restatement_disclosure_ids: tuple[str, ...] = ()
 
 
 def _doc_aliases(doc: Document) -> set[str]:
@@ -366,7 +376,9 @@ def _resolve_metric_across_same_company_filings(
     facts_by_doc: dict[str, list[Fact]],
     disclosures_by_doc: dict[str, list[DisclosureItem]],
     question_norm: str,
-) -> tuple[Fact | None, Document | None, str | None]:
+    *,
+    prefer_comparable_restatement: bool = False,
+) -> tuple[Fact | None, Document | None, str | None, str | None, tuple[str, ...]]:
     found: list[tuple[Fact, Document]] = []
     for d in company_docs:
         dfacts = _all_known_facts(d, facts_by_doc, disclosures_by_doc)
@@ -374,23 +386,53 @@ def _resolve_metric_across_same_company_filings(
         if f is not None:
             found.append((f, d))
         elif err and "Multiple conflicting" in err:
-            return None, None, err
+            return None, None, err, None, ()
     if not found:
         return (
             None,
             None,
             f"No {metric.replace('_', ' ')} for {period} across selected filings.",
+            None,
+            (),
         )
     if len(found) > 1:
         scaled_vals = {f.value * f.scale for f, _ in found}
         if len(scaled_vals) > 1:
+            restated_hits = [
+                (f, d) for f, d in found if restatement_status_of(f) == "restated"
+            ]
+            orig_hits = [
+                (f, d) for f, d in found if restatement_status_of(f) != "restated"
+            ]
+            if prefer_comparable_restatement and len(restated_hits) == 1 and orig_hits:
+                if wants_original_basis(question_norm):
+                    return (
+                        None,
+                        None,
+                        f"Cannot mix pre-restatement {period} figures with post-restatement growth figures without a comparable original series.",
+                        None,
+                        (),
+                    )
+                rf, rd = restated_hits[0]
+                of, od = orig_hits[0]
+                notes = collect_restatement_disclosures(
+                    disclosures_by_doc, metric=metric, period=period
+                )
+                notice = (
+                    f"Restatement adjustment applied for {period}: using restated "
+                    f"{rf.raw_text} ({rd.filename}) instead of originally reported "
+                    f"{of.raw_text} ({od.filename})."
+                )
+                return rf, rd, None, notice, tuple(n.disclosure_id for n in notes[:2])
             samples = ", ".join(f"{f.raw_text} ({d.filename})" for f, d in found)
             return (
                 None,
                 None,
                 f"Conflicting {metric.replace('_', ' ')} values for {period} across selected filings: {samples}. Select a single filing or specify which filing to use.",
+                None,
+                (),
             )
-    return found[0][0], found[0][1], None
+    return found[0][0], found[0][1], None, None, ()
 
 
 def _fiscal_year_end_notes(
@@ -503,12 +545,71 @@ def plan_cross_document(
     if same_company_docs and len(docs) >= 2:
         unique_periods = list(dict.fromkeys(periods))
         if (
+            is_restatement_question(question)
+            and len(unique_periods) == 1
+            and len(metrics) == 1
+            and not any(m.startswith("__") for m in metrics)
+        ):
+            p = unique_periods[0]
+            f_orig, d_orig, f_rest, d_rest, r_notes, r_err = resolve_restatement_pair(
+                metrics[0], p, docs, facts_by_doc, disclosures_by_doc, q_norm
+            )
+            if (
+                r_err
+                or f_orig is None
+                or d_orig is None
+                or f_rest is None
+                or d_rest is None
+            ):
+                return CrossDocPlan(
+                    mode="refusal",
+                    family="restatement_diff",
+                    operation="lookup",
+                    clarification=r_err
+                    or f"Incomplete restatement evidence for {metrics[0].replace('_', ' ')} in {p}.",
+                )
+            ops = [
+                CrossDocOperand(f_rest.fact_id, f_rest, d_rest, "restated"),
+                CrossDocOperand(f_orig.fact_id, f_orig, d_orig, "original"),
+            ]
+            compat_err = _compatibility_error(ops, "abs_diff")
+            if compat_err:
+                return CrossDocPlan(
+                    mode="refusal",
+                    family="restatement_diff",
+                    operation="difference",
+                    clarification=compat_err,
+                )
+            r_notice = (
+                f"Restatement comparison ({p}): originally reported {f_orig.raw_text} "
+                f"({d_orig.filename}) vs restated {f_rest.raw_text} ({d_rest.filename})."
+            )
+            return CrossDocPlan(
+                mode="numeric",
+                family="restatement_diff",
+                operation="difference",
+                formula=f"subtract({f_rest.fact_id},{f_orig.fact_id})",
+                operands=tuple(ops),
+                metrics=(metrics[0],),
+                periods=(p,),
+                label=f"{docs[0].company} {metrics[0].replace('_', ' ')} restatement adjustment ({p})",
+                definition_note=f"Restated minus originally reported {metrics[0].replace('_', ' ')} ({p})",
+                compatibility_notes=(
+                    *_fiscal_year_end_notes([(o.doc, o.fact) for o in ops]),
+                    r_notice,
+                ),
+                allow_restated=True,
+                restatement_notices=(r_notice,),
+                restatement_disclosure_ids=tuple(n.disclosure_id for n in r_notes[:2]),
+            )
+
+        if (
             len(unique_periods) == 1
             and len(metrics) == 1
             and not any(m.startswith("__") for m in metrics)
         ):
             # Single-period lookup across multiple filings of same company -> check conflict!
-            fact, doc, err = _resolve_metric_across_same_company_filings(
+            fact, doc, err, _, _ = _resolve_metric_across_same_company_filings(
                 metrics[0],
                 unique_periods[0],
                 docs,
@@ -545,17 +646,41 @@ def plan_cross_document(
                 "net_income",
             }:
                 num_m = metrics[0]
-                f_n1, d_n1, e1 = _resolve_metric_across_same_company_filings(
-                    num_m, p1, docs, facts_by_doc, disclosures_by_doc, q_norm
+                f_n1, d_n1, e1, rn1, rd1 = _resolve_metric_across_same_company_filings(
+                    num_m,
+                    p1,
+                    docs,
+                    facts_by_doc,
+                    disclosures_by_doc,
+                    q_norm,
+                    prefer_comparable_restatement=True,
                 )
-                f_r1, d_r1, e2 = _resolve_metric_across_same_company_filings(
-                    "revenue", p1, docs, facts_by_doc, disclosures_by_doc, q_norm
+                f_r1, d_r1, e2, rn2, rd2 = _resolve_metric_across_same_company_filings(
+                    "revenue",
+                    p1,
+                    docs,
+                    facts_by_doc,
+                    disclosures_by_doc,
+                    q_norm,
+                    prefer_comparable_restatement=True,
                 )
-                f_n2, d_n2, e3 = _resolve_metric_across_same_company_filings(
-                    num_m, p2, docs, facts_by_doc, disclosures_by_doc, q_norm
+                f_n2, d_n2, e3, rn3, rd3 = _resolve_metric_across_same_company_filings(
+                    num_m,
+                    p2,
+                    docs,
+                    facts_by_doc,
+                    disclosures_by_doc,
+                    q_norm,
+                    prefer_comparable_restatement=True,
                 )
-                f_r2, d_r2, e4 = _resolve_metric_across_same_company_filings(
-                    "revenue", p2, docs, facts_by_doc, disclosures_by_doc, q_norm
+                f_r2, d_r2, e4, rn4, rd4 = _resolve_metric_across_same_company_filings(
+                    "revenue",
+                    p2,
+                    docs,
+                    facts_by_doc,
+                    disclosures_by_doc,
+                    q_norm,
+                    prefer_comparable_restatement=True,
                 )
                 for err in (e1, e2, e3, e4):
                     if err:
@@ -582,6 +707,8 @@ def plan_cross_document(
                         operation="multi_hop",
                         clarification=compat_err,
                     )
+                r_notices = tuple(n for n in (rn1, rn2, rn3, rn4) if n)
+                r_dids = tuple(dict.fromkeys([*rd1, *rd2, *rd3, *rd4]))
                 return CrossDocPlan(
                     mode="numeric",
                     family="same_company_margin_pp",
@@ -592,16 +719,34 @@ def plan_cross_document(
                     periods=(p1, p2),
                     label=f"{docs[0].company} {num_m.replace('_', ' ')} margin change ({p1} vs {p2})",
                     definition_note="Margin difference expressed in percentage points across separate filings",
-                    compatibility_notes=_fiscal_year_end_notes(
-                        [(o.doc, o.fact) for o in ops]
+                    compatibility_notes=(
+                        *_fiscal_year_end_notes([(o.doc, o.fact) for o in ops]),
+                        *r_notices,
                     ),
+                    allow_restated=any(
+                        restatement_status_of(o.fact) == "restated" for o in ops
+                    ),
+                    restatement_notices=r_notices,
+                    restatement_disclosure_ids=r_dids,
                 )
 
-            f1, d1, e1 = _resolve_metric_across_same_company_filings(
-                metrics[0], p1, docs, facts_by_doc, disclosures_by_doc, q_norm
+            f1, d1, e1, rn1, rd1 = _resolve_metric_across_same_company_filings(
+                metrics[0],
+                p1,
+                docs,
+                facts_by_doc,
+                disclosures_by_doc,
+                q_norm,
+                prefer_comparable_restatement=True,
             )
-            f2, d2, e2 = _resolve_metric_across_same_company_filings(
-                metrics[0], p2, docs, facts_by_doc, disclosures_by_doc, q_norm
+            f2, d2, e2, rn2, rd2 = _resolve_metric_across_same_company_filings(
+                metrics[0],
+                p2,
+                docs,
+                facts_by_doc,
+                disclosures_by_doc,
+                q_norm,
+                prefer_comparable_restatement=True,
             )
             for err in (e1, e2):
                 if err:
@@ -612,6 +757,8 @@ def plan_cross_document(
                         clarification=err,
                     )
             assert f1 and d1 and f2 and d2
+            r_notices = tuple(n for n in (rn1, rn2) if n)
+            r_dids = tuple(dict.fromkeys([*rd1, *rd2]))
             # If growth (from p_old to p_new), percent_change(new, old)
             if is_growth:
                 new_f, new_d, old_f, old_d = (
@@ -638,9 +785,15 @@ def plan_cross_document(
                     metrics=(metrics[0],),
                     periods=(new_f.period, old_f.period),
                     label=f"{docs[0].company} {metrics[0].replace('_', ' ')} growth ({old_f.period} to {new_f.period})",
-                    compatibility_notes=_fiscal_year_end_notes(
-                        [(o.doc, o.fact) for o in ops]
+                    compatibility_notes=(
+                        *_fiscal_year_end_notes([(o.doc, o.fact) for o in ops]),
+                        *r_notices,
                     ),
+                    allow_restated=any(
+                        restatement_status_of(o.fact) == "restated" for o in ops
+                    ),
+                    restatement_notices=r_notices,
+                    restatement_disclosure_ids=r_dids,
                 )
             # Otherwise difference: left p1 - right p2
             ops = [
@@ -664,9 +817,15 @@ def plan_cross_document(
                 metrics=(metrics[0],),
                 periods=(p1, p2),
                 label=f"{docs[0].company} {metrics[0].replace('_', ' ')} difference ({p1} vs {p2})",
-                compatibility_notes=_fiscal_year_end_notes(
-                    [(o.doc, o.fact) for o in ops]
+                compatibility_notes=(
+                    *_fiscal_year_end_notes([(o.doc, o.fact) for o in ops]),
+                    *r_notices,
                 ),
+                allow_restated=any(
+                    restatement_status_of(o.fact) == "restated" for o in ops
+                ),
+                restatement_notices=r_notices,
+                restatement_disclosure_ids=r_dids,
             )
 
     # 4. Pair companies and fiscal periods for cross-company / multi-doc comparison

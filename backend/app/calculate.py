@@ -43,6 +43,8 @@ class Operand(BaseModel):
     note_number: str | None = None
     note_title: str | None = None
     subsection_title: str | None = None
+    section_id: str | None = None
+    restated: bool = False
 
 
 class Citation(BaseModel):
@@ -55,6 +57,8 @@ class Citation(BaseModel):
     note_number: str | None = None
     note_title: str | None = None
     subsection_title: str | None = None
+    section_id: str | None = None
+    restated: bool = False
 
 
 class Number(BaseModel):
@@ -102,6 +106,8 @@ class Answer(BaseModel):
     narrative_status: NarrativeStatus | None = "not_requested"
     narrative_answer: str | None = None
     narrative_claims: list[NarrativeClaim] = Field(default_factory=list)
+    legal_disclaimer: str | None = None
+    restatement_notices: list[str] = Field(default_factory=list)
 
 
 router = APIRouter(tags=["Calculations"])
@@ -134,7 +140,11 @@ def calculate(body: Program, session_id: SessionID, db: DB) -> Answer:
 
 
 def run_program(
-    body: Program, document: Document | Sequence[Document], db: DB
+    body: Program,
+    document: Document | Sequence[Document],
+    db: DB,
+    *,
+    allow_restated: bool = False,
 ) -> Answer:
     try:
         tree = parse(body.program, calculation_depth())
@@ -142,7 +152,11 @@ def run_program(
         raise UploadError(422, exc.code, str(exc)) from exc
 
     return execute(
-        body.program, tree, document, load_facts(document, db, set(tree.references()))
+        body.program,
+        tree,
+        document,
+        load_facts(document, db, set(tree.references())),
+        allow_restated=allow_restated,
     )
 
 
@@ -217,6 +231,8 @@ def execute(
     document: Document | Sequence[Document],
     facts: dict[str, Fact],
     sources: Sources | None = None,
+    *,
+    allow_restated: bool = False,
 ) -> Answer:
     keys = list(dict.fromkeys(tree.references()))
     rows = [facts[k] for k in keys if k in facts]
@@ -262,6 +278,7 @@ def execute(
         if isinstance(outcome, evaluator.Result)
         else None,
         expected_steps=steps_out if steps_out else None,
+        allow_restated=allow_restated,
     )
     verdict = status(checks)
     result = None
@@ -327,11 +344,26 @@ def execute(
                     "value": str(f.value),
                     "document_id": getattr(f, "document_id", None),
                     "company": getattr(f, "company", None),
+                    "section_id": (getattr(f, "qualifiers", None) or {}).get(
+                        "section_id"
+                    ),
+                    "restated": bool(getattr(f, "restated", False)),
                 }
             )
             for f in rows
         ],
-        citations=[Citation.model_validate(f, from_attributes=True) for f in rows],
+        citations=[
+            Citation.model_validate(
+                {
+                    **vars(f),
+                    "section_id": (getattr(f, "qualifiers", None) or {}).get(
+                        "section_id"
+                    ),
+                    "restated": bool(getattr(f, "restated", False)),
+                }
+            )
+            for f in rows
+        ],
         steps=steps_out,
     )
 

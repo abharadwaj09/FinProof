@@ -154,6 +154,44 @@ def periods(page):
     return result
 
 
+def column_superheaders(page, columns):
+    """Detect merged/multi-level superheaders (e.g., Restated / Original) above year columns."""
+    if not columns:
+        return {}
+    words = page.get_text("words", sort=True)
+    centers = [c[0] for c in columns]
+    radius = column_radius(centers, page.rect.width)
+    out = {}
+    for center, col_bottom, period, _ in columns:
+        band = [
+            w[4]
+            for w in words
+            if col_bottom - 44 <= w[1] <= col_bottom - 9
+            and abs((w[0] + w[2]) / 2 - center) <= max(radius * 1.15, 42)
+        ]
+        # Also catch wide merged headers centered across multiple adjacent columns.
+        header_txt = " ".join(band).strip()
+        low = header_txt.lower()
+        is_restated = bool(
+            re.search(r"\b(?:as\s+)?(?:restated|revised)\b", low)
+            and not re.search(r"\bpreviously\s+reported\b", low)
+        )
+        is_original = bool(
+            re.search(
+                r"\b(?:previously\s+reported|as\s+(?:originally\s+)?reported|original)\b",
+                low,
+            )
+        )
+        out[period] = {
+            "superheader": header_txt or None,
+            "restated": is_restated,
+            "basis_tag": "restated"
+            if is_restated
+            else ("original" if is_original else None),
+        }
+    return out
+
+
 def grids(page, header_bottom):
     tables = page.find_tables().tables
     if not tables:
@@ -301,8 +339,11 @@ def extract(
     else:
         groups = [grid_rows(table) for table in tables]
     words = page.get_text("words", sort=True)
+    col_meta = column_superheaders(page, columns)
+    record["column_headers"] = {col[2]: col_meta.get(col[2], {}) for col in columns}
     for number, group in enumerate(groups):
         table_id = f"{statement}:{page.number}:{number}"
+        row_stack = []
         for row, items in enumerate(group):
             label = row_label(items, words)
             # Supplementary tables may repeat the fiscal header on the same
@@ -319,6 +360,26 @@ def extract(
                 activity = cash_section(activity, label)
             if label.endswith(":"):
                 section = label
+            label_box = items[0][1] if items else None
+            label_x = float(label_box[0]) if label_box else 0.0
+            has_row_nums = any(
+                c_idx > 0 and isinstance(raw, str) and parse_value(raw) is not None
+                for c_idx, (raw, _) in enumerate(items)
+            )
+            if label and not has_row_nums:
+                while row_stack and row_stack[-1][0] >= label_x - 3.0:
+                    row_stack.pop()
+                row_stack.append((label_x, label.rstrip(":")))
+                row_path = " > ".join(name for _, name in row_stack)
+            else:
+                active_parents = [
+                    name
+                    for px, name in row_stack
+                    if px < label_x - 3.0 or name != label
+                ]
+                row_path = (
+                    " > ".join([*active_parents, label]) if active_parents else label
+                )
             for col, (raw, box) in enumerate(items):
                 if box is None:
                     continue
@@ -328,6 +389,7 @@ def extract(
                     "col": col,
                     "bbox": list(box),
                     "raw_text": raw or "",
+                    "row_path": row_path,
                 }
                 record["cells"].append(cell)
                 if (
@@ -370,6 +432,7 @@ def extract(
                 if len(matches) != 1:
                     continue
                 _, _, period, end = matches[0]
+                is_restated = bool(col_meta.get(period, {}).get("restated"))
                 confidence = (
                     100
                     - 20 * (metric is None)
@@ -395,7 +458,7 @@ def extract(
                 )
                 facts.append(
                     Fact(
-                        **cell,
+                        **{k: v for k, v in cell.items() if k != "row_path"},
                         fact_id=str(uuid5(NAMESPACE_URL, identity)),
                         document_id=doc.document_id,
                         company=doc.company,
@@ -416,6 +479,7 @@ def extract(
                         period_type="instant" if statement == "balance" else "duration",
                         scope=scope_val,
                         reporting_basis=accounting_basis or "unspecified",
+                        restated=is_restated,
                         pdf_page_index=page.number,
                         printed_page_number=printed,
                         extraction_method=METHOD,
