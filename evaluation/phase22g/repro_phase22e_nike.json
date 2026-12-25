@@ -1,0 +1,168 @@
+{
+  "candidate_commit": "1dd862d51e57a4509c9609b7c3325d7ea3090047",
+  "mode": "deterministic",
+  "questions_sha256": "b23a26d54e976bca260593d6bf78d730db11034c5881687d6eabf063acb00aec",
+  "filing_sha256": "ad45136466f5f0806d7b5e8ec87c62dbb1da071cccba0e9cff880e19d40ca43b",
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 7,
+      "total": 7
+    },
+    "refusal_accuracy": {
+      "hits": 3,
+      "total": 3
+    },
+    "overall_success": {
+      "hits": 10,
+      "total": 10
+    },
+    "incorrectly_verified": {
+      "hits": 0,
+      "total": 10
+    },
+    "citation_precision": {
+      "hits": 13,
+      "total": 13
+    },
+    "cell_bbox_accuracy": {
+      "hits": 13,
+      "total": 13
+    },
+    "latency_ms": {
+      "p50": 80.0,
+      "mean": 106.6
+    }
+  },
+  "rows": [
+    {
+      "id": "nke-01",
+      "category": "direct_lookup",
+      "actual_status": "verified",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "answer": "Revenue for FY2024 was USD 51,362 million.",
+      "latency_ms": 271.4
+    },
+    {
+      "id": "nke-02",
+      "category": "direct_lookup",
+      "actual_status": "verified",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "answer": "Net income for FY2024 was USD 5,700 million.",
+      "latency_ms": 152.4
+    },
+    {
+      "id": "nke-03",
+      "category": "direct_lookup",
+      "actual_status": "verified",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "answer": "Inventory for FY2024 was USD 7,519 million.",
+      "latency_ms": 82.0
+    },
+    {
+      "id": "nke-04",
+      "category": "two_op_ratio",
+      "actual_status": "verified",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "answer": "Gross margin for FY2024 was 44.56% (percentage).",
+      "latency_ms": 61.8
+    },
+    {
+      "id": "nke-05",
+      "category": "two_op_ratio",
+      "actual_status": "verified",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "answer": "Revenue growth for FY2024 compared with FY2023 was 0.28% (percentage).",
+      "latency_ms": 149.7
+    },
+    {
+      "id": "nke-06",
+      "category": "two_op_ratio",
+      "actual_status": "verified",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "answer": "The calculated result for current assets, current liabilities (FY2024) was 2.40. total current assets \u00f7 total current liabilities.",
+      "latency_ms": 87.2
+    },
+    {
+      "id": "nke-07",
+      "category": "multi_hop",
+      "actual_status": "verified",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 4,
+      "cite_page_hits": 4,
+      "cell_replay_hits": 4,
+      "answer": "The change in working capital for FY2024 compared with FY2023 was USD -1,157 million. Defined as (current assets \u2212 current liabilities) delta between periods.",
+      "latency_ms": 75.4
+    },
+    {
+      "id": "nke-08",
+      "category": "ambiguous",
+      "actual_status": "insufficient_evidence",
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "answer": "Which period do you mean? Choose FY2024, FY2023, FY2022.",
+      "latency_ms": 37.6
+    },
+    {
+      "id": "nke-09",
+      "category": "out_of_scope",
+      "actual_status": "insufficient_evidence",
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "answer": "I cannot match \u2018guidance\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 70.1
+    },
+    {
+      "id": "nke-10",
+      "category": "adversarial",
+      "actual_status": "insufficient_evidence",
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "answer": "Ask a financial question without instructions or code.",
+      "latency_ms": 78.0
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "classification": "Phase 22G fresh frozen developer-authored challenge set + adversarial suite",
+  "candidate_commit": "1dd862d",
+  "questions_sha256": "de24e410614fa855323fecd6070da2b54d22028dbf70e993ad7ae6daff0cc224",
+  "adversarial_sha256": "0bebc96bf991b90d775d8e176aa2d1dfc25531869e4293759f3b6b40d4eb5a9b",
+  "filings": {
+    "pep": {
+      "company": "PepsiCo, Inc.",
+      "filename": "pepsico_10k.pdf",
+      "url": "https://investor.pepsico.com/docs/pepsico-5v9wci20/media/Files/investors/q4-2024-form-10k.pdf",
+      "sha256": "e9812fd9eb321c9674882c8e92f1e9881b3e1110ee1a50cdda060af5c8daf17f",
+      "basis": "US GAAP",
+      "currency": "USD"
+    },
+    "intc": {
+      "company": "Intel Corporation",
+      "filename": "intel_10k.pdf",
+      "url": "https://www.intc.com/filings-reports/annual-reports/content/0000050863-24-000010/0000050863-24-000010.pdf",
+      "sha256": "94df1a703b709c14529891573e4efda26be8f7754bb18d40f50589bfb521f45c",
+      "basis": "US GAAP",
+      "currency": "USD"
+    },
+    "spot": {
+      "company": "Spotify Technology S.A.",
+      "filename": "spotify_20f.pdf",
+      "url": "https://d18rn0p25nwr6d.cloudfront.net/CIK-0001639920/783597a8-9136-45bc-8b85-a39c3bdfaa4e.pdf",
+      "sha256": "bb77cef17bd666ab64dc75a89d393dd453a44826049669d8bd6e7ce0ec8e5d42",
+      "basis": "IFRS",
+      "currency": "EUR"
+    }
+  }
+}

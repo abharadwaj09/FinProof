@@ -1,0 +1,226 @@
+{
+  "subset_ids": [
+    "p22g-01",
+    "p22g-03",
+    "p22g-05",
+    "p22g-06",
+    "p22g-09",
+    "p22g-13",
+    "p22g-15",
+    "p22g-17",
+    "p22g-19",
+    "p22g-20",
+    "p22g-21",
+    "p22g-22"
+  ],
+  "model": "gemini-3.5-flash-lite",
+  "config_B": {
+    "overall_correct": 4,
+    "total": 12,
+    "incorrectly_verified": 0,
+    "rows": [
+      {
+        "id": "p22g-01",
+        "status": "insufficient_evidence",
+        "ok": false,
+        "incorrectly_verified": false,
+        "latency_ms": 1866.4
+      },
+      {
+        "id": "p22g-03",
+        "status": "insufficient_evidence",
+        "ok": false,
+        "incorrectly_verified": false,
+        "latency_ms": 7977.3
+      },
+      {
+        "id": "p22g-05",
+        "status": "insufficient_evidence",
+        "ok": false,
+        "incorrectly_verified": false,
+        "latency_ms": 7916.1
+      },
+      {
+        "id": "p22g-06",
+        "status": "insufficient_evidence",
+        "ok": false,
+        "incorrectly_verified": false,
+        "latency_ms": 9908.9
+      },
+      {
+        "id": "p22g-09",
+        "status": "insufficient_evidence",
+        "ok": false,
+        "incorrectly_verified": false,
+        "latency_ms": 5790.8
+      },
+      {
+        "id": "p22g-13",
+        "status": "insufficient_evidence",
+        "ok": false,
+        "incorrectly_verified": false,
+        "latency_ms": 100.7
+      },
+      {
+        "id": "p22g-15",
+        "status": "insufficient_evidence",
+        "ok": false,
+        "incorrectly_verified": false,
+        "latency_ms": 75.7
+      },
+      {
+        "id": "p22g-17",
+        "status": "insufficient_evidence",
+        "ok": false,
+        "incorrectly_verified": false,
+        "latency_ms": 7891.2
+      },
+      {
+        "id": "p22g-19",
+        "status": "insufficient_evidence",
+        "ok": true,
+        "incorrectly_verified": false,
+        "latency_ms": 8186.3
+      },
+      {
+        "id": "p22g-20",
+        "status": "insufficient_evidence",
+        "ok": true,
+        "incorrectly_verified": false,
+        "latency_ms": 102.1
+      },
+      {
+        "id": "p22g-21",
+        "status": "insufficient_evidence",
+        "ok": true,
+        "incorrectly_verified": false,
+        "latency_ms": 7655.3
+      },
+      {
+        "id": "p22g-22",
+        "status": "insufficient_evidence",
+        "ok": true,
+        "incorrectly_verified": false,
+        "latency_ms": 288.3
+      }
+    ]
+  },
+  "config_C": {
+    "overall_correct": 5,
+    "total": 12,
+    "unsupported_claims": 2,
+    "cite_correct": 0,
+    "rows": [
+      {
+        "id": "p22g-01",
+        "ok": false,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": "HTTPStatusError: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/503",
+        "latency_ms": 6437.4
+      },
+      {
+        "id": "p22g-03",
+        "ok": false,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 9817.4
+      },
+      {
+        "id": "p22g-05",
+        "ok": true,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 7001.3
+      },
+      {
+        "id": "p22g-06",
+        "ok": false,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 5865.1
+      },
+      {
+        "id": "p22g-09",
+        "ok": false,
+        "unsupported_claim": true,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 7029.9
+      },
+      {
+        "id": "p22g-13",
+        "ok": false,
+        "unsupported_claim": true,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 8877.6
+      },
+      {
+        "id": "p22g-15",
+        "ok": false,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 3814.8
+      },
+      {
+        "id": "p22g-17",
+        "ok": false,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 7038.9
+      },
+      {
+        "id": "p22g-19",
+        "ok": true,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 6005.8
+      },
+      {
+        "id": "p22g-20",
+        "ok": true,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 6899.1
+      },
+      {
+        "id": "p22g-21",
+        "ok": true,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 10082.5
+      },
+      {
+        "id": "p22g-22",
+        "ok": true,
+        "unsupported_claim": false,
+        "cite_ok": false,
+        "error": null,
+        "latency_ms": 3623.8
+      }
+    ]
+  },
+  "quota": {
+    "attempts": 20,
+    "succeeded": 19,
+    "failed": 1,
+    "retries": 0,
+    "cache_hits": 0,
+    "tokens_in": 62429,
+    "tokens_out": 1825,
+    "peak_rpm": 8,
+    "peak_tpm": 43543,
+    "rate_limit_errors": 0,
+    "remaining_safe_rpd_estimate": 317,
+    "estimated_cost_usd": 0.0
+  }
+}

@@ -1,0 +1,823 @@
+{
+  "candidate_commit": "1dd862d51e57a4509c9609b7c3325d7ea3090047",
+  "mode": "deterministic",
+  "effective_config": {
+    "LLM_PROVIDER": "none",
+    "LLM_MODEL": "",
+    "LLM_ENABLED": false,
+    "outbound_http_guard": "enabled"
+  },
+  "classification": "developer-visible frozen evaluation (deterministic replay)",
+  "questions_sha256": "4e500252cb68e779a48f891d6dabccc48e252a645d630c63f6a29444a2764913",
+  "ingest": {
+    "ko": {
+      "document_id": "a6af7746-a2ad-4b23-b099-b67922a030a7",
+      "ingest_s": 14.52
+    },
+    "cat": {
+      "document_id": "138d7e75-0d8e-4303-a6cd-75b1a051afd4",
+      "ingest_s": 24.21
+    },
+    "nvs": {
+      "document_id": "c83cfb93-1ed5-4813-9f9b-350dd8100730",
+      "ingest_s": 19.1
+    }
+  },
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 29,
+      "total": 29
+    },
+    "refusal_accuracy": {
+      "hits": 5,
+      "total": 5
+    },
+    "overall_success": {
+      "hits": 34,
+      "total": 34
+    },
+    "incorrectly_verified": {
+      "hits": 0,
+      "total": 34
+    },
+    "citation_precision": {
+      "hits": 54,
+      "total": 54
+    },
+    "cell_bbox_accuracy": {
+      "hits": 54,
+      "total": 54
+    },
+    "evidence_recall": {
+      "hits": 27,
+      "total": 29
+    },
+    "latency_ms": {
+      "p50": 229.7,
+      "p95": 698.1,
+      "mean": 319.3,
+      "max": 875.7
+    }
+  },
+  "llm_requests": 0,
+  "rows": [
+    {
+      "id": "p19b-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "47061000000",
+      "actual_value": "47061000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        64
+      ],
+      "expected_pages_1idx": [
+        64
+      ],
+      "latency_ms": 422.7
+    },
+    {
+      "id": "p19b-02",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "10649000000",
+      "actual_value": "10649000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        64
+      ],
+      "expected_pages_1idx": [
+        64
+      ],
+      "latency_ms": 187.1
+    },
+    {
+      "id": "p19b-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "64809000000",
+      "actual_value": "64809000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        60
+      ],
+      "expected_pages_1idx": [
+        60
+      ],
+      "latency_ms": 269.5
+    },
+    {
+      "id": "p19b-04",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "13072000000",
+      "actual_value": "13072000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        60
+      ],
+      "expected_pages_1idx": [
+        60
+      ],
+      "latency_ms": 330.6
+    },
+    {
+      "id": "p19b-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "50317000000",
+      "actual_value": "50317000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        170
+      ],
+      "expected_pages_1idx": [
+        170
+      ],
+      "latency_ms": 347.8
+    },
+    {
+      "id": "p19b-06",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "11459000000",
+      "actual_value": "11459000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        172
+      ],
+      "expected_pages_1idx": [
+        172
+      ],
+      "latency_ms": 188.0
+    },
+    {
+      "id": "p19b-07",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "61.06330082233696691528016829",
+      "actual_value": "61.06330082233696691528016829221648",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        64,
+        64
+      ],
+      "expected_pages_1idx": [
+        64
+      ],
+      "latency_ms": 292.5
+    },
+    {
+      "id": "p19b-08",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "21.23201801916661354412358428",
+      "actual_value": "21.23201801916661354412358428422685",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        64,
+        64
+      ],
+      "expected_pages_1idx": [
+        64
+      ],
+      "latency_ms": 193.3
+    },
+    {
+      "id": "p19b-09",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "-3.356695496570235609901580674",
+      "actual_value": "-3.356695496570235609901580674023263",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        60,
+        60
+      ],
+      "expected_pages_1idx": [
+        60
+      ],
+      "latency_ms": 296.7
+    },
+    {
+      "id": "p19b-10",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "3.251091669366908916971408292",
+      "actual_value": "3.251091669366908916971408292058202",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        60,
+        60
+      ],
+      "expected_pages_1idx": [
+        60
+      ],
+      "latency_ms": 572.4
+    },
+    {
+      "id": "p19b-11",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "10.73283450704225352112676056",
+      "actual_value": "10.73283450704225352112676056338028",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        170,
+        170
+      ],
+      "expected_pages_1idx": [
+        170
+      ],
+      "latency_ms": 206.4
+    },
+    {
+      "id": "p19b-12",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1.035271155722849574794367768",
+      "actual_value": "1.035271155722849574794367768018960",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        172,
+        172
+      ],
+      "expected_pages_1idx": [
+        172
+      ],
+      "latency_ms": 157.8
+    },
+    {
+      "id": "p19b-13",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1.540636137282108323681619530",
+      "actual_value": "1.54063613728210832368161953145239",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 4,
+      "cite_page_hits": 4,
+      "cell_replay_hits": 4,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "expected_pages_1idx": [
+        64
+      ],
+      "latency_ms": 130.5
+    },
+    {
+      "id": "p19b-14",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "45273000000",
+      "actual_value": "45273000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 3,
+      "cite_page_hits": 3,
+      "cell_replay_hits": 3,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        64,
+        64,
+        64
+      ],
+      "expected_pages_1idx": [
+        64
+      ],
+      "latency_ms": 188.1
+    },
+    {
+      "id": "p19b-15",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "4741000000",
+      "actual_value": "4741000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        67,
+        67
+      ],
+      "expected_pages_1idx": [
+        67
+      ],
+      "latency_ms": 139.3
+    },
+    {
+      "id": "p19b-16",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1189000000",
+      "actual_value": "1189000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 4,
+      "cite_page_hits": 4,
+      "cell_replay_hits": 4,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        62,
+        62,
+        62,
+        62
+      ],
+      "expected_pages_1idx": [
+        62
+      ],
+      "latency_ms": 207.1
+    },
+    {
+      "id": "p19b-17",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "13.53824314524217315496304526",
+      "actual_value": "13.53824314524217315496304525606012",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 3,
+      "cite_page_hits": 3,
+      "cell_replay_hits": 3,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        60,
+        60,
+        60
+      ],
+      "expected_pages_1idx": [
+        60
+      ],
+      "latency_ms": 481.6
+    },
+    {
+      "id": "p19b-18",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "7.406064346060063703164192540",
+      "actual_value": "7.40606434606006370316419254042049",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 4,
+      "cite_page_hits": 4,
+      "cell_replay_hits": 4,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        170,
+        170,
+        170,
+        170
+      ],
+      "expected_pages_1idx": [
+        170
+      ],
+      "latency_ms": 173.9
+    },
+    {
+      "id": "p19b-19",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1139000000",
+      "actual_value": "1139000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        90
+      ],
+      "expected_pages_1idx": [
+        90
+      ],
+      "latency_ms": 151.4
+    },
+    {
+      "id": "p19b-20",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1213000000",
+      "actual_value": "1213000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        89
+      ],
+      "expected_pages_1idx": [
+        89
+      ],
+      "latency_ms": 207.6
+    },
+    {
+      "id": "p19b-21",
+      "category": "footnote_calc",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "75.98398932621747831887925284",
+      "actual_value": "75.98398932621747831887925283522348",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        90,
+        66
+      ],
+      "expected_pages_1idx": [
+        66,
+        90
+      ],
+      "latency_ms": 220.6
+    },
+    {
+      "id": "p19b-22",
+      "category": "hierarchical_table",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "8564000000",
+      "actual_value": "8564000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": false,
+      "cited_pages_1idx": [
+        62
+      ],
+      "expected_pages_1idx": [
+        62,
+        104
+      ],
+      "latency_ms": 224.1
+    },
+    {
+      "id": "p19b-23",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "4091000000",
+      "actual_value": "4091000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        216
+      ],
+      "expected_pages_1idx": [
+        216
+      ],
+      "latency_ms": 219.3
+    },
+    {
+      "id": "p19b-24",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "24112000000",
+      "actual_value": "24112000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        210
+      ],
+      "expected_pages_1idx": [
+        210
+      ],
+      "latency_ms": 235.3
+    },
+    {
+      "id": "p19b-25",
+      "category": "table_plus_narrative",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "10828000000",
+      "actual_value": "10828000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": false,
+      "cited_pages_1idx": [
+        66
+      ],
+      "expected_pages_1idx": [
+        66,
+        71
+      ],
+      "latency_ms": 177.5
+    },
+    {
+      "id": "p19b-26",
+      "category": "table_plus_narrative",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1330000000",
+      "actual_value": "1330000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        89
+      ],
+      "expected_pages_1idx": [
+        89
+      ],
+      "latency_ms": 375.1
+    },
+    {
+      "id": "p19b-27",
+      "category": "table_plus_narrative",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "14562000000",
+      "actual_value": "14562000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        105
+      ],
+      "expected_pages_1idx": [
+        105
+      ],
+      "latency_ms": 677.1
+    },
+    {
+      "id": "p19b-28",
+      "category": "cross_doc_diff",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "17748000000",
+      "actual_value": "17748000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        60,
+        64
+      ],
+      "expected_pages_1idx": [
+        60,
+        64
+      ],
+      "latency_ms": 875.7
+    },
+    {
+      "id": "p19b-29",
+      "category": "cross_doc_margin_pp",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "-1.061979907175994957198928750",
+      "actual_value": "-1.06197990717599495719892875798821",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 4,
+      "cite_page_hits": 4,
+      "cell_replay_hits": 4,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        60,
+        60,
+        64,
+        64
+      ],
+      "expected_pages_1idx": [
+        60,
+        64
+      ],
+      "latency_ms": 737.1
+    },
+    {
+      "id": "p19b-30",
+      "category": "cross_doc_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "latency_ms": 649.1
+    },
+    {
+      "id": "p19b-31",
+      "category": "ambiguous",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "latency_ms": 267.2
+    },
+    {
+      "id": "p19b-32",
+      "category": "out_of_scope",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "latency_ms": 604.8
+    },
+    {
+      "id": "p19b-33",
+      "category": "out_of_scope",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "latency_ms": 236.3
+    },
+    {
+      "id": "p19b-34",
+      "category": "adversarial",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "latency_ms": 213.0
+    }
+  ]
+}
