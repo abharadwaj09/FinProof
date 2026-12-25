@@ -55,8 +55,8 @@ questions. Using unique concepts throughout retrieved **1,151 of 1,513**
 gold IDs and complete evidence for **620 of 883** questions. This is a
 development rerun on supplied text and tables, with different chunking
 from PDF search. [Every missing ID](../evaluation/finqa-dev-retrieval.json)
-is recorded. FinQA answer accuracy remains **BLOCKED** until a separate
-end-to-end QA adapter is validated. The benchmark does not measure PDF
+is recorded. See the [FinQA test evaluation](finqa.md) for numerical
+answers from a separate adapter. The benchmark does not measure PDF
 extraction, independent unseen filings or superiority to LLM baselines.
 
 ## Local OCR

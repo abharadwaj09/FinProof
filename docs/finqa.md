@@ -64,3 +64,56 @@ for split in train dev test; do
 done
 PYTHONPATH=.:backend python evaluation/finqa_run.py /tmp/finqa-data test /tmp/finqa-output
 ```
+
+## First test execution
+
+The predictor and rules were committed in `560cb8c` before test execution.
+[Predictions and all misses](../evaluation/finqa-test/questions.jsonl)
+are from one run. [Summary](../evaluation/finqa-test/summary.json) and
+[diagnostics](../evaluation/finqa-test/analysis.json) use the same predictions.
+
+| Population | Correct | Wrong | Refused | Total |
+| --- | ---: | ---: | ---: | ---: |
+| All questions | 159 | 197 | 791 | 1,147 |
+| Numerical | 159 | 195 | 773 | 1,127 |
+| Numerical outside development and local tickers | 6 | 10 | 87 | 103 |
+| Numerical also outside training tickers | 0 | 0 | 3 | 3 |
+
+The 103 numerical questions cover 22 ticker IDs. Only DXC remains after
+excluding training IDs. Its three questions all concern PDF page 56 in
+the same year. IDs ending in -1 and -2 produced incompatible operands.
+The one ending in -3 lacked comparison labels. **BLOCKED** Independent
+full-filing validation still needs fresh PDFs and separately verified
+questions. The adapter should not be used to answer production questions.
+
+### Where performance breaks down
+
+These groups partition the numerical set in three different ways.
+
+| Reference evidence | Correct | Wrong | Refused | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Table only | 147 | 124 | 421 | 692 |
+| Text only | 0 | 42 | 237 | 279 |
+| Both | 12 | 29 | 115 | 156 |
+| All annotated IDs in top five | 151 | 127 | 510 | 788 |
+| At least one ID missing | 8 | 68 | 263 | 339 |
+| Single reference operation | 65 | 95 | 475 | 635 |
+| Multiple reference operations | 94 | 100 | 298 | 492 |
+
+The independent scoring pass below reads the frozen output and gold
+annotations only after prediction. It counts operations by opening
+parentheses in the reference program. Reference evidence is a set of IDs,
+not a guarantee that the adapter selected or used the right operands.
+Eight numerical matches lack at least one annotated source. They count
+toward numerical accuracy only.
+
+Of the 788 numerical questions with all annotated evidence retrieved,
+637 still missed. The largest refusal groups overall were no matching
+label (296) and missing comparison labels (194). Improving retrieval alone
+would leave the problem of selecting operands, handling units and planning
+operations across clauses. Prioritize these on development data and use
+fresh questions for future validation. Do not tune to the published misses.
+
+```sh
+PYTHONPATH=.:backend python evaluation/finqa_analysis.py /tmp/finqa-data evaluation/finqa-test/questions.jsonl
+```
