@@ -49,6 +49,18 @@ class Number(BaseModel):
     representation: Literal["percentage", "base_units", "fraction", "number"]
 
 
+class Step(BaseModel):
+    step_id: str
+    op: str
+    inputs: list[str]
+    label: str
+    value: str
+    unit: str
+    result_type: Literal["currency", "percent", "ratio", "number"]
+    fact_ids: list[str]
+    depends_on: list[str] = Field(default_factory=list)
+
+
 class Answer(BaseModel):
     answer: str
     formula: str
@@ -58,6 +70,7 @@ class Answer(BaseModel):
     status: Literal["verified", "verified_with_caveats", "insufficient_evidence"]
     result: Number | None
     error: Problem | None
+    steps: list[Step] = Field(default_factory=list)
 
 
 router = APIRouter(tags=["Calculations"])
@@ -95,6 +108,38 @@ def load_facts(document, db, keys):
     }
 
 
+def _step_label(
+    step: evaluator.EvalStep,
+    facts: dict[str, Fact],
+    prior: dict[str, evaluator.EvalStep],
+) -> str:
+    def arg_name(ref: str) -> str:
+        if ref in prior:
+            return prior[ref].step_id.upper()
+        f = facts[ref]
+        name = (f.metric_normalized or f.metric_raw).replace("_", " ")
+        return f"{name} ({f.period})"
+
+    parts = [arg_name(ref) for ref in step.inputs]
+    if step.op == "add":
+        return " + ".join(parts)
+    if step.op == "subtract":
+        return f"{parts[0]} − {parts[1]}"
+    if step.op == "multiply":
+        return f"{parts[0]} × {parts[1]}"
+    if step.op in {"divide", "ratio"}:
+        return f"{parts[0]} ÷ {parts[1]}"
+    if step.op == "margin":
+        return f"({parts[0]} ÷ {parts[1]}) × 100"
+    if step.op == "percent_change":
+        return f"({parts[0]} − {parts[1]}) ÷ {parts[1]} × 100"
+    if step.op == "average":
+        return f"average({', '.join(parts)})"
+    if step.op == "cagr":
+        return f"CAGR({parts[0]} → {parts[1]})"
+    return f"{step.op}({', '.join(parts)})"
+
+
 def execute(
     program: str,
     tree: Call,
@@ -105,6 +150,16 @@ def execute(
     keys = list(dict.fromkeys(tree.references()))
     rows = [facts[k] for k in keys if k in facts]
     outcome = evaluator.evaluate(tree, facts)
+    traced = (
+        evaluator.evaluate_steps(tree, facts)
+        if isinstance(outcome, evaluator.Result)
+        else outcome
+    )
+    expected_steps = (
+        [(s.op, s.result.value) for s in traced]
+        if isinstance(traced, list) and traced
+        else None
+    )
     checks = verify(
         tree,
         facts,
@@ -114,10 +169,12 @@ def execute(
         result_units=(outcome.result_type, outcome.unit)
         if isinstance(outcome, evaluator.Result)
         else None,
+        expected_steps=expected_steps,
     )
     verdict = status(checks)
     result = None
     error = None
+    steps_out: list[Step] = []
     if isinstance(outcome, evaluator.Failure):
         error = Problem(code=outcome.code, message=outcome.message)
         answer = error.message
@@ -140,6 +197,23 @@ def execute(
         if kind == "percent":
             with localcontext(rounding=ROUND_HALF_EVEN):
                 answer = f"{outcome.value:.2f}% (percentage)"
+        if isinstance(traced, list):
+            prior_map: dict[str, evaluator.EvalStep] = {}
+            for s in traced:
+                steps_out.append(
+                    Step(
+                        step_id=s.step_id,
+                        op=s.op,
+                        inputs=list(s.inputs),
+                        label=_step_label(s, facts, prior_map),
+                        value=str(s.result.value),
+                        unit=s.result.unit,
+                        result_type=s.result.result_type,
+                        fact_ids=list(s.fact_ids),
+                        depends_on=list(s.depends_on),
+                    )
+                )
+                prior_map[s.step_id] = s
     return Answer(
         answer=answer,
         formula=program,
@@ -151,6 +225,7 @@ def execute(
             Operand.model_validate({**vars(f), "value": str(f.value)}) for f in rows
         ],
         citations=[Citation.model_validate(f, from_attributes=True) for f in rows],
+        steps=steps_out,
     )
 
 

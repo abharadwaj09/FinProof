@@ -14,7 +14,7 @@ from app.metrics import parse_value
 from app.models import Fact
 from app.pipeline import _pdf_lock
 
-from .recompute import recompute
+from .recompute import recompute_steps
 
 
 @dataclass(frozen=True)
@@ -141,7 +141,7 @@ def same_period(rows):
     )
 
 
-def valid_period(op, rows):
+def valid_period(op, rows, child_calls=False, compatible_children=False):
     if any(
         not f.period
         or (
@@ -175,15 +175,22 @@ def valid_period(op, rows):
         )
     if op in {"ratio", "margin"}:
         return same_period(rows)
+    if (
+        child_calls
+        and compatible_children
+        and op in {"average", "subtract", "divide", "add"}
+        and len({f.period_type for f in rows}) == 1
+    ):
+        return True
     return same_period(rows) or (
-        op in {"average", "subtract", "divide"}
+        op in {"average", "subtract", "divide", "add"}
         and bool(rows[0].metric_normalized)
         and len({f.metric_normalized for f in rows}) == 1
         and len({f.period_type for f in rows}) == 1
     )
 
 
-def valid_scope(op, rows):
+def valid_scope(op, rows, child_calls=False, compatible_children=False):
     if (
         len(
             {
@@ -198,9 +205,29 @@ def valid_scope(op, rows):
         return False
     if len({(f.statement, f.section) for f in rows}) == 1:
         return True
+    if (
+        child_calls
+        and compatible_children
+        and op in {"average", "subtract", "divide", "add"}
+    ):
+        return True
+    if (
+        op in {"add", "subtract", "divide", "ratio", "margin"}
+        and same_period(rows)
+        and len(rows) >= 2
+        and all(f.statement == "balance" and f.fact_type == "monetary" for f in rows)
+    ):
+        return True
+    if (
+        op in {"add", "subtract"}
+        and same_period(rows)
+        and len(rows) == 2
+        and {f.metric_normalized for f in rows} == {"operating_cash_flow", "capex"}
+    ):
+        return True
     return (
         op in {"margin", "ratio"}
-        and len(rows) == 2
+        and len(rows) >= 2
         and same_period(rows)
         and all(f.fact_type == "monetary" for f in rows)
     )
@@ -240,6 +267,23 @@ def expected_units(dimension):
     }[kind]
 
 
+def _skeleton(node, facts: dict[str, Fact]):
+    if isinstance(node, str):
+        f = facts[node]
+        return ("leaf", f.metric_normalized, f.statement)
+    # Normalize FCF op difference when capex signs differ across sub-periods.
+    op = node.op
+    if (
+        op in {"add", "subtract"}
+        and len(node.args) == 2
+        and all(isinstance(c, str) for c in node.args)
+        and {facts[c].metric_normalized for c in node.args}
+        == {"operating_cash_flow", "capex"}
+    ):
+        op = "fcf"
+    return (op, tuple(_skeleton(child, facts) for child in node.args))
+
+
 def verify(
     tree: Call,
     facts: dict[str, Fact],
@@ -248,6 +292,7 @@ def verify(
     *,
     sources: Sources | None = None,
     result_units: tuple[str, str] | None = None,
+    expected_steps: list[tuple[str, Decimal]] | None = None,
 ) -> list[Check]:
     keys = list(dict.fromkeys(tree.references()))
     missing = [key for key in keys if key not in facts]
@@ -283,8 +328,20 @@ def verify(
             f = facts[node]
             return f.fact_type, f.currency
         inputs = [facts[key] for key in node.references()]
-        periods &= valid_period(node.op, inputs)
-        scopes &= valid_scope(node.op, inputs)
+        has_calls = any(isinstance(child, Call) for child in node.args)
+        compat = False
+        if has_calls:
+            child_skels = [_skeleton(child, facts) for child in node.args]
+            compat = (
+                all(isinstance(child, Call) for child in node.args)
+                and len(set(child_skels)) == 1
+            )
+        periods &= valid_period(
+            node.op, inputs, child_calls=has_calls, compatible_children=compat
+        )
+        scopes &= valid_scope(
+            node.op, inputs, child_calls=has_calls, compatible_children=compat
+        )
         return dimension(node.op, [inspect(child) for child in node.args])
 
     output = inspect(tree)
@@ -293,8 +350,17 @@ def verify(
     )
     if units and result_units is not None:
         units = expected_units(output) == result_units
-    calculated, warnings = recompute(tree, facts)
-    exact = calculated is not None and calculated == result
+    calculated, recomputed_steps, warnings = recompute_steps(tree, facts)
+    steps_match = expected_steps is None or (
+        len(expected_steps) == len(recomputed_steps)
+        and all(
+            op_a == op_b and val_a == val_b
+            for (op_a, val_a), (op_b, val_b) in zip(
+                expected_steps, recomputed_steps, strict=True
+            )
+        )
+    )
+    exact = calculated is not None and calculated == result and steps_match
     checks.extend(
         [
             Check(

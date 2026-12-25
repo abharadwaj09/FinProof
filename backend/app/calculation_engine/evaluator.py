@@ -86,6 +86,16 @@ def apply(node: Call, args: list[Result], facts: dict[str, Fact]) -> Result | Fa
     return Result(x / y, "ratio", "ratio")
 
 
+@dataclass(frozen=True)
+class EvalStep:
+    step_id: str
+    op: str
+    inputs: tuple[str, ...]
+    fact_ids: tuple[str, ...]
+    depends_on: tuple[str, ...]
+    result: Result
+
+
 def evaluate(tree: Call, facts: dict[str, Fact]) -> Result | Failure:
     def visit(node):
         if isinstance(node, str):
@@ -103,6 +113,62 @@ def evaluate(tree: Call, facts: dict[str, Fact]) -> Result | Failure:
     try:
         with localcontext(Context(prec=34, rounding=ROUND_HALF_EVEN)):
             return visit(tree)
+    except DecimalException:
+        return Failure(
+            "decimal_error", "The result is outside the supported numeric range."
+        )
+
+
+def evaluate_steps(tree: Call, facts: dict[str, Fact]) -> list[EvalStep] | Failure:
+    """Return ordered bottom-up intermediate + root evaluation steps."""
+    steps: list[EvalStep] = []
+
+    def walk(node: Call | str) -> tuple[Result, str, tuple[str, ...]] | Failure:
+        if isinstance(node, str):
+            if node not in facts:
+                return Failure("unknown_fact", "A requested fact is unavailable.")
+            val = operand(facts[node])
+            if isinstance(val, Failure):
+                return val
+            return val, node, (node,)
+        child_results: list[Result] = []
+        child_inputs: list[str] = []
+        leaf_ids: list[str] = []
+        deps: list[str] = []
+        for arg in node.args:
+            out = walk(arg)
+            if isinstance(out, Failure):
+                return out
+            res, ref, arg_leaves = out
+            child_results.append(res)
+            child_inputs.append(ref)
+            if isinstance(arg, Call):
+                deps.append(ref)
+            for k in arg_leaves:
+                if k not in leaf_ids:
+                    leaf_ids.append(k)
+        node_res = apply(node, child_results, facts)
+        if isinstance(node_res, Failure):
+            return node_res
+        step_id = f"s{len(steps) + 1}"
+        steps.append(
+            EvalStep(
+                step_id=step_id,
+                op=node.op,
+                inputs=tuple(child_inputs),
+                fact_ids=tuple(leaf_ids),
+                depends_on=tuple(deps),
+                result=node_res,
+            )
+        )
+        return node_res, step_id, tuple(leaf_ids)
+
+    try:
+        with localcontext(Context(prec=34, rounding=ROUND_HALF_EVEN)):
+            out = walk(tree)
+            if isinstance(out, Failure):
+                return out
+            return steps
     except DecimalException:
         return Failure(
             "decimal_error", "The result is outside the supported numeric range."

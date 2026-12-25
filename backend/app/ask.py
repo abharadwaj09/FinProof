@@ -29,7 +29,7 @@ from .verification.checks import Check, verify_lookup
 from .verification.question import question_check
 
 TAXONOMY_VERSION = sha256(repr(taxonomy).encode()).hexdigest()
-PARSER_VERSION = "ask-v2"
+PARSER_VERSION = "ask-v3"
 KNOWN = set().union(*taxonomy.values())
 router = APIRouter(
     tags=["Questions"], responses={404: {"model": Problem}, 422: {"model": Problem}}
@@ -194,6 +194,7 @@ def lookup(fact):
         "error": None,
         "operands": [Operand.model_validate({**vars(fact), "value": str(fact.value)})],
         "citations": [Citation.model_validate(fact, from_attributes=True)],
+        "steps": [],
     }
 
 
@@ -209,9 +210,10 @@ def explain_outflow(answer, question, operation, facts):
     return answer
 
 
-def sentence(parsed, data, question):
+def sentence(parsed, data, question, definition_note=None):
     years = [x["period"] if isinstance(x, dict) else x.period for x in data["operands"]]
-    periods = " and ".join(dict.fromkeys(years))
+    unique_years = list(dict.fromkeys(years))
+    periods = " and ".join(unique_years)
     names = {
         "net_sales_excluding_other_income": "net sales",
         "eps_diluted": "diluted EPS",
@@ -220,6 +222,57 @@ def sentence(parsed, data, question):
     labels = [names.get(m, m.replace("_", " ")) for m in parsed.metrics]
     label = labels[0]
     value = data["answer"]
+    if parsed.operation == "multi_hop":
+        fam = parsed.family or ""
+        res = data["result"]
+        if res["result_type"] == "currency":
+            value = f"{Decimal(res['value']):,f} {res['unit']}"
+        elif res["result_type"] == "ratio":
+            value = res["value"]
+        if fam == "margin_change":
+            base_name = {
+                "gross_profit": "gross margin",
+                "operating_income": "operating margin",
+                "net_income": "net margin",
+            }.get(parsed.metrics[0], f"{labels[0]} margin")
+            pct_val = f"{Decimal(res['value']):.2f} percentage points"
+            p_hi, p_lo = sorted(unique_years, reverse=True)[:2]
+            text = f"The change in {base_name} for {p_hi} compared with {p_lo} was {pct_val}."
+        elif fam == "average_metric":
+            text = f"Average {labels[0]} across {', '.join(unique_years)} was {value}."
+        elif fam == "multi_year_total":
+            text = f"Total {labels[0]} across {', '.join(unique_years)} was {value}."
+        elif fam == "combined_opex":
+            text = f"Combined R&D and SG&A expenses for {periods} were {value}."
+        elif fam == "opex_share_of_revenue":
+            text = f"Combined R&D and SG&A expenses relative to revenue for {periods} were {value}."
+        elif fam == "net_debt":
+            text = f"Net debt for {periods} was {value}."
+        elif fam == "debt_to_equity":
+            text = f"Debt-to-equity ratio for {periods} was {value}."
+        elif fam == "quick_ratio":
+            text = f"Quick ratio for {periods} was {value}."
+        elif fam == "free_cash_flow":
+            text = f"Free cash flow for {periods} was {value}."
+        elif fam == "free_cash_flow_change":
+            p_hi, p_lo = sorted(unique_years, reverse=True)[:2]
+            text = f"The change in free cash flow for {p_hi} compared with {p_lo} was {value}."
+        elif fam == "free_cash_flow_margin":
+            text = f"Free cash flow margin for {periods} was {value}."
+        elif fam == "free_cash_flow_ratio":
+            text = f"Free cash flow to revenue ratio for {periods} was {value}."
+        elif fam == "working_capital":
+            text = f"Working capital for {periods} was {value}."
+        elif fam == "working_capital_change":
+            p_hi, p_lo = sorted(unique_years, reverse=True)[:2]
+            text = f"The change in working capital for {p_hi} compared with {p_lo} was {value}."
+        elif fam == "combined_component_ratio":
+            text = f"The combined component share ({' + '.join(labels[:-1])} vs {labels[-1]}) for {periods} was {value}."
+        else:
+            text = f"The calculated result for {', '.join(labels)} ({periods}) was {value}."
+        if definition_note:
+            return f"{text} {definition_note.rstrip('.')}" + "."
+        return text
     if parsed.operation == "margin":
         label = f"margin of {labels[0]} over {labels[1]}"
         if parsed.metrics[1] == "revenue":
@@ -318,6 +371,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             "result": None,
             "error": None,
             "status": "insufficient_evidence",
+            "steps": [],
         }
     elif plan.formula:
         data = run_program(
@@ -336,7 +390,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                 )
     if data["result"]:
         data["answer"] = explain_outflow(
-            sentence(parsed, data, question),
+            sentence(parsed, data, question, plan.definition_note),
             question,
             parsed.operation,
             [f for f in rows if f.fact_id in plan.ids],
