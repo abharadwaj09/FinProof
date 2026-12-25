@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import Rail, { Footer, WakeNotice } from "@/components/rail";
 import "./globals.css";
 import "./workspace.css";
+import "./finproof.css";
 
 const inter = localFont({
   src: "../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",

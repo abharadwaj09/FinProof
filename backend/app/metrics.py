@@ -46,7 +46,16 @@ DASHES = {"—", "–", "-", "−"}
 
 
 def parse_value(raw: str) -> Decimal | None:
-    text = raw.strip().replace("$", "").strip().removesuffix("%").strip()
+    text = (
+        raw.strip()
+        .replace("$", "")
+        .replace("\u2005", "")
+        .replace("\u2009", "")
+        .replace("\u00a0", "")
+        .strip()
+        .removesuffix("%")
+        .strip()
+    )
     if text in DASHES:
         return Decimal(0)
     negative = text.startswith("(") and text.endswith(")")

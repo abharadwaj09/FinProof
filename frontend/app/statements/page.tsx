@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useState, useEffect } from "react";
-import { ReportPicker, ReportSwitcher } from "@/components/report-picker";
+import { ReportSwitcher } from "@/components/report-picker";
 import { statements, explain, mock, type Doc, type Filing } from "@/lib/api";
 import { units } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
@@ -114,7 +114,10 @@ function Report({ doc }: { doc: Doc }) {
               }
             }}
           >
-            {label}
+            <span className="wideLabel">{label}</span>
+            <span className="shortLabel">
+              {["Income", "Balance", "Cash flow"][i]}
+            </span>
           </button>
         ))}
       </div>
@@ -139,7 +142,15 @@ function Report({ doc }: { doc: Doc }) {
                 choose={choose}
               />
             )}
-            <h2>{title}</h2>
+            {kind !== "cash_flow" && (
+              <a className="detailJump" href="#all-figures">
+                {kind === "income"
+                  ? "Income statement detail"
+                  : "View balance sheet"}{" "}
+                →
+              </a>
+            )}
+            <h2 className="statementHeading">{title}</h2>
             <p className="sub">
               {units(
                 statement.sections.flatMap((section) =>
@@ -148,7 +159,7 @@ function Report({ doc }: { doc: Doc }) {
               )}
             </p>
             <p className="cue">Scroll for more years →</p>
-            <div className="sheetWrap">
+            <div className="sheetWrap" id="all-figures">
               <div
                 role="region"
                 aria-label={title}
@@ -158,7 +169,18 @@ function Report({ doc }: { doc: Doc }) {
                 <table className="sheet">
                   <thead>
                     <tr>
-                      <th scope="col">Line item</th>
+                      <th scope="col">
+                        <span className="wideLabel">Line item</span>
+                        <span className="shortLabel">
+                          {
+                            units(
+                              statement.sections.flatMap((s) =>
+                                s.rows.flatMap((r) => r.cells),
+                              ),
+                            ).split(",")[0]
+                          }
+                        </span>
+                      </th>
                       {years.map((y) => (
                         <th key={y} scope="col">
                           {y}
@@ -223,24 +245,35 @@ function Report({ doc }: { doc: Doc }) {
 export default function Statements() {
   const reports = useReports();
   const { error, reload, current } = reports;
-  if (!current)
-    return (
-      <div className="analyst">
-        <ReportPicker reports={reports} />
-      </div>
-    );
   return (
     <div className="statements">
       <header>
-        <h1>Statements</h1>
-        {mock && <small>Recorded mode</small>}
+        <div>
+          <h1>Statements</h1>
+          <p className="sub">
+            {current
+              ? "USD millions unless otherwise indicated · Select a value to view its source."
+              : "Explore financial statements from your annual report."}
+          </p>
+        </div>
+        {mock && <small className="recordedBadge">Offline data</small>}
         <ReportSwitcher reports={reports} />
       </header>
       {error ? (
         <p role="alert">
           {error} <button onClick={reload}>Retry</button>
         </p>
-      ) : current?.status === "ready" ? (
+      ) : !current ? (
+        reports.docs ? (
+          <EmptyState
+            title="No report selected"
+            description="Choose a ready report from My Reports to view its statements."
+            showLibrary
+          />
+        ) : (
+          <p role="status">Loading reports…</p>
+        )
+      ) : current.status === "ready" ? (
         <Report key={current.document_id} doc={current} />
       ) : (
         <EmptyState

@@ -937,6 +937,35 @@ def disclosure_question_check(
                 "Company, note, metric, and period match the disclosure lookup.",
             )
 
+    # 7. General note-table lookup (verified independently by note, period, and row tokens)
+    if note_req and len(periods) == 1 and formula is None and len(facts) == 1:
+        f = facts[0]
+        row_lbl = getattr(f, "row_label", None) or getattr(f, "metric_raw", "")
+        sub_lbl = getattr(f, "subsection_title", None) or ""
+        note_t = getattr(f, "note_title", None) or ""
+        row_toks = set(normalize(row_lbl).split())
+        all_toks = set(normalize(f"{row_lbl} {sub_lbl} {note_t}").split())
+        q_content = {
+            t
+            for t in q_toks
+            if len(t) >= 3 and t not in {"note", note_req.lower()} and not t.isdigit()
+        }
+        if (
+            getattr(f, "source_kind", "statement") == "footnote"
+            and getattr(f, "note_number", None) == note_req
+            and getattr(f, "period", None) == periods[0]
+            and (
+                len(q_content & row_toks) >= 2
+                or (len(q_content & row_toks) >= 1 and len(q_content & all_toks) >= 2)
+            )
+            and len(row_toks - q_content) <= 2
+        ):
+            return Check(
+                "scope",
+                True,
+                "Company, requested note, row label, and period match the disclosure lookup.",
+            )
+
     return failed(
         "The disclosure calculation or operands do not match an independently verified question family."
     )

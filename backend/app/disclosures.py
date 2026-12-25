@@ -52,7 +52,7 @@ _RESTATEMENT_TEXT_RE = re.compile(
     re.IGNORECASE,
 )
 _NOTES_SECTION = re.compile(
-    r"(?im)^\s*(?:\d+\.\s+)?notes to (?:the )?(?:consolidated )?financial statements\b"
+    r"(?im)^\s*(?:\d+\.\s+)?notes to (?:the\s+(?:[A-Z][A-Za-z0-9&.,'-]+\s+){0,4})?(?:consolidated )?financial statements\b"
 )
 
 _NOTE_WORD_HEADING = re.compile(

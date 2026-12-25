@@ -95,7 +95,7 @@ def test_metadata_only(provider, monkeypatch, name):
     monkeypatch.setenv("LLM_PROVIDER", name)
 
     def mock(url, **kwargs):
-        assert kwargs["timeout"] == 4.0
+        assert kwargs["timeout"] == 8.0
         body = kwargs["json"]
         if name == "openai":
             prompt = body["messages"][1]["content"]

@@ -1,5 +1,5 @@
 import { useMemo, useEffect, useRef, useState } from "react";
-import { CheckCircle2, XCircle, X, FileText } from "lucide-react";
+import { FpIcon } from "./fp-icon";
 import {
   footnotes,
   type Answer,
@@ -63,10 +63,16 @@ const SCALE_POWER: Record<number, { shift: number; label: string }> = {
   1000000000: { shift: 9, label: "billion" },
 };
 
-export function dominantMonetaryScale(operands: Answer["operands"]): number | undefined {
+export function dominantMonetaryScale(
+  operands: Answer["operands"],
+): number | undefined {
   let maxScale = 0;
   for (const op of operands) {
-    if (op.fact_type === "monetary" && op.scale in SCALE_POWER && op.scale > maxScale) {
+    if (
+      op.fact_type === "monetary" &&
+      op.scale in SCALE_POWER &&
+      op.scale > maxScale
+    ) {
       maxScale = op.scale;
     }
   }
@@ -99,7 +105,9 @@ function formatScaledDecimal(value: string, shift: number): string | null {
     return `${neg}0.${fracDigits.slice(0, 4).replace(/0+$/, "")}`;
   }
   const intOut = cents / 100n;
-  const fracOut = Number(cents % 100n).toString().padStart(2, "0");
+  const fracOut = Number(cents % 100n)
+    .toString()
+    .padStart(2, "0");
   const neg = sign && cents > 0n ? "-" : "";
   return `${neg}${intOut.toLocaleString("en-US")}.${fracOut}`;
 }
@@ -144,7 +152,11 @@ export function formatStepValue(
 }
 
 export function formula(a: Evidence) {
-  if (a.steps && a.steps.length > 0 && (a.parsed.operation === "multi_hop" || a.operands.length > 2)) {
+  if (
+    a.steps &&
+    a.steps.length > 0 &&
+    (a.parsed.operation === "multi_hop" || a.operands.length > 2)
+  ) {
     return a.steps.at(-1)!.label;
   }
   const [x, y] = a.operands.map((op) => name(op) + " (" + op.period + ")");
@@ -172,7 +184,9 @@ export function chips(
     <NumberChip
       key={op.fact_id}
       className="chip"
-      aria-pressed={active?.answer === a && active.index === index && !active?.narrative}
+      aria-pressed={
+        active?.answer === a && active.index === index && !active?.narrative
+      }
       onClick={() => onSelect({ answer: a, index })}
     >
       {op.raw_text}
@@ -205,7 +219,9 @@ function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
   );
   return (
     <section aria-label="Footnotes">
-      <strong>{hasLinkedDisclosure ? "Linked footnotes" : "Footnotes · limited"}</strong>
+      <strong>
+        {hasLinkedDisclosure ? "Linked footnotes" : "Footnotes · limited"}
+      </strong>
       {notes === null ? (
         <p>Could not load footnotes. Reopen the source to retry.</p>
       ) : !notes ? (
@@ -273,7 +289,8 @@ export function Trail({
     (targetDocId && docs?.find((d) => d.document_id === targetDocId)) || doc;
   const firstStatementIndex = a
     ? a.operands.findIndex(
-        (item) => item.source_kind !== "footnote" && !item.fact_id.startsWith("d_"),
+        (item) =>
+          item.source_kind !== "footnote" && !item.fact_id.startsWith("d_"),
       )
     : -1;
   const [jump, setJump] = useState<{ selection?: Selection; page: number }>();
@@ -288,7 +305,7 @@ export function Trail({
   return (
     <>
       <div className="sourceHeader">
-        <FileText size={16} />
+        <FpIcon name="document" size={16} className="pdfIconAccent" />
         <strong>
           {activeDoc.company ? `${activeDoc.company} · ` : ""}
           {activeDoc.filename}
@@ -308,7 +325,7 @@ export function Trail({
           </select>
         )}
         <button className="close" aria-label="Close evidence" onClick={close}>
-          <X size={19} />
+          <FpIcon name="close" size={18} />
         </button>
       </div>
       <Viewer
@@ -402,36 +419,55 @@ export function Trail({
           </>
         ) : active === 0 && op ? (
           <>
-            <p className="factTitle">
-              <span className="sourceTag">{operandSourceTag(op)}</span>{" "}
-              {name(op)} · {op.period}
-            </p>
-            <p>
-              {op.currency} {op.raw_text}{" "}
-              {op.fact_type === "per_share"
-                ? "per share"
-                : (
-                    {
-                      1000000: "million",
-                      10000000: "crore",
-                      1000: "thousand",
-                      1000000000: "billion",
-                    } as Record<number, string>
-                  )[op.scale]}
-            </p>
+            <dl className="kvRows">
+              <div className="kvRow">
+                <dt>Reported value</dt>
+                <dd className="tabular-nums">
+                  {op.raw_text} {op.currency}
+                  {op.fact_type === "per_share"
+                    ? " per share"
+                    : ((
+                        {
+                          1000000: " million",
+                          10000000: " crore",
+                          1000: " thousand",
+                          1000000000: " billion",
+                        } as Record<number, string>
+                      )[op.scale] ?? "")}
+                </dd>
+              </div>
+              <div className="kvRow">
+                <dt>Source</dt>
+                <dd>
+                  {op.source_kind === "footnote" || op.fact_id.startsWith("d_")
+                    ? `${op.note_title || "Note disclosure"}${op.subsection_title ? ` · ${op.subsection_title}` : ""}`
+                    : ({
+                        balance: "Balance sheet",
+                        income: "Income statement",
+                        cash_flow: "Cash flow statement",
+                      }[op.statement ?? ""] ?? op.statement)}{" "}
+                  ·{" "}
+                  {cite.printed_page_number != null
+                    ? "Printed page " + cite.printed_page_number
+                    : "PDF page " + (cite.pdf_page_index + 1)}
+                </dd>
+              </div>
+              <div className="kvRow">
+                <dt>Verification</dt>
+                <dd>
+                  <button
+                    className="kvVerifyLink"
+                    onClick={() => setTab({ selection, index: 2 })}
+                  >
+                    {a.checks.filter((c) => c.passed).length} of{" "}
+                    {a.checks.length} checks passed
+                  </button>
+                </dd>
+              </div>
+            </dl>
             <p className="sub">
-              {op.source_kind === "footnote" || op.fact_id.startsWith("d_")
-                ? `${op.note_title || "Note disclosure"}${op.subsection_title ? ` · ${op.subsection_title}` : ""}`
-                : ({
-                    balance: "Balance sheet",
-                    income: "Income statement",
-                    cash_flow: "Cash flow statement",
-                  }[op.statement ?? ""] ?? op.statement)}{" "}
-              ·{" "}
-              {cite.printed_page_number != null
-                ? "Printed page " + cite.printed_page_number
-                : "PDF page " + (cite.pdf_page_index + 1)}{" "}
-              · Raw text “{op.raw_text}”
+              <span className="sourceTag">{operandSourceTag(op)}</span>{" "}
+              {name(op)} · {op.period} · Raw text “{op.raw_text}”
             </p>
             {(op.source_kind === "footnote" || op.fact_id.startsWith("d_")) &&
               firstStatementIndex >= 0 && (
@@ -444,13 +480,6 @@ export function Trail({
                   Return to originating statement →
                 </button>
               )}
-            <button
-              className="inspect"
-              onClick={() => setTab({ selection, index: 2 })}
-            >
-              {a.checks.filter((c) => c.passed).length} of {a.checks.length}{" "}
-              checks passed →
-            </button>
             {target && selection && (
               <button
                 className="inspect"
@@ -467,7 +496,9 @@ export function Trail({
           </>
         ) : active === 1 ? (
           <>
-            <strong>{a.formula ? "Calculation inputs" : "Direct lookup"}</strong>
+            <strong>
+              {a.formula ? "Calculation inputs" : "Direct lookup"}
+            </strong>
             <ol>
               {a.operands.map((item) => (
                 <li key={item.fact_id}>
@@ -489,7 +520,9 @@ export function Trail({
                 <ol className="calcSteps">
                   {a.steps.map((step) => (
                     <li key={step.step_id}>
-                      <span className="stepId">{step.step_id.toUpperCase()}</span>{" "}
+                      <span className="stepId">
+                        {step.step_id.toUpperCase()}
+                      </span>{" "}
                       <span>{step.label}</span> ={" "}
                       <strong className="tabular-nums">
                         {formatStepValue(
@@ -500,7 +533,8 @@ export function Trail({
                         )}
                       </strong>{" "}
                       <span className="sub tabular-nums">
-                        (exact: {step.value}{step.unit ? ` ${step.unit}` : ""})
+                        (exact: {step.value}
+                        {step.unit ? ` ${step.unit}` : ""})
                       </span>
                     </li>
                   ))}
@@ -521,18 +555,19 @@ export function Trail({
               Answer checks ·{" "}
               {op
                 ? `${name(op)} · ${op.period}`
-                : narrative?.note_title || narrative?.source_section.toUpperCase()}
+                : narrative?.note_title ||
+                  narrative?.source_section.toUpperCase()}
             </p>
             {a.checks.map((c) => (
               <div className="check" key={c.name}>
                 {c.passed ? (
-                  <CheckCircle2 size={17} aria-label="Pass" />
+                  <span className="checkPassIcon" aria-label="Pass">
+                    <FpIcon name="verified" size={16} />
+                  </span>
                 ) : (
-                  <XCircle
-                    size={17}
-                    color="var(--error-red)"
-                    aria-label="Fail"
-                  />
+                  <span className="checkFailIcon" aria-label="Fail">
+                    <FpIcon name="close" size={16} />
+                  </span>
                 )}
                 <div>
                   <strong>{c.name.replaceAll("_", " ")}</strong>
@@ -583,10 +618,15 @@ export function Source({
       className={expanded ? "source expanded" : "source"}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (expanded) expand(false);
+        else close();
       }}
     >
       <div className="summary">
+        <button className="sourceReturn" onClick={close}>
+          <FpIcon name="back" size={18} />{" "}
+          {children ? "Back to answer" : "Back to statements"}
+        </button>
         {children ??
           (answer && item ? (
             <>
@@ -602,7 +642,11 @@ export function Source({
           ))}
       </div>
       <div className="trail">
-        <button className="expand" onClick={() => expand(!expanded)}>
+        <button
+          className="expand"
+          aria-pressed={expanded}
+          onClick={() => expand(!expanded)}
+        >
           {expanded ? "Collapse" : "Expand"}
         </button>
         <Trail

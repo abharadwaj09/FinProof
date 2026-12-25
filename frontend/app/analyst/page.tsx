@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, createContext, useContext } from "react";
-import { ArrowUp, ArrowUpRight, FileText } from "lucide-react";
+import Link from "next/link";
+import { FpIcon } from "@/components/fp-icon";
 import {
   ask,
   explain,
@@ -10,11 +11,7 @@ import {
   type Answer,
   type Doc,
 } from "@/lib/api";
-import {
-  ComparePicker,
-  ReportPicker,
-  ReportSwitcher,
-} from "@/components/report-picker";
+import { ComparePicker, ReportSwitcher } from "@/components/report-picker";
 import { calculationCode } from "@/lib/calculation-code";
 import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
@@ -27,51 +24,10 @@ import {
   operandSourceTag,
   type Selection,
 } from "@/components/trail";
+const Scope = createContext("");
 const Suggestions = createContext<string[]>([]);
 type Entry = { question: string; answer: Answer };
 
-// Interpolate fixed-point digits only for presentation. Always announce the final value.
-function Figure({ value, animate }: { value: string; animate: boolean }) {
-  const [frame, setFrame] = useState<string>();
-  useEffect(() => {
-    if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
-    const digits = value.match(/[\d,]+(?:\.(\d+))?/);
-    if (!digits) return;
-    const places = digits[1]?.length ?? 0;
-    const target = BigInt(digits[0].replace(/[.,]/g, ""));
-    const start = performance.now();
-    let id: number;
-    function tick(now: number) {
-      const t = Math.min(1, Math.max(0, (now - start) / 180));
-      if (t === 1) {
-        setFrame(undefined);
-        return;
-      }
-      const n =
-        (target * BigInt(Math.round((1 - (1 - t) ** 3) * 1000))) / 1000n;
-      const s = n.toString().padStart(places + 1, "0");
-      const whole = BigInt(s.slice(0, s.length - places)).toLocaleString(
-        "en-US",
-      );
-      setFrame(
-        value.replace(
-          digits![0],
-          whole + (places ? "." + s.slice(-places) : ""),
-        ),
-      );
-      id = requestAnimationFrame(tick);
-    }
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, [value, animate]);
-  return (
-    <span className="count">
-      <span style={{ visibility: frame ? "hidden" : "visible" }}>{value}</span>
-      {frame && <span aria-hidden>{frame}</span>}
-    </span>
-  );
-}
 function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
   const chips = a.operands.map((op, index) => (
     <span key={op.fact_id} className="workingOperand">
@@ -176,19 +132,78 @@ function Working({ a, choose }: { a: Answer; choose: (s: Selection) => void }) {
     </div>
   );
 }
+function toggleSavedAnswer(
+  question: string,
+  answer: Answer,
+  scope: string,
+): boolean {
+  try {
+    const raw = sessionStorage.getItem("finproof.savedAnswers");
+    const list: Array<{
+      id: string;
+      question: string;
+      answer: string;
+      status: string;
+      document_id?: string;
+      saved_at: string;
+    }> = raw ? JSON.parse(raw) : [];
+    const valueText = answer.answer.replace(" (percentage)", "");
+    const id = `${scope}::${question}::${valueText}`;
+    const exists = list.some((item) => item.id === id);
+    const next = exists
+      ? list.filter((item) => item.id !== id)
+      : [
+          {
+            id,
+            question,
+            answer: valueText,
+            status: answer.status,
+            document_id:
+              answer.operands[0]?.document_id ??
+              (scope.startsWith("compare.") ? undefined : scope),
+            scope,
+            saved_at: new Date().toISOString(),
+          },
+          ...list.slice(0, 49),
+        ];
+    sessionStorage.setItem("finproof.savedAnswers", JSON.stringify(next));
+    return !exists;
+  } catch {
+    return false;
+  }
+}
+
+function isAnswerSaved(
+  question: string,
+  answer: Answer,
+  scope: string,
+): boolean {
+  try {
+    const raw = sessionStorage.getItem("finproof.savedAnswers");
+    if (!raw) return false;
+    const list: Array<{ id: string }> = JSON.parse(raw);
+    const valueText = answer.answer.replace(" (percentage)", "");
+    return list.some(
+      (item) => item.id === `${scope}::${question}::${valueText}`,
+    );
+  } catch {
+    return false;
+  }
+}
+
 function Response({
   entry,
   choose,
   send,
-  animate = false,
 }: {
   entry: Entry;
   choose: (s: Selection) => void;
   send: (q: string) => void;
-  animate?: boolean;
 }) {
   const starters = useContext(Suggestions);
+  const scope = useContext(Scope);
   const { answer: a, question } = entry;
+  const [saved, setSaved] = useState(() => isAnswerSaved(question, a, scope));
   const code = calculationCode(a);
   const value = a.answer.replace(" (percentage)", "");
   const split = a.result
@@ -197,194 +212,257 @@ function Response({
   const years = a.clarification?.startsWith("Which period")
     ? a.clarification.match(/FY\d{4}/g)
     : [];
+  const primaryOp = a.operands[0];
+  const primaryCite = a.citations[0];
+  const primaryStmtLabel = primaryOp
+    ? primaryOp.source_kind === "footnote" || primaryOp.fact_id.startsWith("d_")
+      ? primaryOp.note_title ||
+        (primaryOp.note_number ? `Note ${primaryOp.note_number}` : "Footnote")
+      : ({
+          balance: "Balance sheet",
+          income: "Income statement",
+          cash_flow: "Cash flow statement",
+        }[primaryOp.statement ?? ""] ??
+        primaryOp.statement ??
+        "Financial statement")
+    : undefined;
   const narrativeStatus = a.narrative_status ?? "not_requested";
   const narrativeClaims = a.narrative_claims ?? [];
   const showNarrativeSection = narrativeStatus !== "not_requested";
-  const isPureNarrative =
-    a.operands.length === 0 && narrativeClaims.length > 0;
+  const isPureNarrative = a.operands.length === 0 && narrativeClaims.length > 0;
   return (
     <article className="reply">
       <div className="byline">
         <p className="question">{question}</p>
-        <StatusBadge
-          status={
-            a.status === "verified"
-              ? "verified"
-              : a.status === "verified_with_caveats"
-                ? "caveats"
-                : "insufficient"
-          }
-        />
       </div>
-      <p className="answer">
-        {split ? (
-          <>
-            <span className="context">{split[1]}</span>
+      <div className="answerLayout">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/finproof-mark-color.svg"
+          alt=""
+          width={28}
+          height={28}
+          className="answerMark"
+          aria-hidden
+        />
+        <div className="answerBody">
+          <div className="answerTopRow">
+            {a.clarification ? (
+              <span className="clarifyBadge">One more detail</span>
+            ) : (
+              <StatusBadge
+                status={
+                  a.status === "verified"
+                    ? "verified"
+                    : a.status === "verified_with_caveats"
+                      ? "caveats"
+                      : "insufficient"
+                }
+              />
+            )}
+            {!a.clarification && (
+              <button
+                type="button"
+                className={saved ? "bookmarkBtn saved" : "bookmarkBtn"}
+                aria-pressed={saved}
+                aria-label={saved ? "Remove saved answer" : "Save answer"}
+                title={saved ? "Saved to Library" : "Save answer"}
+                onClick={() => setSaved(toggleSavedAnswer(question, a, scope))}
+              >
+                <FpIcon name="bookmark" size={18} />
+              </button>
+            )}
+          </div>
+          <p className="answer">
+            {split ? (
+              <>
+                <button
+                  className="inlineValue"
+                  aria-label={split[2] + ", view source"}
+                  onClick={() =>
+                    choose({ answer: a, index: 0, calculation: !!a.formula })
+                  }
+                >
+                  {split[2]}
+                </button>
+                <span className="sr-only">.</span>
+                <span className="context">
+                  {split[1].replace(/\s+(?:was|were)\s*$/i, "").trim()}.
+                </span>
+                {split[3] && <span className="sub block">{split[3]}</span>}
+              </>
+            ) : (
+              value
+            )}
+          </p>
+          {primaryOp && primaryCite && (
             <button
-              className="inlineValue"
-              aria-label={split[2] + ", view source"}
+              type="button"
+              className="answerSourceLink"
+              onClick={() => choose({ answer: a, index: 0 })}
+            >
+              <span>
+                {primaryStmtLabel} · PDF page {primaryCite.pdf_page_index + 1}
+              </span>
+              <FpIcon name="open-source" size={15} />
+            </button>
+          )}
+          {a.compatibility_notes && a.compatibility_notes.length > 0 && (
+            <p className="compatNote sub" role="note">
+              {a.compatibility_notes.join(" ")}
+            </p>
+          )}
+          {a.restatement_notices &&
+            a.restatement_notices.filter(
+              (n) => !(a.compatibility_notes ?? []).includes(n),
+            ).length > 0 && (
+              <p className="compatNote sub" role="note">
+                {a.restatement_notices
+                  .filter((n) => !(a.compatibility_notes ?? []).includes(n))
+                  .join(" ")}
+              </p>
+            )}
+          {a.legal_disclaimer && (
+            <p className="compatNote sub" role="note">
+              {a.legal_disclaimer}
+            </p>
+          )}
+          {years?.map((year) => (
+            <button
+              className="year"
+              key={year}
               onClick={() =>
-                choose({ answer: a, index: 0, calculation: !!a.formula })
+                send(question.replace(/\?$/, "") + " in " + year + "?")
               }
             >
-              <Figure value={split[2]} animate={animate} />
+              {year}
             </button>
-            <span className="sr-only">.</span>
-            {split[3] && <span className="sub block">{split[3]}</span>}
-          </>
-        ) : (
-          value
-        )}
-      </p>
-      {a.compatibility_notes && a.compatibility_notes.length > 0 && (
-        <p className="compatNote sub" role="note">
-          {a.compatibility_notes.join(" ")}
-        </p>
-      )}
-      {a.restatement_notices &&
-        a.restatement_notices.filter(
-          (n) => !(a.compatibility_notes ?? []).includes(n),
-        ).length > 0 && (
-          <p className="compatNote sub" role="note">
-            {a.restatement_notices
-              .filter((n) => !(a.compatibility_notes ?? []).includes(n))
-              .join(" ")}
-          </p>
-        )}
-      {a.legal_disclaimer && (
-        <p className="compatNote sub" role="note">
-          {a.legal_disclaimer}
-        </p>
-      )}
-      {years?.map((year) => (
-        <button
-          className="year"
-          key={year}
-          onClick={() =>
-            send(question.replace(/\?$/, "") + " in " + year + "?")
-          }
-        >
-          {year}
-        </button>
-      ))}
-      {a.operands.length > 0 ? (
-        <>
-          <Working a={a} choose={choose} />
-          {code && (
-            <details className="my-3 min-w-0 text-sm">
-              <summary className="cursor-pointer underline underline-offset-4">
-                Show Python calculation
-              </summary>
-              <p className="sub my-2">
-                Inputs follow the source buttons in order. Output unit is{" "}
-                {a.result?.unit === "pp"
-                  ? "percentage points (pp)"
-                  : a.result?.unit}
-                .
-              </p>
-              <pre
-                className="max-w-full overflow-x-auto bg-muted p-3"
-                tabIndex={0}
-                aria-label="Python calculation"
-              >
-                <code>{code}</code>
-              </pre>
-              <a
-                className="inline-flex min-h-12 items-center underline underline-offset-4"
-                download="finproof-calculation.py"
-                href={
-                  "data:text/plain;charset=utf-8," + encodeURIComponent(code)
-                }
-              >
-                Download Python calculation
-              </a>
-            </details>
-          )}
-        </>
-      ) : (
-        !isPureNarrative &&
-        !years?.length &&
-        starters.length > 0 && (
-          <div className="suggestions">
-            <p className="sub">What you could ask instead</p>
-            {starters.slice(0, 2).map((q) => (
-              <button key={q} onClick={() => send(q)}>
-                {q}
-                <ArrowUpRight size={16} />
-              </button>
-            ))}
-          </div>
-        )
-      )}
-      {showNarrativeSection && (
-        <section
-          className="narrativeBox"
-          aria-label="Narrative disclosure"
-        >
-          <div className="narrativeHeader">
-            <strong>Narrative disclosure</strong>
-            <span className="sourceTag">
-              {narrativeStatus === "supported"
-                ? "Source-backed narrative"
-                : narrativeStatus === "unavailable"
-                  ? "No disclosure found"
-                  : "Unverified disclosure"}
-            </span>
-          </div>
-          {narrativeClaims.length > 0 ? (
-            <ul className="narrativeClaims">
-              {narrativeClaims.map((claim) => (
-                <li key={claim.claim_id} className="narrativeClaim">
-                  <div className="narrativeMeta">
-                    <span>
-                      {claim.section_id ? `${claim.section_id} · ` : ""}
-                      {claim.note_title ||
-                        claim.subsection_title ||
-                        claim.source_section.toUpperCase()}
-                      {claim.subsection_title && claim.note_title
-                        ? ` · ${claim.subsection_title}`
-                        : ""}
-                      {claim.legal_qualifiers && claim.legal_qualifiers.length > 0
-                        ? ` · qualifiers: ${claim.legal_qualifiers.join(", ")}`
-                        : ""}
-                    </span>
-                    <button
-                      className="inspect"
-                      onClick={() =>
-                        choose({ answer: a, index: 0, narrative: claim })
-                      }
-                    >
-                      {claim.printed_page_number != null
-                        ? `p.${claim.printed_page_number}`
-                        : `PDF p.${claim.pdf_page_index + 1}`}{" "}
-                      · Inspect passage →
-                    </button>
-                  </div>
-                  <blockquote>“{claim.quote}”</blockquote>
-                </li>
-              ))}
-            </ul>
+          ))}
+          {a.operands.length > 0 ? (
+            <>
+              <Working a={a} choose={choose} />
+              {code && (
+                <details className="pythonAccordion">
+                  <summary>
+                    <span>Show Python calculation</span>
+                    <FpIcon name="expand-more" size={16} />
+                  </summary>
+                  <p className="sub my-2">
+                    Inputs follow the source buttons in order. Output unit is{" "}
+                    {a.result?.unit === "pp"
+                      ? "percentage points (pp)"
+                      : a.result?.unit}
+                    .
+                  </p>
+                  <pre
+                    className="max-w-full overflow-x-auto bg-muted p-3"
+                    tabIndex={0}
+                    aria-label="Python calculation"
+                  >
+                    <code>{code}</code>
+                  </pre>
+                  <a
+                    className="inline-flex min-h-12 items-center underline underline-offset-4"
+                    download="finproof-calculation.py"
+                    href={
+                      "data:text/plain;charset=utf-8," +
+                      encodeURIComponent(code)
+                    }
+                  >
+                    Download Python calculation
+                  </a>
+                </details>
+              )}
+            </>
           ) : (
-            a.narrative_answer && <p className="sub">{a.narrative_answer}</p>
+            !isPureNarrative &&
+            !years?.length &&
+            starters.length > 0 && (
+              <div className="suggestions">
+                <p className="sub">What you could ask instead</p>
+                {starters.slice(0, 2).map((q) => (
+                  <button key={q} onClick={() => send(q)}>
+                    {q}
+                    <FpIcon name="open-source" size={16} />
+                  </button>
+                ))}
+              </div>
+            )
           )}
-        </section>
-      )}
+          {showNarrativeSection && (
+            <section className="narrativeBox" aria-label="Narrative disclosure">
+              <div className="narrativeHeader">
+                <strong>Narrative disclosure</strong>
+                <span className="sourceTag">
+                  {narrativeStatus === "supported"
+                    ? "Source-backed narrative"
+                    : narrativeStatus === "unavailable"
+                      ? "No disclosure found"
+                      : "Unverified disclosure"}
+                </span>
+              </div>
+              {narrativeClaims.length > 0 ? (
+                <ul className="narrativeClaims">
+                  {narrativeClaims.map((claim) => (
+                    <li key={claim.claim_id} className="narrativeClaim">
+                      <div className="narrativeMeta">
+                        <span>
+                          {claim.section_id ? `${claim.section_id} · ` : ""}
+                          {claim.note_title ||
+                            claim.subsection_title ||
+                            claim.source_section.toUpperCase()}
+                          {claim.subsection_title && claim.note_title
+                            ? ` · ${claim.subsection_title}`
+                            : ""}
+                          {claim.legal_qualifiers &&
+                          claim.legal_qualifiers.length > 0
+                            ? ` · qualifiers: ${claim.legal_qualifiers.join(", ")}`
+                            : ""}
+                        </span>
+                        <button
+                          className="inspect"
+                          onClick={() =>
+                            choose({ answer: a, index: 0, narrative: claim })
+                          }
+                        >
+                          {claim.printed_page_number != null
+                            ? `p.${claim.printed_page_number}`
+                            : `PDF p.${claim.pdf_page_index + 1}`}{" "}
+                          · Inspect passage →
+                        </button>
+                      </div>
+                      <blockquote>“{claim.quote}”</blockquote>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                a.narrative_answer && (
+                  <p className="sub">{a.narrative_answer}</p>
+                )
+              )}
+            </section>
+          )}
+        </div>
+      </div>
     </article>
   );
 }
 function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
   const isCompare = docs.length > 1;
   const sessionScopeKey = isCompare
-    ? "compare." +
-      [...docs.map((d) => d.document_id)].sort().join(",")
+    ? "compare." + [...docs.map((d) => d.document_id)].sort().join(",")
     : doc.document_id;
   const [starters, setStarters] = useState<string[]>([]);
+  const [periods, setPeriods] = useState<string[]>([]);
   const [suggestionError, setSuggestionError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     filingFacts(doc.document_id, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setStarters(questions(data));
+        if (!controller.signal.aborted) {
+          setStarters(questions(data));
+          setPeriods(data.periods);
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted) setSuggestionError(explain(e));
@@ -392,7 +470,7 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
     return () => controller.abort();
   }, [doc.document_id]);
   const company = doc.company.trim().replace(/,? (inc\.?|corporation)$/i, "");
-  const subject = doc.form?.trim() || "annual report";
+
   const [question, edit] = useState("");
   const [history, setHistory] = useState<Entry[]>(() =>
     JSON.parse(
@@ -402,21 +480,28 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
   const [pending, setPending] = useState(""),
     [error, setError] = useState("");
   const [source, open] = useState<{ entry?: Entry; selection?: Selection }>();
-  const [fresh, reveal] = useState(false);
+
   const latest = history.at(-1);
   async function send(text: string) {
     const q = text.trim();
     if (!q || pending) return;
     setPending(q);
+    requestAnimationFrame(() =>
+      document
+        .querySelector(".analyst .skeleton")
+        ?.scrollIntoView({ block: "nearest" }),
+    );
     edit("");
     setError("");
-    reveal(false);
+
     try {
-      const target = isCompare ? docs.map((d) => d.document_id) : doc.document_id;
+      const target = isCompare
+        ? docs.map((d) => d.document_id)
+        : doc.document_id;
       const answer = await ask(target, q);
       const next = [...history, { question: q, answer }];
       setHistory(next);
-      reveal(true);
+
       sessionStorage.setItem(
         storage + ".history." + sessionScopeKey,
         JSON.stringify(next),
@@ -429,139 +514,216 @@ function Chat({ doc, docs }: { doc: Doc; docs: Doc[] }) {
     }
   }
   return (
-    <Suggestions.Provider value={starters}>
-      <div className="filing">
-        <FileText size={16} />
-        <button onClick={() => open({})}>
-          {isCompare ? `View sources (${docs.length})` : "View source"}
-        </button>
-        {mock && " · Recorded demo data"}
-      </div>
-      {isCompare && (
-        <ul className="compareBadges" aria-label="Selected filings">
-          {docs.map((d) => (
-            <li key={d.document_id} className="compareBadge">
-              <strong>{d.company || d.filename}</strong>
-              <span className="sub">
-                {d.fiscal_year ? ` · ${d.fiscal_year}` : ""}
-                {d.currency ? ` · ${d.currency}` : ""}
-                {d.accounting_basis && d.accounting_basis !== "unspecified"
-                  ? ` · ${d.accounting_basis}`
-                  : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <h1>
-        {isCompare
-          ? `Compare across ${docs.length} selected filings.`
-          : company
-            ? `Ask ${company}'s ${subject} anything.`
-            : "Ask about this annual report."}
-      </h1>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(question);
-        }}
-      >
-        <input
-          aria-label="Question"
-          placeholder="Ask a financial question…"
-          maxLength={500}
-          value={question}
-          onChange={(e) => edit(e.target.value)}
-        />
-        <button
-          aria-label="Ask question"
-          disabled={!!pending || !question.trim()}
-        >
-          <ArrowUp size={23} />
-        </button>
-      </form>
-      {error && (
-        <p role="alert">
-          {error} <button onClick={() => send(question)}>Retry</button>
-        </p>
-      )}
-      <div aria-live="polite">
-        {pending ? (
-          <div role="status" className="skeleton">
-            <p>{pending}</p>
-            <span className="sr-only">Checking the filing…</span>
-            <i />
-            <i />
-            <i />
+    <Scope.Provider value={sessionScopeKey}>
+      <Suggestions.Provider value={starters}>
+        <div className="analystMetaRow">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/finproof-mark-color.svg"
+            alt=""
+            width={28}
+            height={28}
+            className="analystMark"
+            aria-hidden
+          />
+          <span className="analystEyebrow">
+            {isCompare
+              ? `${docs.length} filings selected`
+              : `${company || doc.filename}${doc.form ? ` / ${doc.form.toUpperCase()}` : ""}${
+                  periods.length
+                    ? " / " +
+                      [...periods]
+                        .reverse()
+                        .filter((_, i) => i === 0 || i === periods.length - 1)
+                        .join(" – ")
+                    : doc.fiscal_year
+                      ? ` / ${doc.fiscal_year}`
+                      : ""
+                }`}
+          </span>
+          <div className="filing">
+            <FpIcon name="document" size={15} />
+            <button onClick={() => open({})}>
+              {isCompare ? `View sources (${docs.length})` : "View source"}
+            </button>
+            {mock && " · Precomputed results"}
           </div>
-        ) : (
-          latest && (
-            <Response
-              key={history.length}
-              entry={latest}
-              animate={fresh}
-              choose={(selection) => open({ entry: latest, selection })}
-              send={send}
-            />
-          )
+        </div>
+        {isCompare && (
+          <ul className="compareBadges" aria-label="Selected filings">
+            {docs.map((d) => (
+              <li key={d.document_id} className="compareBadge">
+                <strong>{d.company || d.filename}</strong>
+                <span className="sub">
+                  {d.fiscal_year ? ` · ${d.fiscal_year}` : ""}
+                  {d.currency ? ` · ${d.currency}` : ""}
+                  {d.accounting_basis && d.accounting_basis !== "unspecified"
+                    ? ` · ${d.accounting_basis}`
+                    : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
-      {!pending && (
-        <>
-          {suggestionError && <p role="alert">{suggestionError}</p>}
-          {starters.length > 0 && (
-            <details
-              className="suggestions"
-              open={!latest}
-              key={history.length}
-            >
-              <summary>
-                {latest ? "Suggested questions" : "Try a question"}
-              </summary>
-              {starters.map((q) => (
-                <button key={q} onClick={() => send(q)}>
-                  {q}
-                  <ArrowUpRight size={16} />
-                </button>
-              ))}
-            </details>
-          )}
-          {history.length > 1 && (
-            <details>
-              <summary>Earlier questions</summary>
-              {history
-                .slice(0, -1)
-                .reverse()
-                .map((entry, i) => (
-                  <Response
-                    key={i}
-                    entry={entry}
-                    choose={(selection) => open({ entry, selection })}
-                    send={send}
-                  />
-                ))}
-            </details>
-          )}
-        </>
-      )}
-      {source && doc && (
-        <Source
-          doc={doc}
-          docs={docs}
-          selection={source.selection}
-          choose={(selection) => open({ ...source, selection })}
-          close={() => open(undefined)}
+        <h1>
+          {!isCompare && company ? (
+            <span className="shortLabel">
+              Ask {company}’s {doc.form || "report"}
+            </span>
+          ) : null}
+          <span className={!isCompare && company ? "wideLabel" : undefined}>
+            {isCompare
+              ? `Compare across ${docs.length} selected filings.`
+              : company
+                ? `Ask about ${company}’s financials`
+                : "Ask about this annual report."}
+          </span>
+        </h1>
+        <p className="askScope sub">
+          Explore the income statement, balance sheet and cash flow statement.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(question);
+          }}
         >
-          {source.entry && (
-            <Response
-              entry={source.entry}
-              choose={(selection) => open({ ...source, selection })}
-              send={send}
-            />
+          <input
+            aria-label="Question"
+            placeholder="Ask a financial question…"
+            maxLength={500}
+            value={question}
+            onChange={(e) => edit(e.target.value)}
+          />
+          <button
+            aria-label="Ask question"
+            disabled={!!pending || !question.trim()}
+          >
+            <FpIcon name="arrow-up" size={20} />
+          </button>
+        </form>
+        {error && (
+          <div role="alert" className="askFailure">
+            <strong>Answer unavailable</strong>
+            <p>{error}</p>
+            <button
+              className="primaryBtn"
+              disabled={!question.trim()}
+              onClick={() => send(question)}
+            >
+              Try again
+            </button>
+            <button
+              onClick={() => {
+                setError("");
+                document
+                  .querySelector<HTMLInputElement>(".analyst form input")
+                  ?.focus();
+              }}
+            >
+              Edit question
+            </button>
+          </div>
+        )}
+        <div aria-live="polite">
+          {pending ? (
+            <div role="status" className="skeleton">
+              <p>{pending}</p>
+              <span className="checkingLabel">Checking the filing…</span>
+              <span className="checkDescription">
+                Matching the reported value to its source in the PDF.
+              </span>
+            </div>
+          ) : (
+            !error &&
+            latest && (
+              <Response
+                key={history.length}
+                entry={latest}
+
+                choose={(selection) => open({ entry: latest, selection })}
+                send={send}
+              />
+            )
           )}
-        </Source>
-      )}
-    </Suggestions.Provider>
+        </div>
+        {!pending && !error && (
+          <>
+            {suggestionError && <p role="alert">{suggestionError}</p>}
+            {starters.length > 0 && (
+              <details
+                className="suggestions"
+                open={false}
+                key={history.length}
+              >
+                <summary>
+                  {latest ? "Suggested questions" : "Try a question"}
+                </summary>
+                {starters.map((q) => (
+                  <button key={q} onClick={() => send(q)}>
+                    {q}
+                    <FpIcon name="open-source" size={16} />
+                  </button>
+                ))}
+              </details>
+            )}
+            {history.length > 1 && (
+              <details>
+                <summary>Earlier questions</summary>
+                {history
+                  .slice(0, -1)
+                  .reverse()
+                  .map((entry, i) => (
+                    <Response
+                      key={i}
+                      entry={entry}
+                      choose={(selection) => open({ entry, selection })}
+                      send={send}
+                    />
+                  ))}
+              </details>
+            )}
+          </>
+        )}
+        {!latest && !pending && !error && (
+          <div className="askHint">
+            <span className="hintLogo" aria-hidden />
+            <strong>Choose a metric and a fiscal year.</strong>
+            <p>Answers link back to the filing.</p>
+          </div>
+        )}
+        {latest?.answer.clarification && !pending && !error && (
+          <button
+            className="editQuestion"
+            onClick={() => {
+              edit(latest.question);
+              document
+                .querySelector<HTMLInputElement>(".analyst form input")
+                ?.focus();
+            }}
+          >
+            Edit question
+          </button>
+        )}
+        {source && doc && (
+          <Source
+            doc={doc}
+            docs={docs}
+            selection={source.selection}
+            choose={(selection) => open({ ...source, selection })}
+            close={() => open(undefined)}
+          >
+            {source.entry && (
+              <Response
+                entry={source.entry}
+                choose={(selection) => open({ ...source, selection })}
+                send={send}
+              />
+            )}
+          </Source>
+        )}
+      </Suggestions.Provider>
+    </Scope.Provider>
   );
 }
 export default function Analyst() {
@@ -569,16 +731,35 @@ export default function Analyst() {
   const { current, compareDocs, error, reload, progress } = reports;
   if (!current)
     return (
-      <div className="analyst">
-        <ReportPicker reports={reports} />
-      </div>
+      <section className="blankState emptyAsk">
+        <FpIcon name="chat" size={56} />
+        <h1>Ask a question</h1>
+        {error ? (
+          <p role="alert">
+            {error} <button onClick={reload}>Retry</button>
+          </p>
+        ) : !reports.docs ? (
+          <p role="status">Loading reports…</p>
+        ) : (
+          <>
+            <p className="sub">Select an annual report to ask questions about it.</p>
+            <ReportSwitcher reports={reports} />
+            <Link className="primaryBtn" href="/">
+              Upload a report or open Apple’s 10-K{" "}
+              <FpIcon name="continue" size={18} />
+            </Link>
+          </>
+        )}
+      </section>
     );
   const activeDocs = compareDocs.length >= 2 ? compareDocs : [current];
   const chatKey = activeDocs.map((d) => d.document_id).join(",");
   return (
     <div className="analyst">
       <div className="reportBar">
-        <ReportSwitcher reports={reports} />
+        {(reports.docs?.length ?? 0) > 1 && (
+          <ReportSwitcher reports={reports} />
+        )}
         <ComparePicker reports={reports} />
       </div>
       {error ? (

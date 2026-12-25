@@ -15,23 +15,33 @@ test("cold start retries readiness before loading the library", async ({
     "frame-ancestors 'none'",
   );
   expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
-  const notice = page.getByText(
-    "The backend is waking up, this can take up to a minute",
-  );
+  const notice = page.getByRole("heading", { name: "Connecting to FinProof" });
   await expect(notice).toBeVisible();
-  await expect(page.getByText("Try the Apple sample")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Apple’s 10-K" })).toBeVisible();
   await expect(notice).toBeHidden();
   expect(count).toBe(2);
 });
 test("readiness times out with an actionable message", async ({ page }) => {
   await page.clock.install();
+  let available = false;
   await page.route("**/health/ready", (route) =>
-    route.fulfill({ status: 503, json: {} }),
+    available
+      ? route.fulfill({ json: { status: "ok" } })
+      : route.fulfill({ status: 503, json: {} }),
   );
+  await page.route("**/documents", (route) => route.fulfill({ json: [] }));
   await page.goto("/library");
-  await expect(page.locator(".wakeNotice")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Connecting to FinProof" }),
+  ).toBeVisible();
   await page.clock.fastForward(61000);
-  await expect(page.locator(".library").getByRole("alert")).toContainText(
+  await expect(
+    page.getByRole("heading", { name: "Can’t connect to FinProof" }),
+  ).toBeVisible();
+  await expect(page.locator(".library [role=alert]")).toContainText(
     "did not respond within a minute",
   );
+  available = true;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "My Reports" })).toBeVisible();
 });

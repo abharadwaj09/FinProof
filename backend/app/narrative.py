@@ -75,6 +75,7 @@ _NEGATED_CAUSAL_RE = re.compile(
 )
 _FUTURE_HYPOTHETICAL_RISK_RE = re.compile(
     r"\b(?:expects?\s+to|anticipated?|will\s+(?:increase|decrease|vary|fluctuate)|"
+    r"plan(?:s)?\s+to\s+(?:continue|make)|"
     r"forward-looking|risks?\s+and\s+uncertainties|risk\s+factors?|could\s+adversely|"
     r"might\s+(?:decline|adversely|impact)|may\s+(?:adversely|negatively|positively)\s+(?:impact|affect)|"
     r"if\s+demand\s+(?:decreases|declines)|would\s+(?:be|increase|decrease))\b",

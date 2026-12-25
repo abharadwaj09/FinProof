@@ -27,7 +27,7 @@ for (const width of [1280, 375]) {
         throw Error("Individual calculation request");
     });
     await page.goto("/library");
-    await page.getByText("Try the Apple sample").click();
+    await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
     await expect(page.getByText("Ready", { exact: true })).toBeVisible({
       timeout: 45000,
     });

@@ -4,7 +4,6 @@ import {
   Line,
   LineChart,
   ResponsiveContainer,
-  CartesianGrid,
   XAxis,
   YAxis,
   Tooltip,
@@ -20,8 +19,8 @@ import {
   type Results,
 } from "./figures";
 
-const navy = "var(--ink)",
-  green = "var(--emerald)",
+const navy = "var(--chart-main)",
+  green = "var(--chart-alt)",
   slate = "var(--slate)";
 const groups = [
   ["current_assets", "Current assets", navy, "Assets"],
@@ -80,10 +79,48 @@ function Composition({
     ),
   }));
   return (
-    <figure className="composition">
+    <figure
+      className={
+        items.some((i) => String(i.cell?.usd_millions).startsWith("-"))
+          ? "composition"
+          : "composition positiveComposition"
+      }
+    >
       <figcaption>
-        Balance sheet composition · {latest} · USD millions
+        <span className="wideLabel">
+          Balance sheet composition · {latest} · USD millions
+        </span>
+        <span className="shortLabel">Asset composition</span>
       </figcaption>
+      <div className="balanceStrips">
+        {["Assets", "Liabilities and equity"].map((side) => (
+          <div key={side}>
+            <strong>{side}</strong>
+            <div>
+              {items
+                .filter((i) => i.side === side)
+                .map((i) => (
+                  <button
+                    key={i.key}
+                    style={{ flexGrow: i.cell?.usd_millions ?? "0" }}
+                    onClick={() => i.cell && choose(selectCell(i.cell))}
+                    title={i.label}
+                    aria-label={`${i.label} ${i.cell?.raw_text}`}
+                  >
+                    <span>
+                      {i.key === "equity"
+                        ? "Equity"
+                        : i.key.startsWith("non")
+                          ? "Non-current"
+                          : "Current"}{" "}
+                      {i.cell?.raw_text}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        ))}
+      </div>
       <div className="plot" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" accessibilityLayer={false}>
@@ -183,9 +220,9 @@ export function Charts({
     <>
       <div className="plots">
         <figure>
-          <figcaption>Revenue and net income · USD millions</figcaption>
+          <figcaption>Net sales &amp; net income</figcaption>
           <div className="legend">
-            <Key color={navy} label="Revenue" />
+            <Key color={navy} label="Net sales" />
             <Key color={green} label="Net income" />
           </div>
           <div className="plot" aria-hidden="true">
@@ -193,9 +230,8 @@ export function Charts({
               <BarChart
                 data={data}
                 accessibilityLayer={false}
-                barCategoryGap="22%"
+                barCategoryGap="20%"
               >
-                <CartesianGrid vertical={false} stroke="var(--hairline)" />
                 <XAxis
                   dataKey="year"
                   tickLine={false}
@@ -203,6 +239,8 @@ export function Charts({
                   tick={tick}
                 />
                 <YAxis
+                  hide
+                  domain={[0, "dataMax"]}
                   tickLine={false}
                   axisLine={false}
                   tick={tick}
@@ -214,6 +252,8 @@ export function Charts({
                     key={key}
                     name={key === "revenue" ? "Revenue" : "Net income"}
                     dataKey={key === "revenue" ? "revenue" : "profit"}
+                    maxBarSize={35}
+                    radius={[4, 4, 0, 0]}
                     fill={key === "revenue" ? navy : green}
                     isAnimationActive={false}
                     onClick={(_, i) => {
@@ -229,7 +269,7 @@ export function Charts({
         <figure>
           <figcaption>Operating margin · percent</figcaption>
           <div className="legend">
-            <Key color={green} label="Operating income ÷ revenue" />
+            <Key color={navy} label="Operating income ÷ revenue" />
           </div>
           <div className="plot" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
@@ -238,7 +278,6 @@ export function Charts({
                 accessibilityLayer={false}
                 margin={{ right: 24 }}
               >
-                <CartesianGrid vertical={false} stroke="var(--hairline)" />
                 <XAxis
                   dataKey="year"
                   tickLine={false}
@@ -259,7 +298,7 @@ export function Charts({
                   type="linear"
                   dataKey="margin"
                   unit="%"
-                  stroke={green}
+                  stroke={navy}
                   strokeWidth={3}
                   dot={{ r: 5, fill: navy, stroke: "white", strokeWidth: 2 }}
                   activeDot={({ cx, cy, index }) => (
@@ -282,7 +321,10 @@ export function Charts({
         </figure>
       </div>
       <details className="plotData">
-        <summary>View chart data</summary>
+        <summary>
+          <span>View chart data</span>
+          <span>Hide chart data</span>
+        </summary>
         <div className="sheetScroll">
           <table className="sheet">
             <caption className="sr-only">
