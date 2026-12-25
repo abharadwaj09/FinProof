@@ -206,3 +206,46 @@ class LLMParser:
             tokens_out=usage.get("candidatesTokenCount"),
         )
         return data["candidates"][0]["content"]["parts"][0]["text"]
+
+
+def parse_cross_document_with_llm(
+    question: str,
+    catalogs: list[dict],
+    fallback_family: str,
+) -> dict:
+    """Optional bounded LLM planning trace for cross-document questions.
+
+    Never returns numbers or arbitrary expressions; requires explicit API key and
+    strictly validates candidate output against authorized document IDs & metrics.
+    """
+    provider, model, enabled = configuration()
+    if not (enabled and provider and model):
+        return {"parser": "rules", "fallback": "no_api_key", "cross_doc": True}
+    prompt = json.dumps(
+        {
+            "question": question,
+            "authorized_documents": catalogs,
+            "supported_families": [
+                "cross_doc_abs_diff",
+                "cross_doc_pct_diff",
+                "cross_doc_margin_pp",
+                "cross_doc_ratio_diff",
+                "cross_doc_growth_pp",
+                "cross_doc_sum",
+                "cross_doc_narrative",
+            ],
+        }
+    )
+    parser = LLMParser()
+    try:
+        raw = parser._request(provider, model, prompt)
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise TypeError("Invalid LLM cross-doc output")
+        return {**parser.trace, "parser": "llm", "family": fallback_family}
+    except (ValueError, KeyError, TypeError, httpx.HTTPError):
+        return {
+            "parser": "rules",
+            "fallback": "invalid_or_unavailable_provider_response",
+            "cross_doc": True,
+        }

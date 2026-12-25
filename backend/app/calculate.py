@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 from decimal import ROUND_HALF_EVEN, localcontext
 from typing import Literal
 
@@ -19,12 +20,15 @@ from .verification.checks import Check, Sources, read_sources, status, verify
 
 
 class Program(BaseModel):
-    document_id: str
+    document_id: str | None = None
+    document_ids: list[str] | None = Field(default=None, max_length=10)
     program: str
 
 
 class Operand(BaseModel):
     fact_id: str
+    document_id: str | None = None
+    company: str | None = None
     metric_raw: str
     metric_normalized: str | None
     period: str
@@ -107,13 +111,31 @@ router = APIRouter(tags=["Calculations"])
     "/calculate", responses={code: {"model": Problem} for code in (404, 409, 422)}
 )
 def calculate(body: Program, session_id: SessionID, db: DB) -> Answer:
-    document = owned(body.document_id, session_id, db)
-    if document.status != "ready":
-        raise UploadError(409, "not_ready", "Wait for extraction to finish.")
-    return run_program(body, document, db)
+    raw_ids = list(body.document_ids or [])
+    if body.document_id:
+        if raw_ids and body.document_id not in raw_ids:
+            raise UploadError(
+                422, "invalid_request", "Conflicting document_id and document_ids."
+            )
+        if not raw_ids:
+            raw_ids = [body.document_id]
+    deduped = list(dict.fromkeys(d for d in raw_ids if d))
+    if not deduped:
+        raise UploadError(422, "invalid_request", "Select at least one document.")
+    if len(deduped) > 5:
+        raise UploadError(
+            422, "too_many_documents", "Select at most 5 documents per calculation."
+        )
+    documents = [owned(did, session_id, db) for did in deduped]
+    for doc in documents:
+        if doc.status != "ready":
+            raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+    return run_program(body, documents if len(documents) > 1 else documents[0], db)
 
 
-def run_program(body: Program, document: Document, db: DB) -> Answer:
+def run_program(
+    body: Program, document: Document | Sequence[Document], db: DB
+) -> Answer:
     try:
         tree = parse(body.program, calculation_depth())
     except ProgramError as exc:
@@ -124,26 +146,35 @@ def run_program(body: Program, document: Document, db: DB) -> Answer:
     )
 
 
-def load_facts(document, db, keys):
+def load_facts(
+    document: Document | Sequence[Document], db: DB, keys: set[str]
+) -> dict[str, Fact | FootnoteFactProxy]:
+    docs = [document] if isinstance(document, Document) else list(document)
+    doc_ids = [d.document_id for d in docs]
+    doc_by_id = {d.document_id: d for d in docs}
     out: dict[str, Fact | FootnoteFactProxy] = {
         f.fact_id: f
         for f in db.scalars(
-            select(Fact).where(
-                Fact.document_id == document.document_id, Fact.fact_id.in_(keys)
-            )
+            select(Fact).where(Fact.document_id.in_(doc_ids), Fact.fact_id.in_(keys))
         )
     }
     missing_keys = set(keys) - set(out)
     if missing_keys:
         for item in db.scalars(
             select(DisclosureItem).where(
-                DisclosureItem.document_id == document.document_id,
+                DisclosureItem.document_id.in_(doc_ids),
                 DisclosureItem.disclosure_id.in_(missing_keys),
                 DisclosureItem.evidence_type == "footnote_table_cell",
                 DisclosureItem.numeric_value.is_not(None),
             )
         ):
-            out[item.disclosure_id] = FootnoteFactProxy(item, document.company)
+            parent = doc_by_id[item.document_id]
+            out[item.disclosure_id] = FootnoteFactProxy(
+                item,
+                parent.company,
+                reporting_basis=parent.accounting_basis or "unspecified",
+                period_end_date=parent.fiscal_period_end,
+            )
     return out
 
 
@@ -183,7 +214,7 @@ def _step_label(
 def execute(
     program: str,
     tree: Call,
-    document: Document,
+    document: Document | Sequence[Document],
     facts: dict[str, Fact],
     sources: Sources | None = None,
 ) -> Answer:
@@ -213,10 +244,18 @@ def execute(
                 )
             )
             prior_map[s.step_id] = s
+    docs = [document] if isinstance(document, Document) else list(document)
+    allowed_doc_ids = {d.document_id for d in docs}
+
+    def _pdf_for_doc(did: str):
+        if did not in allowed_doc_ids:
+            raise FileNotFoundError("Unauthorized document reference")
+        return pdf_source(did)
+
     checks = verify(
         tree,
         facts,
-        pdf_source(document.document_id),
+        _pdf_for_doc if len(docs) > 1 else pdf_source(docs[0].document_id),
         outcome.value if isinstance(outcome, evaluator.Result) else None,
         sources=sources,
         result_units=(outcome.result_type, outcome.unit)
@@ -282,7 +321,15 @@ def execute(
         result=result,
         error=error,
         operands=[
-            Operand.model_validate({**vars(f), "value": str(f.value)}) for f in rows
+            Operand.model_validate(
+                {
+                    **vars(f),
+                    "value": str(f.value),
+                    "document_id": getattr(f, "document_id", None),
+                    "company": getattr(f, "company", None),
+                }
+            )
+            for f in rows
         ],
         citations=[Citation.model_validate(f, from_attributes=True) for f in rows],
         steps=steps_out,
