@@ -145,6 +145,21 @@ def _resolve_expression(
     if err:
         return Plan(clarification=err)
     facts_list = list(bound.values())
+    by_metric = {f.metric_normalized: f for f in facts_list}
+    if (
+        "current_debt" in by_metric
+        and "commercial_paper" in by_metric
+        and "commercial paper" in by_metric["current_debt"].metric_raw.lower()
+    ):
+        return Plan(
+            clarification="Current debt line already references commercial paper; cannot add commercial paper separately."
+        )
+    if "total_debt" in by_metric and any(
+        m in by_metric for m in ("current_debt", "noncurrent_debt", "commercial_paper")
+    ):
+        return Plan(
+            clarification="Cannot combine total debt with individual debt components."
+        )
     if (
         len(
             {
@@ -184,6 +199,28 @@ def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Pl
         return Plan(clarification="Which single statement should I use?")
     if parsed.operation == "multi_hop" and parsed.expression is not None:
         return _resolve_expression(parsed, rows, explicit, text)
+    metrics, years, op = parsed.metrics, parsed.periods, parsed.operation
+    if (
+        op == "difference"
+        and len(years) == 2
+        and len(metrics) == 1
+        and len(set(years)) == 2
+    ):
+        from .question_parser.multihop import ordered_comparison_periods
+
+        p_left, p_right = ordered_comparison_periods(text, years)
+        fact_l, err_l = _match_fact(metrics[0], p_left, rows, explicit, text)
+        if err_l:
+            return Plan(clarification=err_l)
+        fact_r, err_r = _match_fact(metrics[0], p_right, rows, explicit, text)
+        if err_r:
+            return Plan(clarification=err_r)
+        assert fact_l is not None and fact_r is not None
+        return Plan(
+            (fact_l.fact_id, fact_r.fact_id),
+            f"subtract({fact_l.fact_id},{fact_r.fact_id})",
+            definition_note=parsed.definition_note,
+        )
     pairs = inputs(parsed)
     if not pairs:
         if parsed.operation in {"percent_change", "cagr", "difference"}:

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.metrics import aliases, normalize
 
-from .expression import ExprNode
+from .expression import ExprNode, unsupported_exclusion_or_inclusion_error
 from .multihop import plan_multihop
 
 Operation = Literal[
@@ -63,6 +63,7 @@ NAMES.update(
         "stockholders equity": "equity",
         "research and development": "research_and_development",
         "r d expenses": "research_and_development",
+        "r d": "research_and_development",
         "selling general and administrative expenses": "selling_general_administrative",
         "sg a expenses": "selling_general_administrative",
         "sg a": "selling_general_administrative",
@@ -212,6 +213,11 @@ class RuleParser:
                     op = "multi_hop"
                     intent = "calculation"
                     expression = mh.expression
+            if reason is None and metrics:
+                excl_err = unsupported_exclusion_or_inclusion_error(text, metrics)
+                if excl_err:
+                    reason = excl_err
+                    expression = None
             if reason is None and expression is None:
                 if len(metrics) > 2 or len(periods) > 2:
                     reason = (

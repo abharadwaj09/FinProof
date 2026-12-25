@@ -35,6 +35,7 @@ COMPONENT_PARENTS: dict[str, frozenset[str]] = {
             "current_securities",
             "receivables",
             "inventory",
+            "prepaid_expenses",
             "vendor_non_trade_receivables",
             "other_current_assets",
         }
@@ -43,12 +44,22 @@ COMPONENT_PARENTS: dict[str, frozenset[str]] = {
         {
             "payables",
             "current_debt",
+            "short_term_borrowings",
             "commercial_paper",
             "deferred_revenue",
             "other_current_liabilities",
         }
     ),
     "total_assets": frozenset({"current_assets", "noncurrent_assets"}),
+    "total_debt": frozenset(
+        {
+            "current_debt",
+            "noncurrent_debt",
+            "commercial_paper",
+            "short_term_borrowings",
+            "lease_liabilities",
+        }
+    ),
     "total_liabilities": frozenset(
         {
             "current_liabilities",
@@ -56,6 +67,9 @@ COMPONENT_PARENTS: dict[str, frozenset[str]] = {
             "current_debt",
             "noncurrent_debt",
             "commercial_paper",
+            "short_term_borrowings",
+            "lease_liabilities",
+            "total_debt",
         }
     ),
 }
@@ -124,3 +138,82 @@ def has_double_counting(metrics: list[str]) -> bool:
         if parent in seen and seen.intersection(children):
             return True
     return False
+
+
+_EXCLUDED_STOPWORDS = (
+    " and ",
+    " or ",
+    " for ",
+    " in ",
+    " of ",
+    " from ",
+    " to ",
+    " compared ",
+    " vs ",
+    " versus ",
+    " between ",
+    " across ",
+    " in fy",
+    " fy",
+)
+
+
+def unsupported_exclusion_or_inclusion_error(
+    text: str, used_metrics: list[str]
+) -> str | None:
+    """Validate explicit excluding/without/including qualifiers against used facts."""
+    import re
+
+    used = set(used_metrics)
+    # Strip known metric phrase before matching generic exclusions.
+    scrubbed = re.sub(r"\bnet sales excluding other income\b", " ", text)
+
+    for match in re.finditer(
+        r"\b(?:excluding|without|other than)\s+([a-z0-9 &/-]{2,60})", scrubbed
+    ):
+        clause = match.group(1)
+        for stop in _EXCLUDED_STOPWORDS:
+            if stop in clause:
+                clause = clause.split(stop, 1)[0]
+        clause = clause.strip()
+        if not clause:
+            continue
+        if re.search(r"\bcommercial paper\b", clause):
+            if "commercial_paper" in used:
+                return "Excluded commercial paper cannot appear in the calculation."
+            continue
+        if re.search(
+            r"\b(?:marketable securities|short[- ]term investments)\b", clause
+        ):
+            if "current_securities" in used:
+                return (
+                    "Excluded marketable securities cannot appear in the calculation."
+                )
+            continue
+        if re.search(r"\bleases?\b|\blease liabilities\b", clause):
+            if "lease_liabilities" in used:
+                return "Excluded lease liabilities cannot appear in the calculation."
+            continue
+        return f"Requested exclusion ('{clause}') cannot be verified against extracted financial facts."
+
+    if (
+        re.search(
+            r"\b(?:including|with|plus)\s+(?:current\s+)?(?:marketable securities|short[- ]term investments)\b",
+            scrubbed,
+        )
+        and "current_securities" not in used
+    ):
+        return "Requested marketable securities are missing from the calculation."
+    if (
+        re.search(r"\b(?:including|with|plus)\s+commercial paper\b", scrubbed)
+        and "commercial_paper" not in used
+    ):
+        return "Requested commercial paper is missing from the calculation."
+    if (
+        re.search(
+            r"\b(?:including|with|plus)\s+(?:lease liabilities|leases?)\b", scrubbed
+        )
+        and "lease_liabilities" not in used
+    ):
+        return "Requested lease liabilities are missing from the calculation."
+    return None

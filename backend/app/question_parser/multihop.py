@@ -16,6 +16,7 @@ BALANCE_STOCK_METRICS = frozenset(
         "noncurrent_securities",
         "receivables",
         "inventory",
+        "prepaid_expenses",
         "current_assets",
         "noncurrent_assets",
         "ppe",
@@ -24,6 +25,9 @@ BALANCE_STOCK_METRICS = frozenset(
         "current_debt",
         "noncurrent_debt",
         "commercial_paper",
+        "short_term_borrowings",
+        "lease_liabilities",
+        "total_debt",
         "current_liabilities",
         "noncurrent_liabilities",
         "total_liabilities",
@@ -48,6 +52,7 @@ MULTIHOP_CONCEPT = re.compile(
     r"\b(?:"
     r"free cash flow|fcf|working capital|net debt|net term debt|term debt|total debt|"
     r"debt[- ]to[- ]equity|debt equity|quick ratio|acid[- ]test ratio|"
+    r"(?:current\s+)?marketable securities|(?:current\s+)?short[- ]term investments|"
     r"gross profit margin|operating profit margin|net profit margin|"
     r"gross margin|operating margin|net margin"
     r")\b"
@@ -85,55 +90,149 @@ def _add_chain(nodes: list[ExprNode | LeafRef]) -> ExprNode:
     return expr
 
 
-def _period_range(text: str, periods: list[str]) -> list[str]:
+def ordered_comparison_periods(text: str, p_pair: list[str]) -> tuple[str, str]:
+    """Return (left_period, right_period) for left - right subtraction."""
+    years = ["FY" + y for y in _YEAR.findall(text)]
+    if len(years) >= 2:
+        a, b = years[0], years[1]
+        if a != b:
+            if re.search(rf"\b{a.lower()}|\b{a[2:]}\s+minus\b", text) and re.search(
+                rf"\bminus\s+(?:fy\s*)?{b[2:]}\b", text
+            ):
+                return a, b
+            if re.search(
+                rf"\bfrom\s+(?:fy\s*)?{a[2:]}\s+to\s+(?:fy\s*)?{b[2:]}\b", text
+            ):
+                # Change from A to B = B - A (negative when going from higher A to lower B).
+                return b, a
+            if re.search(
+                rf"\bsubtract\s+(?:fy\s*)?{b[2:]}\s+from\s+(?:fy\s*)?{a[2:]}\b", text
+            ):
+                return a, b
+    ordered = sorted(p_pair, reverse=True)
+    return ordered[0], ordered[1]
+
+
+def _period_range(text: str, periods: list[str]) -> tuple[list[str], str | None]:
     if len(periods) == 2 and re.search(
         r"\b(?:from|between)\s+(?:fy\s*)?(?:19|20)\d\d\s+(?:to|and|through)\s+(?:fy\s*)?(?:19|20)\d\d\b"
         r"|\b(?:fy\s*)?(?:19|20)\d\d\s*[-–]\s*(?:fy\s*)?(?:19|20)\d\d\b",
         text,
     ):
         y0, y1 = sorted(int(p[2:]) for p in periods)
+        if y1 - y0 > 5:
+            return (
+                periods,
+                "Multi-year ranges support at most 6 consecutive fiscal years.",
+            )
         if 1 <= y1 - y0 <= 5:
-            return [f"FY{y}" for y in range(y0, y1 + 1)]
-    return periods
+            return [f"FY{y}" for y in range(y0, y1 + 1)], None
+    return periods, None
 
 
 def _debt_expr(
-    period: str, catalog_metrics: set[str], include_cp: bool
+    text: str, period: str, catalog_metrics: set[str]
 ) -> tuple[ExprNode | LeafRef | None, list[str], str | None]:
+    if re.search(r"\bleases?\b", text) and "lease_liabilities" not in catalog_metrics:
+        return (
+            None,
+            [],
+            "Lease liabilities are not separately extracted on the primary balance sheet in this filing.",
+        )
+
+    term_only = bool(
+        re.search(
+            r"\b(?:term debt|net term debt|excluding commercial paper|without commercial paper)\b",
+            text,
+        )
+    )
+    include_cp = bool(
+        re.search(r"\b(?:with|including|plus)\s+commercial paper\b", text)
+    )
+    has_total_debt = "total_debt" in catalog_metrics
     has_cur = "current_debt" in catalog_metrics
     has_non = "noncurrent_debt" in catalog_metrics
     has_cp = "commercial_paper" in catalog_metrics
+
+    if has_total_debt:
+        if term_only:
+            if has_cur and has_non:
+                parts = ["current_debt", "noncurrent_debt"]
+                nodes: list[ExprNode | LeafRef] = [
+                    LeafRef(metric=m, period=period, statement="balance") for m in parts
+                ]
+                return (
+                    _add_chain(nodes),
+                    parts,
+                    "term debt (current + non-current term debt)",
+                )
+            return (
+                None,
+                [],
+                "Debt is reported only as total debt; cannot isolate term debt excluding commercial paper.",
+            )
+        if include_cp and has_cp:
+            return (
+                None,
+                [],
+                "Total debt and commercial paper are both present; clarify whether total debt already includes commercial paper.",
+            )
+        return (
+            LeafRef(metric="total_debt", period=period, statement="balance"),
+            ["total_debt"],
+            "reported total debt",
+        )
+
     if not has_cur and not has_non:
         return (
             None,
             [],
-            "No separate short-term or long-term debt line items exist in this filing. Total liabilities cannot be substituted for debt.",
+            "Short-term and long-term debt line items are unavailable in this filing. Total liabilities cannot be substituted for debt.",
         )
-    parts: list[str] = []
-    if has_cur:
-        parts.append("current_debt")
-    if has_non:
-        parts.append("noncurrent_debt")
-    if include_cp:
-        if not has_cp:
-            return None, [], "Commercial paper is not reported in this filing."
+    if not (has_cur and has_non):
+        missing = (
+            "short-term/current debt" if not has_cur else "long-term/non-current debt"
+        )
+        return (
+            None,
+            [],
+            f"Incomplete borrowing coverage: {missing} is not extracted and cannot be assumed zero.",
+        )
+    if include_cp and not has_cp:
+        return (
+            None,
+            [],
+            "Commercial paper is not reported as a separate borrowing component in this filing.",
+        )
+
+    parts = ["current_debt", "noncurrent_debt"]
+    if has_cp and not term_only:
         parts.append("commercial_paper")
-    nodes: list[ExprNode | LeafRef] = [
+
+    if "short_term_borrowings" in catalog_metrics and not term_only:
+        parts.append("short_term_borrowings")
+
+    nodes = [
         LeafRef(kind="leaf", metric=m, period=period, statement="balance")
         for m in parts
     ]
-    note = (
-        "Defined using current and non-current term debt including commercial paper"
-        if include_cp and has_cur and has_non
-        else (
-            "Defined using current and non-current term debt (excluding commercial paper)"
-            if has_cp and has_cur and has_non
-            else f"Defined using {' and '.join(m.replace('_', ' ') for m in parts)}"
+    if parts == ["current_debt", "noncurrent_debt"]:
+        desc = (
+            "current + non-current term debt (excluding commercial paper)"
+            if term_only and has_cp
+            else "current + non-current term debt"
         )
-    )
-    if len(nodes) == 1:
-        return nodes[0], parts, note
-    return _add_chain(nodes), parts, note
+    else:
+        desc = " + ".join(
+            {
+                "current_debt": "current term debt",
+                "noncurrent_debt": "non-current term debt",
+                "commercial_paper": "commercial paper",
+                "short_term_borrowings": "short-term borrowings",
+            }.get(p, p.replace("_", " "))
+            for p in parts
+        )
+    return _add_chain(nodes), parts, desc
 
 
 def plan_multihop(
@@ -146,9 +245,6 @@ def plan_multihop(
     catalog_periods: tuple[str, ...],
 ) -> MultiHopPlan | None:
     catalog_metrics = set(catalog_metrics_tuple)
-    include_cp = bool(
-        re.search(r"\b(?:with|including|plus)\s+commercial paper\b", text)
-    )
     include_mkt = bool(
         re.search(
             r"\b(?:with|including|plus)\s+(?:current\s+)?(?:marketable securities|short[- ]term investments)\b",
@@ -206,25 +302,33 @@ def plan_multihop(
                 metrics=[num_metric, "revenue"],
                 periods=p_pair[:2],
                 needs_clarification=True,
-                reason="Do you mean the percentage-point change in margin (margin_1 - margin_0) or relative percentage growth?",
+                reason="Do you mean the percentage-point difference in margin (margin_1 - margin_0) or relative percentage growth?",
             )
         if len(p_pair) == 2:
-            p_hi, p_lo = sorted(p_pair, reverse=True)
+            p_left, p_right = ordered_comparison_periods(text, p_pair)
             expr = ExprNode(
                 op="subtract",
                 args=[
                     ExprNode(
                         op="margin",
                         args=[
-                            LeafRef(metric=num_metric, period=p_hi, statement="income"),
-                            LeafRef(metric="revenue", period=p_hi, statement="income"),
+                            LeafRef(
+                                metric=num_metric, period=p_left, statement="income"
+                            ),
+                            LeafRef(
+                                metric="revenue", period=p_left, statement="income"
+                            ),
                         ],
                     ),
                     ExprNode(
                         op="margin",
                         args=[
-                            LeafRef(metric=num_metric, period=p_lo, statement="income"),
-                            LeafRef(metric="revenue", period=p_lo, statement="income"),
+                            LeafRef(
+                                metric=num_metric, period=p_right, statement="income"
+                            ),
+                            LeafRef(
+                                metric="revenue", period=p_right, statement="income"
+                            ),
                         ],
                     ),
                 ],
@@ -232,9 +336,9 @@ def plan_multihop(
             return MultiHopPlan(
                 family="margin_change",
                 metrics=[num_metric, "revenue"],
-                periods=[p_hi, p_lo],
+                periods=[p_left, p_right],
                 expression=expr,
-                definition_note="Percentage-point change computed as later-year margin minus earlier-year margin.",
+                definition_note=f"Percentage-point difference ({p_left} margin minus {p_right} margin).",
             )
 
     # 2. Free Cash Flow (with optional change between periods or margin vs revenue)
@@ -255,8 +359,7 @@ def plan_multihop(
             if len(p_pair) == 1 and len(_YEAR.findall(text)) < 2:
                 p_pair.append(f"FY{int(p_pair[0][2:]) - 1}")
             if len(p_pair) == 2:
-                p_hi, p_lo = sorted(p_pair, reverse=True)
-                # Resolution binds sign-aware add vs subtract for CapEx; emit canonical add placeholder for resolver.
+                p_left, p_right = ordered_comparison_periods(text, p_pair)
                 expr = ExprNode(
                     op="subtract",
                     args=[
@@ -265,13 +368,13 @@ def plan_multihop(
                             args=[
                                 LeafRef(
                                     metric="operating_cash_flow",
-                                    period=p_hi,
+                                    period=p_left,
                                     statement="cash_flow",
                                     role="ocf",
                                 ),
                                 LeafRef(
                                     metric="capex",
-                                    period=p_hi,
+                                    period=p_left,
                                     statement="cash_flow",
                                     role="capex",
                                 ),
@@ -282,13 +385,13 @@ def plan_multihop(
                             args=[
                                 LeafRef(
                                     metric="operating_cash_flow",
-                                    period=p_lo,
+                                    period=p_right,
                                     statement="cash_flow",
                                     role="ocf",
                                 ),
                                 LeafRef(
                                     metric="capex",
-                                    period=p_lo,
+                                    period=p_right,
                                     statement="cash_flow",
                                     role="capex",
                                 ),
@@ -299,7 +402,7 @@ def plan_multihop(
                 return MultiHopPlan(
                     family="free_cash_flow_change",
                     metrics=["operating_cash_flow", "capex"],
-                    periods=[p_hi, p_lo],
+                    periods=[p_left, p_right],
                     expression=expr,
                 )
         if (
@@ -389,7 +492,7 @@ def plan_multihop(
             if len(p_pair) == 1 and len(_YEAR.findall(text)) < 2:
                 p_pair.append(f"FY{int(p_pair[0][2:]) - 1}")
             if len(p_pair) == 2:
-                p_hi, p_lo = sorted(p_pair, reverse=True)
+                p_left, p_right = ordered_comparison_periods(text, p_pair)
                 expr = ExprNode(
                     op="subtract",
                     args=[
@@ -398,12 +501,12 @@ def plan_multihop(
                             args=[
                                 LeafRef(
                                     metric="current_assets",
-                                    period=p_hi,
+                                    period=p_left,
                                     statement="balance",
                                 ),
                                 LeafRef(
                                     metric="current_liabilities",
-                                    period=p_hi,
+                                    period=p_left,
                                     statement="balance",
                                 ),
                             ],
@@ -413,12 +516,12 @@ def plan_multihop(
                             args=[
                                 LeafRef(
                                     metric="current_assets",
-                                    period=p_lo,
+                                    period=p_right,
                                     statement="balance",
                                 ),
                                 LeafRef(
                                     metric="current_liabilities",
-                                    period=p_lo,
+                                    period=p_right,
                                     statement="balance",
                                 ),
                             ],
@@ -428,8 +531,9 @@ def plan_multihop(
                 return MultiHopPlan(
                     family="working_capital_change",
                     metrics=["current_assets", "current_liabilities"],
-                    periods=[p_hi, p_lo],
+                    periods=[p_left, p_right],
                     expression=expr,
+                    definition_note="Defined as (current assets − current liabilities) delta between periods.",
                 )
         if len(periods) == 1:
             p = periods[0]
@@ -450,17 +554,32 @@ def plan_multihop(
                 definition_note="Defined as total current assets minus total current liabilities.",
             )
 
-    # 4. Net debt (with optional change or ratio)
-    if re.search(r"\b(?:net debt|net term debt)\b", text) and len(periods) == 1:
+    # 4. Net debt & total debt
+    if (
+        re.search(r"\b(?:net debt|net term debt|total debt)\b", text)
+        and len(periods) == 1
+    ):
         p = periods[0]
-        debt_expr, debt_parts, note = _debt_expr(p, catalog_metrics, include_cp)
+        is_net = bool(re.search(r"\bnet\s+(?:term\s+)?debt\b", text))
+        debt_expr, debt_parts, debt_desc = _debt_expr(text, p, catalog_metrics)
         if debt_expr is None:
             return MultiHopPlan(
-                family="net_debt",
+                family="net_debt" if is_net else "total_debt",
                 metrics=[],
                 periods=[p],
                 needs_clarification=True,
-                reason=note,
+                reason=debt_desc,
+            )
+        if not is_net:
+            if isinstance(debt_expr, LeafRef):
+                # Reported total_debt single fact should route cleanly as a standard lookup, or 1-step.
+                return None
+            return MultiHopPlan(
+                family="total_debt",
+                metrics=debt_parts,
+                periods=[p],
+                expression=debt_expr,
+                definition_note=debt_desc,
             )
         if "cash" not in catalog_metrics:
             return MultiHopPlan(
@@ -493,57 +612,66 @@ def plan_multihop(
             )
             cash_desc = "cash and cash equivalents plus current marketable securities"
         else:
-            cash_desc = "cash and cash equivalents"
+            cash_desc = (
+                "cash and cash equivalents (excluding marketable securities)"
+                if "current_securities" in catalog_metrics
+                else "cash and cash equivalents"
+            )
         return MultiHopPlan(
             family="net_debt",
             metrics=debt_parts + cash_parts,
             periods=[p],
             expression=ExprNode(op="subtract", args=[debt_expr, cash_node]),
-            definition_note=f"{note}, minus {cash_desc}.",
+            definition_note=f"{debt_desc} minus {cash_desc}",
         )
 
     # 5. Debt-to-equity ratio
-    if re.search(r"\bdebt[- ]to[- ]equity(?:\s+ratio)?\b|\bdebt equity ratio\b", text):
+    if (
+        re.search(
+            r"\b(?:term\s+)?debt[- ]to[- ]equity(?:\s+ratio)?\b|\bdebt equity ratio\b",
+            text,
+        )
+        and len(periods) == 1
+    ):
+        p = periods[0]
         if "total_liabilities" in metrics and "equity" in metrics:
             return MultiHopPlan(
                 family="debt_to_equity",
                 metrics=[],
                 periods=periods,
                 needs_clarification=True,
-                reason="Total liabilities cannot be equated with debt for debt-to-equity. Ask using term debt components.",
+                reason="Total liabilities cannot be equated with debt for debt-to-equity.",
             )
-        if len(periods) == 1:
-            p = periods[0]
-            debt_expr, debt_parts, note = _debt_expr(p, catalog_metrics, include_cp)
-            if debt_expr is None:
-                return MultiHopPlan(
-                    family="debt_to_equity",
-                    metrics=[],
-                    periods=[p],
-                    needs_clarification=True,
-                    reason=note,
-                )
-            if "equity" not in catalog_metrics:
-                return MultiHopPlan(
-                    family="debt_to_equity",
-                    metrics=debt_parts,
-                    periods=[p],
-                    needs_clarification=True,
-                    reason="Total shareholders' equity is required and unavailable.",
-                )
+        debt_expr, debt_parts, debt_desc = _debt_expr(text, p, catalog_metrics)
+        if debt_expr is None:
             return MultiHopPlan(
                 family="debt_to_equity",
-                metrics=debt_parts + ["equity"],
+                metrics=[],
                 periods=[p],
-                expression=ExprNode(
-                    op="ratio",
-                    args=[
-                        debt_expr,
-                        LeafRef(metric="equity", period=p, statement="balance"),
-                    ],
-                ),
-                definition_note=f"{note}, divided by total shareholders' equity.",
+                needs_clarification=True,
+                reason=debt_desc,
             )
+        if "equity" not in catalog_metrics:
+            return MultiHopPlan(
+                family="debt_to_equity",
+                metrics=debt_parts,
+                periods=[p],
+                needs_clarification=True,
+                reason="Total shareholders' equity is required and unavailable.",
+            )
+        return MultiHopPlan(
+            family="debt_to_equity",
+            metrics=debt_parts + ["equity"],
+            periods=[p],
+            expression=ExprNode(
+                op="ratio",
+                args=[
+                    debt_expr,
+                    LeafRef(metric="equity", period=p, statement="balance"),
+                ],
+            ),
+            definition_note=f"{debt_desc} divided by shareholders' equity",
+        )
 
     # 6. Quick ratio
     if re.search(r"\b(?:quick ratio|acid[- ]test ratio)\b", text) and len(periods) == 1:
@@ -556,9 +684,24 @@ def plan_multihop(
                 needs_clarification=True,
                 reason="Total current liabilities are required for quick ratio and unavailable.",
             )
-        if re.search(r"\bcurrent assets minus inventor", text) or (
-            "current_assets" in metrics and "inventory" in metrics
-        ):
+        explicit_ca_inv = bool(
+            re.search(
+                r"\bcurrent assets (?:minus|less) inventor(?:y|ies)\b",
+                text,
+            )
+        )
+        if explicit_ca_inv:
+            if (
+                "current_assets" not in catalog_metrics
+                or "inventory" not in catalog_metrics
+            ):
+                return MultiHopPlan(
+                    family="quick_ratio",
+                    metrics=[],
+                    periods=[p],
+                    needs_clarification=True,
+                    reason="Current assets and inventories are both required for the requested quick ratio variant.",
+                )
             return MultiHopPlan(
                 family="quick_ratio",
                 metrics=["current_assets", "inventory", "current_liabilities"],
@@ -588,7 +731,7 @@ def plan_multihop(
                         ),
                     ],
                 ),
-                definition_note="Defined as (current assets - inventories) / current liabilities.",
+                definition_note="alternative (current assets − inventories) ÷ current liabilities (may include prepaid or non-quick assets)",
             )
         if "cash" not in catalog_metrics or "receivables" not in catalog_metrics:
             return MultiHopPlan(
@@ -598,12 +741,36 @@ def plan_multihop(
                 needs_clarification=True,
                 reason="Quick ratio requires cash and cash equivalents and accounts receivable, which are not both available.",
             )
+        if include_mkt and "current_securities" not in catalog_metrics:
+            return MultiHopPlan(
+                family="quick_ratio",
+                metrics=[],
+                periods=[p],
+                needs_clarification=True,
+                reason="Current marketable securities are not reported in this filing; cannot compute quick ratio including marketable securities.",
+            )
+        cash_and_rec_only = exclude_mkt or bool(
+            re.search(r"\bcash (?:and|plus) (?:accounts )?receivables?\b", text)
+        )
         num_parts = ["cash"]
-        if "current_securities" in catalog_metrics and not exclude_mkt:
+        if "current_securities" in catalog_metrics and not cash_and_rec_only:
             num_parts.append("current_securities")
         num_parts.append("receivables")
         num_expr = _add_chain(
             [LeafRef(metric=m, period=p, statement="balance") for m in num_parts]
+        )
+        parts_desc = " + ".join(
+            {
+                "cash": "cash",
+                "current_securities": "current marketable securities",
+                "receivables": "accounts receivable",
+            }[m]
+            for m in num_parts
+        )
+        extra_note = (
+            " (marketable securities not separately reported)"
+            if "current_securities" not in catalog_metrics and not cash_and_rec_only
+            else ""
         )
         return MultiHopPlan(
             family="quick_ratio",
@@ -618,16 +785,24 @@ def plan_multihop(
                     ),
                 ],
             ),
-            definition_note=(
-                "Defined as ("
-                + " + ".join(m.replace("_", " ") for m in num_parts)
-                + ") divided by current liabilities."
-            ),
+            definition_note=f"({parts_desc}) ÷ current liabilities{extra_note}",
         )
 
     # 7. Single metric across 3+ periods (or explicit average/sum across 2+ periods)
-    expanded_periods = _period_range(text, periods)
-    if len(metrics) == 1 and (len(expanded_periods) >= 2):
+    expanded_periods, range_err = _period_range(text, periods)
+    if range_err and (
+        AVERAGE_WORDS.search(text)
+        or SUM_WORDS.search(intent_text)
+        or re.search(r"\btotal\b", text)
+    ):
+        return MultiHopPlan(
+            family="multi_year_total",
+            metrics=metrics[:1],
+            periods=periods,
+            needs_clarification=True,
+            reason=range_err,
+        )
+    if len(metrics) == 1 and len(expanded_periods) >= 2:
         m = metrics[0]
         if AVERAGE_WORDS.search(text):
             leaves = [LeafRef(metric=m, period=p) for p in sorted(expanded_periods)]

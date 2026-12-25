@@ -41,6 +41,7 @@ _LANGUAGE = frozenset(
         "with",
         "against",
         "over",
+        "relative",
         "versus",
         "vs",
         "what",
@@ -180,6 +181,16 @@ _LANGUAGE = frozenset(
         "excluding",
         "without",
         "only",
+        "alternative",
+        "variant",
+        "less",
+        "component",
+        "components",
+        "borrowings",
+        "leases",
+        "lease",
+        "prepaid",
+        "consecutive",
     ]
 )
 
