@@ -61,10 +61,32 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                         :10
                     ]
                     captions[index] = " ".join(header).lower()
+                    if any(
+                        getattr(c, "extraction_method", "") == "pymupdf.disclosures.v1"
+                        for c in cells
+                    ):
+                        # Footnote tables often begin mid-page or continue across pages.
+                        discl_cap = " ".join(
+                            (getattr(c, "qualifiers", {}) or {}).get("caption", "")
+                            for c in cells
+                            if getattr(c, "extraction_method", "")
+                            == "pymupdf.disclosures.v1"
+                        )
+                        captions[index] = (
+                            " ".join(source_text.split()) + " " + discl_cap
+                        ).lower()
                     if "₹" in source_text:
                         captions[index] = " ".join(
                             page.get_text(sort=True).split()[:150]
-                        ).lower()
+                        ).lower() + (
+                            " inr crore"
+                            if any(
+                                getattr(c, "extraction_method", "")
+                                == "pymupdf.disclosures.v1"
+                                for c in cells
+                            )
+                            else ""
+                        )
                     if "$" in source_text:
                         captions[index] += " $"
                 except PDF_ERRORS:
@@ -95,6 +117,36 @@ def valid_unit(f, caption):
         "[A-Z]{3}", f.currency or ""
     ):
         return False
+    if (f.extraction_method or "").startswith("pymupdf.disclosures"):
+        cap_q = ((getattr(f, "qualifiers", {}) or {}).get("caption") or "").lower()
+        target_cap = cap_q or caption
+        if f.currency == "INR":
+            return (
+                f.fact_type == "monetary"
+                and f.scale == 10000000
+                and bool(re.search(r"(?:₹|inr).*?crore\b|\bcrore\b", target_cap))
+                and not re.search(r"usd|\$", cap_q)
+            )
+        if f.fact_type in {"monetary", "per_share"} and (
+            f.currency != "USD"
+            or re.search(r"\b(?:inr|crore|lakh)\b|₹", cap_q)
+            or not re.search(
+                r"\$|\busd\b|dollars|millions|thousands|billions", target_cap
+            )
+        ):
+            return False
+        if f.fact_type in {"percent", "ratio", "per_share"}:
+            return f.scale == 1
+        match = re.search(r"\b(thousands|millions|billions)\b", target_cap)
+        return (
+            match is not None
+            and f.scale
+            == {
+                "thousands": 1000,
+                "millions": 1000000,
+                "billions": 1000000000,
+            }[match[1]]
+        )
     if f.currency == "INR":
         return (
             f.fact_type == "monetary"
@@ -136,7 +188,7 @@ def valid_unit(f, caption):
 def same_period(rows):
     return (
         len({f.period for f in rows}) == 1
-        and len({f.period_end_date for f in rows}) == 1
+        and len({f.period_end_date for f in rows if f.period_end_date is not None}) <= 1
         and len({f.period_start_date for f in rows if f.period_start_date}) <= 1
     )
 
@@ -182,6 +234,13 @@ def valid_period(op, rows, child_calls=False, compatible_children=False):
         and len({f.period_type for f in rows}) == 1
     ):
         return True
+    if op == "add" and all(
+        (getattr(f, "extraction_method", "") or "").startswith("pymupdf.disclosures")
+        and (f.metric_normalized or "").startswith("debt_maturity_")
+        and re.fullmatch(r"20\d\d", f.period or "")
+        for f in rows
+    ):
+        return True
     return same_period(rows) or (
         op in {"average", "subtract", "divide", "add"}
         and bool(rows[0].metric_normalized)
@@ -192,17 +251,40 @@ def valid_period(op, rows, child_calls=False, compatible_children=False):
 
 def valid_scope(op, rows, child_calls=False, compatible_children=False):
     if (
-        len(
+        len({(f.document_id, f.company, f.scope, f.restated) for f in rows}) != 1
+        or len(
             {
-                (f.document_id, f.company, f.scope, f.reporting_basis, f.restated)
+                f.reporting_basis
                 for f in rows
+                if f.reporting_basis not in {"unspecified", "disclosed"}
             }
         )
-        != 1
+        > 1
     ):
         return False
     if any(not f.scope or not f.statement for f in rows):
         return False
+    if (
+        any(
+            (getattr(f, "extraction_method", "") or "").startswith(
+                "pymupdf.disclosures"
+            )
+            for f in rows
+        )
+        and op in {"add", "subtract", "margin", "ratio"}
+        and all(f.fact_type == "monetary" for f in rows)
+        and (
+            same_period(rows)
+            or (
+                op == "add"
+                and all(
+                    (f.metric_normalized or "").startswith("debt_maturity_")
+                    for f in rows
+                )
+            )
+        )
+    ):
+        return True
     if len({(f.statement, f.section) for f in rows}) == 1:
         return True
     if (

@@ -450,3 +450,86 @@ def question_check(question, company, rows, ids, formula):
     return Check(
         "scope", True, "Company, statement, metric and period match the question."
     )
+
+
+def disclosure_question_check(
+    question: str,
+    company: str,
+    rows: list,
+    disclosure_items: list,
+    ids: tuple[str, ...] | list[str],
+    formula: str | None,
+) -> Check:
+    """Independently verify combined statement/footnote/reconciliation plans."""
+    from app.disclosures import FootnoteFactProxy
+    from app.question_parser.disclosure_plan import _requested_note, plan_disclosure
+
+    def failed(detail: str) -> Check:
+        return Check("scope", False, detail)
+
+    if not ids:
+        return failed("The requested disclosure evidence is missing.")
+    facts_by_id: dict[str, object] = {row.fact_id: row for row in rows}
+    for d in disclosure_items:
+        facts_by_id[d.disclosure_id] = FootnoteFactProxy(d, company)
+
+    facts = [facts_by_id.get(i) for i in ids]
+    if any(f is None for f in facts):
+        return failed(
+            "One or more referenced footnote or statement operands are missing."
+        )
+
+    issuer = company or getattr(facts[0], "company", "")
+    prob = scope_problem(question, issuer)
+    if prob and "The requested company does not match" in prob:
+        return failed(prob)
+    if any(
+        not company_names(issuer).intersection(company_names(getattr(f, "company", "")))
+        for f in facts
+    ):
+        return failed("The selected facts belong to another company.")
+
+    note_req = _requested_note(question)
+    if note_req:
+        fn_notes = {
+            getattr(f, "note_number", None)
+            for f in facts
+            if getattr(f, "source_kind", "statement") == "footnote"
+        }
+        if not fn_notes or any(n != note_req for n in fn_notes):
+            return failed(
+                f"Selected evidence does not belong to requested Note {note_req}."
+            )
+
+    expected_plan = plan_disclosure(question, issuer, rows, disclosure_items)
+    if expected_plan.mode != "numeric":
+        return failed(
+            expected_plan.clarification
+            or "The disclosure question could not be independently verified."
+        )
+    if tuple(ids) != expected_plan.ids or formula != expected_plan.formula:
+        return failed(
+            "Selected disclosure operands or formula do not match the question."
+        )
+
+    text = normalize(question)
+    if "consolidated" in text.split() and any(
+        getattr(f, "scope", None) != "consolidated" for f in facts
+    ):
+        return failed("The selected reporting scope does not match the question.")
+
+    if formula:
+        try:
+            tree = parse(formula, calculation_depth())
+        except ProgramError as exc:
+            return failed(str(exc))
+        if list(ids) != list(dict.fromkeys(tree.references())):
+            return failed(
+                "The disclosure calculation operands do not match the evidence list."
+            )
+
+    return Check(
+        "scope",
+        True,
+        "Company, note, metrics, periods and formula match the disclosure question.",
+    )
