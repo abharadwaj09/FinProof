@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections import defaultdict
+from threading import Lock
 from uuid import NAMESPACE_URL, uuid5
 
 import pymupdf
@@ -13,6 +15,10 @@ from sqlalchemy.orm import Session
 from .footnotes import links as legacy_links
 from .metrics import DASHES, normalize, parse_value
 from .models import DisclosureItem, Document, Fact, FactDisclosureLink
+from .storage import pdf_source
+
+_DISCLOSURE_LOCKS: dict[str, Lock] = defaultdict(Lock)
+_LOCKS_GUARD = Lock()
 
 DISCLOSURE_METHOD = "pymupdf.disclosures.v1"
 
@@ -595,6 +601,8 @@ def _extract_narratives(
             len(text) < 85
             and not text.endswith(".")
             and re.match(r"^[A-Z][A-Za-z0-9 ,&/’'()-]{2,80}$", text)
+            and not _parse_note_heading(text, True)
+            and not _NOTES_SECTION.match(text)
         ):
             cur_sub = text
             subsections.append((y0, text))
@@ -698,7 +706,14 @@ def link_statement_facts(
         "noncurrent_debt": ("debt", "borrowing"),
         "commercial_paper": ("debt", "borrowing"),
         "total_debt": ("debt", "borrowing"),
-        "equity": ("equity", "capital and treasury"),
+        "equity": (
+            "shareholders equity",
+            "shareholders’ equity",
+            "stockholders equity",
+            "stockholders’ equity",
+            "capital and treasury",
+            "capital stock",
+        ),
         "other_current_liabilities": ("details", "other current liabilities"),
         "other_noncurrent_assets": ("details", "other assets"),
         "pretax_income": ("income tax",),
@@ -729,25 +744,38 @@ def link_statement_facts(
                     linked = True
         if not linked and fact.metric_normalized in topic_map:
             kws = topic_map[fact.metric_normalized]
-            for note_num, items in by_note_target.items():
-                title = (items[0].note_title or "").lower()
-                if any(kw in title for kw in kws):
-                    for target in note_rep(note_num)[:2]:
-                        key = (
-                            fact.fact_id,
-                            target.disclosure_id,
-                            "section_topic_match",
-                        )
-                        if key not in seen:
-                            seen.add(key)
-                            db.add(
-                                FactDisclosureLink(
-                                    fact_id=fact.fact_id,
-                                    disclosure_id=target.disclosure_id,
-                                    link_type="section_topic_match",
-                                    confidence=0.8,
-                                )
+            matched_notes = [
+                note_num
+                for note_num, items in by_note_target.items()
+                if any(kw in (items[0].note_title or "").lower() for kw in kws)
+                and not (
+                    fact.metric_normalized == "equity"
+                    and re.search(
+                        r"\bequity\s+(?:company|affiliate|method)\b",
+                        items[0].note_title or "",
+                        re.IGNORECASE,
+                    )
+                )
+            ]
+            # Only attach section_topic_match when uniquely resolved to a single note
+            # so ambiguous multi-note keyword overlaps never create definitive links.
+            if len(matched_notes) == 1:
+                for target in note_rep(matched_notes[0])[:2]:
+                    key = (
+                        fact.fact_id,
+                        target.disclosure_id,
+                        "section_topic_match",
+                    )
+                    if key not in seen:
+                        seen.add(key)
+                        db.add(
+                            FactDisclosureLink(
+                                fact_id=fact.fact_id,
+                                disclosure_id=target.disclosure_id,
+                                link_type="section_topic_match",
+                                confidence=0.8,
                             )
+                        )
 
 
 class FootnoteFactProxy:
@@ -782,6 +810,9 @@ class FootnoteFactProxy:
         self.extraction_method = item.extraction_method
         self.extraction_confidence = item.extraction_confidence
         self.source_kind = "footnote"
+        self.source_section = item.source_section
+        self.row_label = item.row_label
+        self.col_label = item.col_label
         self.note_number = item.note_number
         self.note_title = item.note_title
         self.subsection_title = item.subsection_title
@@ -992,3 +1023,59 @@ def index_disclosures(
 
     db.flush()
     link_statement_facts(db, doc, fact_rows, unique_items, pages)
+
+
+def _doc_lock(document_id: str) -> Lock:
+    with _LOCKS_GUARD:
+        return _DISCLOSURE_LOCKS[document_id]
+
+
+def ensure_disclosures_indexed(
+    db: Session, doc: Document, *, retry: bool = False
+) -> str:
+    """Safely & idempotently backfill disclosure_items for ready pre-Phase-16B documents.
+
+    Never mutates or deletes existing Fact rows or doc.statements. If extraction fails,
+    partial disclosure rows are rolled back and doc.disclosure_status becomes 'failed'
+    so subsequent requests do not re-process repeatedly unless retry=True.
+    """
+    current = doc.disclosure_status
+    if current == "ready" or doc.status != "ready":
+        return current or "pending"
+    if current == "failed" and not retry:
+        return "failed"
+
+    with _doc_lock(doc.document_id):
+        db.refresh(doc)
+        if doc.disclosure_status == "ready" or (
+            doc.disclosure_status == "failed" and not retry
+        ):
+            return doc.disclosure_status
+        fact_rows = list(
+            db.scalars(
+                select(Fact)
+                .where(Fact.document_id == doc.document_id)
+                .order_by(Fact.fact_id)
+            )
+        )
+        from .pipeline import _pdf_lock
+
+        try:
+            with (
+                pdf_source(doc.document_id) as local,
+                _pdf_lock,
+                pymupdf.open(local) as pdf,
+            ):
+                pages = [pg.get_text() for pg in pdf]
+                index_disclosures(db, doc, pdf, pages, fact_rows)
+            doc.disclosure_status = "ready"
+            db.commit()
+            return "ready"
+        except Exception:  # noqa: BLE001 - isolate disclosure failures from primary facts
+            db.rollback()
+            fresh = db.get(Document, doc.document_id)
+            if fresh is not None:
+                fresh.disclosure_status = "failed"
+                db.commit()
+                db.refresh(doc)
+            return "failed"

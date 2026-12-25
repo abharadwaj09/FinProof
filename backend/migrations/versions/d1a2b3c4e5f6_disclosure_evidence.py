@@ -62,6 +62,15 @@ def upgrade():
         sa.ForeignKeyConstraint(["fact_id"], ["facts.fact_id"]),
         sa.PrimaryKeyConstraint("fact_id", "disclosure_id", "link_type"),
     )
+    op.add_column(
+        "documents",
+        sa.Column(
+            "disclosure_status",
+            sa.String(),
+            server_default="pending",
+            nullable=True,
+        ),
+    )
 
     if op.get_bind().dialect.name == "postgresql":
         op.execute("ALTER TABLE disclosure_items ENABLE ROW LEVEL SECURITY")
@@ -72,6 +81,7 @@ def downgrade():
     if op.get_bind().dialect.name == "postgresql":
         op.execute("ALTER TABLE fact_disclosure_links DISABLE ROW LEVEL SECURITY")
         op.execute("ALTER TABLE disclosure_items DISABLE ROW LEVEL SECURITY")
+    op.drop_column("documents", "disclosure_status")
     op.drop_table("fact_disclosure_links")
     op.drop_index("ix_disclosure_items_metric_key", table_name="disclosure_items")
     op.drop_index("ix_disclosure_items_document_id", table_name="disclosure_items")

@@ -56,6 +56,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{document_id}/disclosures/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Disclosure Status */
+        get: operations["disclosure_status_documents__document_id__disclosures_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{document_id}/disclosures": {
         parameters: {
             query?: never;
@@ -514,6 +531,18 @@ export interface components {
             printed_page_number?: number | null;
             /** Bbox */
             bbox: number[];
+        };
+        /** DisclosureStatus */
+        DisclosureStatus: {
+            /** Document Id */
+            document_id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "queued" | "processing" | "extracting" | "ready" | "failed";
+            /** Disclosure Status */
+            disclosure_status?: ("pending" | "indexing" | "ready" | "failed") | null;
         };
         /** ExprNode */
         ExprNode: {
@@ -1088,6 +1117,48 @@ export interface operations {
             };
         };
     };
+    disclosure_status_documents__document_id__disclosures_status_get: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Session-Id": string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureStatus"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_disclosures_documents__document_id__disclosures_get: {
         parameters: {
             query?: {
@@ -1095,6 +1166,7 @@ export interface operations {
                 source_section?: string | null;
                 evidence_type?: string | null;
                 period?: string | null;
+                retry?: boolean;
             };
             header: {
                 "X-Session-Id": string;

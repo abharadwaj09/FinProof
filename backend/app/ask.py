@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
-from .disclosures import FootnoteFactProxy
+from .disclosures import FootnoteFactProxy, ensure_disclosures_indexed
 from .documents import DB, Problem, SessionID, owned, readable
 from .footnotes import Footnote, links
 from .metrics import normalize, taxonomy
@@ -82,6 +82,12 @@ def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
     if not fact:
         raise UploadError(404, "not_found", "Fact not found.")
     doc = db.get(Document, fact.document_id)
+    if (
+        doc is not None
+        and doc.status == "ready"
+        and doc.disclosure_status in {None, "pending"}
+    ):
+        ensure_disclosures_indexed(db, doc)
     notes = links(fact.metric_raw, fact.pdf_page_index, doc.page_text or [])
     linked_rows = db.execute(
         select(FactDisclosureLink, DisclosureItem)
@@ -478,6 +484,8 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     question = clean(body.question)
     if doc.status != "ready":
         raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+    if doc.disclosure_status in {None, "pending"}:
+        ensure_disclosures_indexed(db, doc)
     rows = list(
         db.scalars(
             select(Fact)

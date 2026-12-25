@@ -459,7 +459,17 @@ def index_statements(engine, document_id, pdf, pages):
             else:
                 db.add(fact)
         db.flush()
-        index_disclosures(db, doc, pdf, pages, facts)
+        try:
+            index_disclosures(db, doc, pdf, pages, facts)
+            doc.disclosure_status = "ready"
+        except Exception:  # noqa: BLE001 - preserve statement extraction if disclosures fail
+            db.rollback()
+            for fact in facts:
+                if fact.fact_id in existing:
+                    db.merge(fact)
+                else:
+                    db.add(fact)
+            doc.disclosure_status = "failed"
         doc.statements = records
         doc.page_text = pages
         doc.status = "ready"

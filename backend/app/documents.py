@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from .disclosures import ensure_disclosures_indexed
 from .models import (
     DisclosureItem,
     Document,
@@ -55,6 +56,12 @@ class DisclosureRef(BaseModel):
     pdf_page_index: int
     printed_page_number: int | None = None
     bbox: list[float]
+
+
+class DisclosureStatus(BaseModel):
+    document_id: str
+    stage: Literal["queued", "processing", "extracting", "ready", "failed"]
+    disclosure_status: Literal["pending", "indexing", "ready", "failed"] | None = None
 
 
 class Status(BaseModel):
@@ -189,6 +196,19 @@ def status(doc: Owned):
     return doc
 
 
+@router.get(
+    "/{document_id}/disclosures/status",
+    response_model=DisclosureStatus,
+    responses=missing,
+)
+def disclosure_status(doc: Owned):
+    return DisclosureStatus(
+        document_id=doc.document_id,
+        stage=doc.status,
+        disclosure_status=doc.disclosure_status,
+    )
+
+
 def owned_pdf(doc: Owned):
     try:
         with pdf_source(doc.document_id) as path:
@@ -207,9 +227,17 @@ def list_disclosures(
     source_section: str | None = None,
     evidence_type: str | None = None,
     period: str | None = None,
+    retry: bool = False,
 ):
     if doc.status != "ready":
         raise UploadError(409, "not_ready", "Wait for extraction to finish.")
+    d_state = ensure_disclosures_indexed(db, doc, retry=retry)
+    if d_state == "failed":
+        raise UploadError(
+            503,
+            "disclosure_index_failed",
+            "Disclosure indexing failed for this document. Retry with ?retry=true or re-upload.",
+        )
     query = select(DisclosureItem).where(DisclosureItem.document_id == doc.document_id)
     if note_number is not None:
         query = query.where(DisclosureItem.note_number == note_number)

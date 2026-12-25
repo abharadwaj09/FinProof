@@ -39,6 +39,9 @@ class Document(Base):
     sha256: Mapped[str | None]
     status: Mapped[str] = mapped_column(server_default="queued")
     progress: Mapped[int] = mapped_column(server_default="0")
+    disclosure_status: Mapped[str | None] = mapped_column(
+        server_default="pending", nullable=True
+    )
     error: Mapped[str | None]
     page_count: Mapped[int | None]
     page_text: Mapped[list[str] | None] = mapped_column(sa.JSON, deferred=True)
