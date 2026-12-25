@@ -1332,10 +1332,12 @@ def ensure_disclosures_indexed(
             return "failed"
 
 
-from pydantic import BaseModel as _BaseModel  # noqa: E402
+from decimal import Decimal
 
-from .footnotes import HEADING, Footnote  # noqa: E402
-from .footnotes import links as _footnote_links  # noqa: E402
+from pydantic import BaseModel as _BaseModel
+
+from .footnotes import HEADING, Footnote
+from .footnotes import links as _footnote_links
 
 
 class Part(_BaseModel):
