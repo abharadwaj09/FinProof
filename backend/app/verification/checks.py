@@ -48,7 +48,8 @@ PDFSource = Path | AbstractContextManager[Path]
 PDF_ERRORS = (OSError, RuntimeError, ValueError, TypeError, IndexError, AssertionError)
 
 _D_NOTE_WORD = re.compile(
-    r"^(?:Note|NOTE)\s+(?P<num>[1-9]\d?(?:\.\d{1,2}){0,2})\s*(?:[–—:\-.])\s+(?P<title>.+)$"
+    r"^(?:Note|NOTE)\s+(?P<num>[1-9]\d?(?:\.\d{1,2}){0,2})(?:\s*[–—:\-.]\s+|\s+)(?P<title>[A-Z][A-Z0-9 ,&/’'()–—-]{2,95})$"
+    r"|^(?:Note|NOTE)\s+(?P<num2>[1-9]\d?(?:\.\d{1,2}){0,2})\s*[–—:\-.]\s+(?P<title2>.+)$"
 )
 _D_NOTE_DEC = re.compile(r"^(?P<num>\d+\.\d+(?:\.\d+)?)\s+(?P<title>[A-Z][^\n]{2,90})$")
 _D_NOTE_INT = re.compile(
@@ -95,13 +96,11 @@ def _parse_pdf_note_heading(line: str) -> str | None:
     ):
         return None
     if m := _D_NOTE_WORD.match(s):
-        if (
-            m.group("title").strip().endswith(".")
-            and "inc." not in low
-            and "etc." not in low
-        ):
+        num = m.group("num") or m.group("num2")
+        title = (m.group("title") or m.group("title2") or "").strip()
+        if title.endswith(".") and "inc." not in low and "etc." not in low:
             return None
-        return m.group("num")
+        return num
     if m := _D_NOTE_DEC.match(s):
         return m.group("num")
     if m := _D_NOTE_INT.match(s):
@@ -111,16 +110,39 @@ def _parse_pdf_note_heading(line: str) -> str | None:
     return None
 
 
-def _active_pdf_note_for_cell(pdf, page, index: int, box: pymupdf.Rect) -> str | None:
-    """Independently determine active note number at (page, box) from PDF blocks."""
-    mid_x = page.rect.width * 0.46
+def _pdf_note_markers_on_page(page) -> list[tuple[float, float, str]]:
+    blocks = page.get_text("blocks", sort=True)
     markers: list[tuple[float, float, str]] = []
-    for blk in page.get_text("blocks", sort=True):
-        for line in blk[4].splitlines():
+    for blk_idx, blk in enumerate(blocks):
+        lines = [ln.strip() for ln in blk[4].splitlines() if ln.strip()]
+        for ln_idx, line in enumerate(lines):
             num = _parse_pdf_note_heading(line)
+            if not num and re.fullmatch(
+                r"(?:NOTE|Note)\s+[1-9]\d?(?:\.\d{1,2}){0,2}[.:]?", line
+            ):
+                next_line = None
+                if ln_idx + 1 < len(lines):
+                    next_line = lines[ln_idx + 1]
+                elif blk_idx + 1 < len(blocks):
+                    nxt_lines = [
+                        ln.strip()
+                        for ln in blocks[blk_idx + 1][4].splitlines()
+                        if ln.strip()
+                    ]
+                    if nxt_lines and abs(blocks[blk_idx + 1][1] - blk[3]) < 40:
+                        next_line = nxt_lines[0]
+                if next_line:
+                    num = _parse_pdf_note_heading(f"{line} {next_line}")
             if num:
                 markers.append((blk[1], blk[0], num))
                 break
+    return markers
+
+
+def _active_pdf_note_for_cell(pdf, page, index: int, box: pymupdf.Rect) -> str | None:
+    """Independently determine active note number at (page, box) from PDF blocks."""
+    mid_x = page.rect.width * 0.46
+    markers = _pdf_note_markers_on_page(page)
     has_two_cols = any(m[1] >= mid_x for m in markers) and any(
         m[1] < mid_x for m in markers
     )
@@ -142,13 +164,7 @@ def _active_pdf_note_for_cell(pdf, page, index: int, box: pymupdf.Rect) -> str |
     # Continuation page: walk backwards through preceding note pages in the PDF.
     for p_idx in range(index - 1, max(-1, index - 9), -1):
         prev = pdf.load_page(p_idx)
-        prev_markers: list[tuple[float, float, str]] = []
-        for blk in prev.get_text("blocks", sort=True):
-            for line in blk[4].splitlines():
-                num = _parse_pdf_note_heading(line)
-                if num:
-                    prev_markers.append((blk[1], blk[0], num))
-                    break
+        prev_markers = _pdf_note_markers_on_page(prev)
         if prev_markers:
             best = max(
                 prev_markers, key=lambda m: (m[1] > prev.rect.width * 0.45, m[0])
@@ -165,8 +181,13 @@ def _pdf_disclosure_caption(pdf, page, index: int, box: pymupdf.Rect) -> str:
         w for w in words if box.y0 - 220 <= w[1] <= min(page.rect.height, box.y0 + 40)
     ]
     local_txt = " ".join(w[4] for w in local_words)
-    page_top = " ".join(page.get_text().splitlines()[:15])
-    combined = f"{page_top} {local_txt}".strip()
+    page_lines = page.get_text().splitlines()
+    page_top = " ".join(page_lines[:15])
+    # Include the page's own printed unit footer (e.g., "Amounts in millions of dollars...")
+    # when it explicitly declares a reporting scale.
+    page_footer_raw = " ".join(page_lines[-5:])
+    page_footer = page_footer_raw if _D_SCALE_RE.search(page_footer_raw) else ""
+    combined = f"{page_top} {local_txt} {page_footer}".strip()
     if _D_SCALE_RE.search(combined) and (
         "$" in combined
         or "₹" in combined

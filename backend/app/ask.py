@@ -1,5 +1,6 @@
 """Session-scoped question answering. Cache plans, never answers or evidence."""
 
+import os
 import re
 import unicodedata
 from collections import OrderedDict
@@ -17,9 +18,11 @@ from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
+from .diagnostics import classify_refusal_reason, recover_unclassified_fact
 from .disclosures import FootnoteFactProxy, ensure_disclosures_indexed
 from .documents import DB, Problem, SessionID, owned, readable
 from .footnotes import Footnote, links
+from .hybrid_retrieval import FastEmbedProvider
 from .metrics import normalize, taxonomy
 from .models import (
     DisclosureItem,
@@ -444,7 +447,11 @@ def sentence(parsed, data, question, definition_note=None):
         "eps_basic": "basic EPS",
     }
     labels = [names.get(m, m.replace("_", " ")) for m in parsed.metrics]
-    label = labels[0]
+    if not labels and data.get("operands"):
+        op0 = data["operands"][0]
+        raw_lbl = op0["metric_raw"] if isinstance(op0, dict) else op0.metric_raw
+        labels = [raw_lbl]
+    label = labels[0] if labels else "Value"
     value = data["answer"]
     if parsed.operation == "multi_hop":
         fam = parsed.family or ""
@@ -1360,6 +1367,8 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         doc, quant_question, rows, session_key(session_id)
     )
     hier_fact: Fact | None = None
+    adaptive_reason: str | None = None
+    diag_category: str | None = None
     if (
         plan.clarification
         and not UNSAFE.search(normalize(quant_question))
@@ -1370,6 +1379,29 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         hier_fact = _match_hierarchical_statement_fact(
             quant_question, doc.company, rows
         )
+        if (
+            hier_fact is None
+            and "cannot match" not in plan.clarification
+            and "Which " not in plan.clarification
+            and "Only fiscal years" not in plan.clarification
+            and (
+                "No matching metric" in plan.clarification
+                or "No matching " in plan.clarification
+            )
+        ):
+            emb_provider = (
+                FastEmbedProvider()
+                if os.getenv("ENABLE_DENSE_RETRIEVAL", "false").strip().lower()
+                in {"1", "true", "yes", "on"}
+                else None
+            )
+            hier_fact, adaptive_reason = recover_unclassified_fact(
+                rows, quant_question, doc.company, embedding_provider=emb_provider
+            )
+            if hier_fact is None:
+                diag_category, _ = classify_refusal_reason(
+                    quant_question, rows, disclosure_rows
+                )
     match = (
         None
         if (plan.clarification or hier_fact is not None)
@@ -1452,6 +1484,10 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         status=response.status,
         latency_ms=int((monotonic() - start) * 1000),
     )
+    if adaptive_reason:
+        trace["adaptive_recovery"] = adaptive_reason
+    if diag_category:
+        trace["diagnostic_category"] = diag_category
     if request.scope.get("account_mode") and doc.session_hash == session_key(
         session_id
     ):

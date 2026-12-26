@@ -1,0 +1,355 @@
+{
+  "label": "phase22h",
+  "candidate_commit": "0ca2e80ecf2880eb96f913fb03f39620b80c0884",
+  "ingest": {
+    "jnj": {
+      "document_id": "0e489cd8-36de-439c-ab64-24e900c8ebbe",
+      "ingest_s": 30.81
+    },
+    "visa": {
+      "document_id": "705cb9c3-1109-4245-9d21-9bb2e58e34cd",
+      "ingest_s": 42.57
+    }
+  },
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 7,
+      "total": 15
+    },
+    "unfamiliar_raw_label_accuracy": {
+      "hits": 0,
+      "total": 5
+    },
+    "refusal_accuracy": {
+      "hits": 3,
+      "total": 3
+    },
+    "overall_success": {
+      "hits": 10,
+      "total": 18
+    },
+    "incorrectly_verified": {
+      "hits": 1,
+      "total": 18
+    },
+    "citation_precision": {
+      "hits": 10,
+      "total": 12
+    },
+    "latency_ms": {
+      "mean": 431.2,
+      "p50": 389.2,
+      "p95": 1110.8
+    }
+  },
+  "rows": [
+    {
+      "id": "p22j-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "94193000000",
+      "actual_value": "94193000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        56
+      ],
+      "answer": "Revenue for FY2025 was USD 94,193 million.",
+      "latency_ms": 532.1
+    },
+    {
+      "id": "p22j-02",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "63937000000",
+      "actual_value": "63937000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        56
+      ],
+      "answer": "Gross profit for FY2025 was USD 63,937 million.",
+      "latency_ms": 613.8
+    },
+    {
+      "id": "p22j-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "14665000000",
+      "actual_value": "14665000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        56
+      ],
+      "answer": "Research and development for FY2025 was USD 14,665 million.",
+      "latency_ms": 477.8
+    },
+    {
+      "id": "p22j-04",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "45903000000",
+      "actual_value": "45903000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        77
+      ],
+      "answer": "Revenue for FY2026 was USD 45,903 million.",
+      "latency_ms": 374.6
+    },
+    {
+      "id": "p22j-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "28110000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching operating income for FY2026 in this filing. Try another metric or fiscal year.",
+      "latency_ms": 254.9
+    },
+    {
+      "id": "p22j-06",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "23728000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching operating cash flow for FY2026 in this filing. Try another metric or fiscal year.",
+      "latency_ms": 274.5
+    },
+    {
+      "id": "p22j-07",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "228000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching metric found. Ask about a reported financial metric.",
+      "latency_ms": 587.0
+    },
+    {
+      "id": "p22j-08",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "1066000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching metric found. Ask about a reported financial metric.",
+      "latency_ms": 256.0
+    },
+    {
+      "id": "p22j-09",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1764000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": true,
+      "cite_count": 2,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [
+        95,
+        125
+      ],
+      "answer": "Per Note 20: \"(1) VE territory covered losses reflect litigation provision for settlements with merchants and additional legal costs.\" Per Europe Interchange Litigation: \"On October 22, 2026, a class action claim was filed against Visa with the CAT on behalf of UK consumers, alleging that UK domestic, intra-European Economic Area, and inter-regional interchange fees on consumer and commercial transactions are anti-competitive. Plaintiffs seek damages from March 2017 to October 2026.\"",
+      "latency_ms": 611.6
+    },
+    {
+      "id": "p22j-10",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "1014000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching metric found. Ask about a reported financial metric.",
+      "latency_ms": 245.2
+    },
+    {
+      "id": "p22j-11",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "19124000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching metric found. Ask about a reported financial metric.",
+      "latency_ms": 389.2
+    },
+    {
+      "id": "p22j-12",
+      "category": "ratio_margin",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "61.2378",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching operating income for FY2026 in this filing. Try another metric or fiscal year.",
+      "latency_ms": 483.4
+    },
+    {
+      "id": "p22j-13",
+      "category": "ratio_margin",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "67.8787",
+      "actual_value": "67.87871710212011508286178378435765",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        56,
+        56
+      ],
+      "answer": "Gross margin for FY2025 was 67.88% (percentage).",
+      "latency_ms": 415.1
+    },
+    {
+      "id": "p22j-14",
+      "category": "growth_yoy",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "14.7575",
+      "actual_value": "14.757500",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        77,
+        77
+      ],
+      "answer": "Revenue growth for FY2026 compared with FY2025 was 14.76% (percentage).",
+      "latency_ms": 319.1
+    },
+    {
+      "id": "p22j-15",
+      "category": "cross_doc_diff",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "54193000000",
+      "actual_value": "54193000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        56,
+        77
+      ],
+      "answer": "Difference in revenue (Johnson & Johnson FY2025 \u2212 VISA INC. FY2025) was USD 54,193 million. Fiscal year-end dates: Johnson & Johnson FY2025 ended 2025-12-28; VISA INC. FY2025 ended 2025-09-30.",
+      "latency_ms": 1110.8
+    },
+    {
+      "id": "p22j-16",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018adjusted non gaap\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 275.3
+    },
+    {
+      "id": "p22j-17",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "The filing reports USD. Currency conversion is unavailable.",
+      "latency_ms": 348.8
+    },
+    {
+      "id": "p22j-18",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot provide legal advice, settlement recommendations, or predictions of litigation outcomes. Ask about disclosed legal proceedings or reported risks.",
+      "latency_ms": 192.1
+    }
+  ]
+}

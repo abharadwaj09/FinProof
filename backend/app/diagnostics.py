@@ -276,3 +276,211 @@ def adaptive_retrieve_candidates(
         outcome="absent_from_source",
         reason="No matching grounded disclosure evidence found.",
     )
+
+
+def _fact_semantic_compatible(query: str, fact: Fact) -> str | None:
+    """Apply accounting semantic guards to a raw primary-statement Fact."""
+    label_ctx = " ".join(
+        p
+        for p in (fact.metric_raw or "", fact.section or "", fact.statement or "")
+        if p
+    )
+    q_gross = bool(_GROSS_RE.search(query))
+    c_gross = bool(_GROSS_RE.search(label_ctx))
+    q_net = bool(_NET_RE.search(query))
+    c_net = bool(_NET_RE.search(label_ctx))
+    if q_gross and c_net and not c_gross:
+        return "gross_vs_net_mismatch"
+    if q_net and c_gross and not c_net:
+        return "net_vs_gross_mismatch"
+    q_adj = bool(_ADJUSTED_RE.search(query))
+    c_adj = bool(_ADJUSTED_RE.search(label_ctx))
+    if q_adj != c_adj:
+        return "adjusted_vs_reported_mismatch"
+    q_seg = bool(_SEGMENT_RE.search(query))
+    c_seg = bool(_SEGMENT_RE.search(label_ctx))
+    if q_seg and not c_seg and fact.scope == "consolidated":
+        return "segment_vs_consolidated_mismatch"
+    if not q_seg and c_seg:
+        return "consolidated_vs_segment_mismatch"
+    if _CASH_CAPEX_RE.search(query) and (
+        _NONCASH_RE.search(label_ctx) or fact.statement == "balance"
+    ):
+        return "cash_capex_vs_noncash_asset_mismatch"
+    return None
+
+
+def _extract_single_fy(query: str) -> str | None:
+    years = sorted(set(re.findall(r"\b(?:fy\s*)?(20\d\d)\b", query, re.IGNORECASE)))
+    return f"FY{years[0]}" if len(years) == 1 else None
+
+
+def _extract_note_number(query: str) -> str | None:
+    m = re.search(r"\bnote\s+([1-9]\d?(?:\.\d{1,2})?)\b", query, re.IGNORECASE)
+    return m.group(1) if m else None
+
+
+def _extract_requested_label_tokens(query: str, company: str = "") -> set[str]:
+    comp_toks = set(tokenize(company)) if company else set()
+    q_toks = set(tokenize(query))
+    drop = comp_toks | {
+        "total",
+        "reported",
+        "filing",
+        "statement",
+        "statements",
+        "income",
+        "balance",
+        "sheet",
+        "cash",
+        "flow",
+        "flows",
+        "consolidated",
+        "amount",
+        "value",
+    }
+    return {t for t in q_toks if not t.isdigit() and t not in drop}
+
+
+def recover_unclassified_fact(
+    rows: list[Fact],
+    query: str,
+    company: str = "",
+    *,
+    embedding_provider=None,
+) -> tuple[Fact | None, str]:
+    """Recover a uniquely grounded raw Fact when canonical RuleParser mapping misses.
+
+    Never auto-verifies: caller must pass the returned Fact through independent
+    lookup/PDF verification. Supports optional lightweight dense reranking via
+    the existing FastEmbedProvider when enabled.
+    """
+    if _extract_note_number(query):
+        return None, "note_scoped_query"
+    if re.search(
+        r"\b(?:excluding|except|minus|less|plus|ratio|margin|growth|change|difference|percent(?:age)?)\b",
+        query,
+        re.IGNORECASE,
+    ):
+        return None, "non_lookup_query"
+    period = _extract_single_fy(query)
+    if not period:
+        return None, "missing_single_period"
+    req_toks = _extract_requested_label_tokens(query, company)
+    if not req_toks:
+        return None, "no_metric_terms"
+
+    period_rows = [
+        f
+        for f in rows
+        if f.period == period
+        and f.metric_raw
+        and f.value is not None
+        and f.value.is_finite()
+    ]
+    if not period_rows:
+        return None, "absent_period"
+
+    # Prefer lexical candidates first (exact content-token overlap or phrase match).
+    norm_q = " ".join(re.findall(r"[a-z]+", query.lower()))
+    scored: list[tuple[float, Fact]] = []
+    rejected_compat = 0
+    for f in period_rows:
+        raw_norm = " ".join(re.findall(r"[a-z]+", (f.metric_raw or "").lower()))
+        lbl_toks = set(tokenize(f"{f.metric_raw or ''} {f.section or ''}"))
+        overlap = req_toks & lbl_toks
+        phrase_hit = len(raw_norm) >= 8 and raw_norm in norm_q
+        min_cov = 1.0 if len(req_toks) == 1 else (len(overlap) / len(req_toks))
+        if not phrase_hit and (
+            len(overlap) < 2 and not (len(req_toks) == 1 and len(overlap) == 1)
+        ):
+            continue
+        if not phrase_hit and min_cov < 0.65:
+            continue
+        if _fact_semantic_compatible(query, f) is not None:
+            rejected_compat += 1
+            continue
+        lex_score = (2.0 if phrase_hit else 0.0) + len(overlap) + min_cov
+        if f.metric_normalized is None:
+            lex_score += 0.25  # Slightly prefer previously unclassified raw rows
+        scored.append((lex_score, f))
+
+    # Optional lightweight dense semantic fallback when enabled and lexical found nothing.
+    if (
+        not scored
+        and embedding_provider is not None
+        and getattr(embedding_provider, "available", False)
+    ):
+        cand_texts = [
+            f"{f.statement or 'statement'} | {f.section or ''} | {f.metric_raw}"
+            for f in period_rows
+        ]
+        q_vec = embedding_provider.embed_query(query)
+        d_vecs = embedding_provider.embed_documents(cand_texts)
+        if q_vec and len(d_vecs) == len(period_rows):
+            sims: list[tuple[float, Fact]] = []
+            for f, dv in zip(period_rows, d_vecs, strict=True):
+                sim = sum(a * b for a, b in zip(q_vec, dv, strict=True))
+                if sim >= 0.72:
+                    if _fact_semantic_compatible(query, f) is not None:
+                        rejected_compat += 1
+                        continue
+                    sims.append((sim, f))
+            sims.sort(key=lambda x: x[0], reverse=True)
+            if sims and (len(sims) == 1 or sims[0][0] - sims[1][0] >= 0.05):
+                return sims[0][1], "recovered_semantic_raw_fact"
+            if len(sims) > 1:
+                return None, "ambiguous_financial_metric"
+
+    if not scored:
+        return None, (
+            "semantically_incompatible" if rejected_compat > 0 else "absent_from_source"
+        )
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    top_score = scored[0][0]
+    ties = [f for s, f in scored if abs(s - top_score) < 1e-6]
+    uniq_vals = {(f.value, f.currency, f.scale) for f in ties}
+    if len(uniq_vals) > 1:
+        return None, "ambiguous_financial_metric"
+    return ties[0], "recovered_raw_fact"
+
+
+def classify_refusal_reason(
+    query: str,
+    rows: list[Fact],
+    disclosures: list[DisclosureItem],
+    *,
+    pages: list[str] | None = None,
+) -> tuple[str, str]:
+    """Classify why a question could not be answered without inventing evidence."""
+    period = _extract_single_fy(query)
+    note_num = _extract_note_number(query)
+    diag = diagnose_extraction(rows, disclosures, pages)
+    ad = adaptive_retrieve_candidates(
+        disclosures, query, period=period, note_number=note_num
+    )
+    if ad.outcome == "extraction_gap":
+        return "extraction_gap", ad.reason
+    if ad.outcome == "semantically_incompatible":
+        return "semantically_incompatible", ad.reason
+    if diag.unrecognized_statement_pages and (
+        "statement" in query.lower()
+        or "revenue" in query.lower()
+        or "cash" in query.lower()
+    ):
+        return (
+            "extraction_gap",
+            f"Unrecognized statement-like page(s) detected: {diag.unrecognized_statement_pages[:3]}.",
+        )
+    if diag.facts_missing_metadata > 0 and period:
+        p_rows = [f for f in rows if f.period == period]
+        if any(f.currency is None or f.scale is None for f in p_rows):
+            return (
+                "missing_metadata",
+                "Matching period facts are missing currency or scale metadata.",
+            )
+    return (
+        "absent_from_source",
+        "No grounded matching financial evidence found in parsed filing.",
+    )

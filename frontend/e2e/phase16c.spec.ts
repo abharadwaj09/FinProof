@@ -13,7 +13,7 @@ for (const width of [1280, 375]) {
       test.setTimeout(150000);
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       await page.emulateMedia({ colorScheme: theme });
-      await page.goto("/analyst", { waitUntil: "domcontentloaded" });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
 
       // 1. Add Apple sample in current session
       await page.getByRole("button", { name: /Open Apple’s 10-K/i }).click();
