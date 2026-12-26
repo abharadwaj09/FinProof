@@ -366,7 +366,7 @@ export default function Benchmark({
   v1: LabRun[];
   recorded: BenchmarkRun[] | null;
 }) {
-  const [panel, setPanel] = useState("System comparison");
+  const [panel, setPanel] = useState("Evaluation results");
   const [engine, setEngine] = useState("C");
   const [version, setVersion] = useState("v2");
   const [original, setRuns] = useState<BenchmarkRun[]>(recorded ?? []);
@@ -413,7 +413,11 @@ export default function Benchmark({
       <header className="flex flex-wrap justify-between gap-4 items-center">
         <div>
           <h1 className="font-serif text-4xl md:text-5xl">Benchmark Lab</h1>
-          <p>Apple FY2026 · Primary financial statements</p>
+          <p>
+            {panel === "Evaluation results"
+              ? "Multi-filing Phase 22 evaluations & archived Apple FY2026 sets"
+              : "Apple FY2026 · Primary financial statements (archived)"}
+          </p>
         </div>
         {version === "original" && !mock && (
           <Button disabled={busy} onClick={() => load(true)}>
@@ -437,10 +441,10 @@ export default function Benchmark({
       </header>
       <nav className="benchNav" aria-label="Benchmark views">
         {[
+          "Evaluation results",
           "System comparison",
           "By category",
           "Run details",
-          "Multi-company replay",
         ].map((t, i) => (
           <button
             key={t}
@@ -449,12 +453,12 @@ export default function Benchmark({
           >
             <span className="wideLabel">{t}</span>
             <span className="shortLabel">
-              {["Systems", "Category", "Misses", "Replay"][i]}
+              {["Results", "Systems", "Category", "Misses"][i]}
             </span>
           </button>
         ))}
       </nav>
-      {panel === "Multi-company replay" ? (
+      {panel === "Evaluation results" ? (
         children
       ) : (
         <>
