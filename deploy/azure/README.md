@@ -43,9 +43,10 @@ docker push "${acr}/finproof-backend:dd069e8"
 # 3. Validate Bicep (does NOT create ACR, Log Analytics, or Environment)
 & $az bicep build --file deploy/azure/main.bicep
 
-# 4. Express environment note: system-assigned identity for ACR pull is unsupported
-#    (ExpressRegistrySystemIdentityNotSupported). Create a least-privilege read-only
-#    repository-scoped pull token instead while keeping adminUserEnabled=false:
+# 4. Express environment note: Express does NOT support system-assigned managed
+#    identities on apps or for ACR pull (ExpressSystemAssignedIdentityNotSupported /
+#    ExpressRegistrySystemIdentityNotSupported). Omit `identity` completely and use
+#    a least-privilege read-only ACR repository-scoped pull token (adminUserEnabled=false):
 & $az acr scope-map create -n finproof-backend-read -r finproofacr --repository finproof-backend content/read metadata/read
 $tok = (& $az acr token create -n finproof-backend-pull -r finproofacr --scope-map finproof-backend-read -o json) | ConvertFrom-Json
 $acrPullPwd = $tok.credentials.passwords[0].value
@@ -60,6 +61,9 @@ $acrPullPwd = $tok.credentials.passwords[0].value
     registryUsername="finproof-backend-pull" registryPassword="$acrPullPwd" `
     supabaseUrl="<SUPABASE_URL>" supabaseBucket="<PRIVATE_BUCKET>" `
     databaseUrl="<DATABASE_URL>" supabaseServiceKey="<SUPABASE_SERVICE_KEY>"
+
+# 6. To add/rotate Supabase secrets later WITHOUT touching registries or identity:
+pwsh -NoProfile -File .\deploy\azure\patch-supabase-secrets.ps1
 ```
 
 ## Safe Parallel Validation Rules

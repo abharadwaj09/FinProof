@@ -187,15 +187,13 @@ var llmEnv = llmProvider != 'none' ? concat([
 ] : []) : []
 
 // Update existing finproof-backend in place.
-// Express environments do not support system-assigned identity for ACR pull
-// (ExpressRegistrySystemIdentityNotSupported); use a least-privilege read-only
-// ACR repository-scoped pull token while keeping adminUserEnabled=false.
+// Express environments do not support system-assigned managed identities for apps or
+// ACR pull (ExpressSystemAssignedIdentityNotSupported / ExpressRegistrySystemIdentityNotSupported);
+// omit `identity` completely and use a least-privilege read-only ACR repository-scoped
+// pull token while keeping adminUserEnabled=false.
 resource finproofBackend 'Microsoft.App/containerApps@2024-03-01' = {
   name: containerAppName
   location: location
-  identity: {
-    type: 'SystemAssigned'
-  }
   properties: {
     managedEnvironmentId: existingEnv.id
     workloadProfileName: 'Consumption'
@@ -284,4 +282,3 @@ resource finproofBackend 'Microsoft.App/containerApps@2024-03-01' = {
 output appUrl string = 'https://${finproofBackend.properties.configuration.ingress.fqdn}'
 output containerAppName string = finproofBackend.name
 output acrLoginServer string = existingAcr.properties.loginServer
-output principalId string = finproofBackend.identity.principalId
