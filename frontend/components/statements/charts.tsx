@@ -195,15 +195,15 @@ export function Charts({
   }
   if (kind === "balance")
     return <Composition latest={years[0]} get={get} choose={choose} />;
-  if (
-    !years.some(
-      (year) =>
-        get("revenue", year)?.usd_millions &&
-        get("net_income", year)?.usd_millions &&
-        results.get(margins[year])?.result,
-    )
-  )
-    return null;
+  const hasBarData = years.some(
+    (year) =>
+      Boolean(get("revenue", year)?.usd_millions) &&
+      Boolean(get("net_income", year)?.usd_millions),
+  );
+  const hasMarginData = years.some((year) =>
+    Boolean(results.get(margins[year])?.result),
+  );
+  if (!hasBarData && !hasMarginData) return null;
   const data = years
     .slice()
     .reverse()
@@ -211,113 +211,124 @@ export function Charts({
       const margin = results.get(margins[year]);
       return {
         year,
-        revenue: get("revenue", year)?.usd_millions,
-        profit: get("net_income", year)?.usd_millions,
+        revenue: get("revenue", year)?.usd_millions ?? null,
+        profit: get("net_income", year)?.usd_millions ?? null,
         margin: margin?.result ? margin.answer.split("%")[0] : null,
       };
     });
   return (
     <>
       <div className="plots">
-        <figure>
-          <figcaption>Net sales &amp; net income</figcaption>
-          <div className="legend">
-            <Key color={navy} label="Net sales" />
-            <Key color={green} label="Net income" />
-          </div>
-          <div className="plot" aria-hidden="true">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={data}
-                accessibilityLayer={false}
-                barCategoryGap="20%"
-              >
-                <XAxis
-                  dataKey="year"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={tick}
-                />
-                <YAxis
-                  hide
-                  domain={[0, "dataMax"]}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={tick}
-                  tickFormatter={(v) => v.toLocaleString("en-US")}
-                />
-                <Tooltip cursor={false} />
-                {(["revenue", "net_income"] as const).map((key) => (
-                  <Bar
-                    key={key}
-                    name={key === "revenue" ? "Revenue" : "Net income"}
-                    dataKey={key === "revenue" ? "revenue" : "profit"}
-                    maxBarSize={35}
-                    radius={[4, 4, 0, 0]}
-                    fill={key === "revenue" ? navy : green}
-                    isAnimationActive={false}
-                    onClick={(_, i) => {
-                      const cell = get(key, data[i].year);
-                      if (cell) choose(selectCell(cell));
-                    }}
+        {hasBarData && (
+          <figure>
+            <figcaption>Net sales &amp; net income</figcaption>
+            <div className="legend">
+              <Key color={navy} label="Net sales" />
+              <Key color={green} label="Net income" />
+            </div>
+            <div className="plot" aria-hidden="true">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={data}
+                  accessibilityLayer={false}
+                  barCategoryGap="20%"
+                >
+                  <XAxis
+                    dataKey="year"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={tick}
                   />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </figure>
+                  <YAxis
+                    hide
+                    domain={[0, "dataMax"]}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={tick}
+                    tickFormatter={(v) => v.toLocaleString("en-US")}
+                  />
+                  <Tooltip cursor={false} />
+                  {(["revenue", "net_income"] as const).map((key) => (
+                    <Bar
+                      key={key}
+                      name={key === "revenue" ? "Revenue" : "Net income"}
+                      dataKey={key === "revenue" ? "revenue" : "profit"}
+                      maxBarSize={35}
+                      radius={[4, 4, 0, 0]}
+                      fill={key === "revenue" ? navy : green}
+                      isAnimationActive={false}
+                      onClick={(_, i) => {
+                        const cell = get(key, data[i].year);
+                        if (cell) choose(selectCell(cell));
+                      }}
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </figure>
+        )}
         <figure>
           <figcaption>Operating margin · percent</figcaption>
           <div className="legend">
             <Key color={navy} label="Operating income ÷ revenue" />
           </div>
-          <div className="plot" aria-hidden="true">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={data}
-                accessibilityLayer={false}
-                margin={{ right: 24 }}
-              >
-                <XAxis
-                  dataKey="year"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={tick}
-                />
-                <YAxis
-                  width={55}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={tick}
-                  domain={["auto", "auto"]}
-                  tickFormatter={(v) => `${v}%`}
-                />
-                <Tooltip />
-                <Line
-                  name="Operating margin"
-                  type="linear"
-                  dataKey="margin"
-                  unit="%"
-                  stroke={navy}
-                  strokeWidth={3}
-                  dot={{ r: 5, fill: navy, stroke: "white", strokeWidth: 2 }}
-                  activeDot={({ cx, cy, index }) => (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={7}
-                      fill={navy}
-                      onClick={() => {
-                        const answer = results.get(margins[data[index].year]);
-                        if (answer) choose(selectCalculation(answer));
-                      }}
-                    />
-                  )}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          {hasMarginData ? (
+            <div className="plot" aria-hidden="true">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={data}
+                  accessibilityLayer={false}
+                  margin={{ right: 24 }}
+                >
+                  <XAxis
+                    dataKey="year"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={tick}
+                  />
+                  <YAxis
+                    width={55}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={tick}
+                    domain={["auto", "auto"]}
+                    tickFormatter={(v) => `${v}%`}
+                  />
+                  <Tooltip />
+                  <Line
+                    name="Operating margin"
+                    type="linear"
+                    dataKey="margin"
+                    unit="%"
+                    stroke={navy}
+                    strokeWidth={3}
+                    dot={{ r: 5, fill: navy, stroke: "white", strokeWidth: 2 }}
+                    activeDot={({ cx, cy, index }) => (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={7}
+                        fill={navy}
+                        onClick={() => {
+                          const item = data[index];
+                          const answer = item
+                            ? results.get(margins[item.year])
+                            : undefined;
+                          if (answer?.result) choose(selectCalculation(answer));
+                        }}
+                      />
+                    )}
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="sub">
+              Insufficient verified evidence to compute operating margin.
+            </p>
+          )}
         </figure>
       </div>
       <details className="plotData">
