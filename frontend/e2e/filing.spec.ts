@@ -10,7 +10,7 @@ test("Ask requires a deliberate selection and never substitutes the sample for u
   });
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "Upload an annual report" }),
+    page.getByRole("button", { name: "Upload annual report" }),
   ).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);
   await page.route("**/documents", (route) =>
@@ -28,7 +28,7 @@ test("Ask requires a deliberate selection and never substitutes the sample for u
       ],
     }),
   );
-  await page.getByRole("link", { name: "Upload an annual report" }).click();
+  await page.goto("/library");
   await expect(
     page.getByText(/couldn’t read any financial statement figures/),
   ).toBeVisible();

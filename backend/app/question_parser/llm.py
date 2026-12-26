@@ -19,6 +19,59 @@ from .expression import (
 from .rules import OPERATIONS, Catalog, Parsed, RuleParser, requested_periods
 
 _LAST_REQUEST_AT = 0.0
+_UNAVAILABLE_MODELS: set[tuple[str, str]] = set()
+
+
+def reset_circuit_breaker() -> None:
+    """Clear the non-retryable 404 model circuit breaker (primarily for tests)."""
+    _UNAVAILABLE_MODELS.clear()
+
+
+def preflight_llm_check(
+    provider: str | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+    *,
+    timeout: float = 8.0,
+) -> tuple[bool, str]:
+    """Send one minimal generation probe to verify actual free-tier model access."""
+    cfg_provider, cfg_model, cfg_enabled = configuration()
+    prov = (provider or cfg_provider).lower()
+    mdl = model or cfg_model
+    key = api_key if api_key is not None else os.getenv("LLM_API_KEY", "")
+    if not (key and (cfg_enabled or api_key is not None)):
+        return False, "no_api_key"
+    if prov != "gemini" or not re.fullmatch(r"[a-zA-Z0-9_.-]+", mdl):
+        return False, "invalid_configuration"
+    if (prov, mdl) in _UNAVAILABLE_MODELS:
+        return False, "model_unavailable_circuit_open"
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:generateContent"
+    )
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": 'Return JSON {"ok": true}'}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "maxOutputTokens": 32,
+            "temperature": 0,
+        },
+    }
+    try:
+        resp = httpx.post(
+            url, headers={"x-goog-api-key": key}, json=body, timeout=timeout
+        )
+        if resp.status_code == 404:
+            _UNAVAILABLE_MODELS.add((prov, mdl))
+            return False, "http_404_model_unavailable"
+        if resp.status_code == 429:
+            return False, "http_429_rate_limited"
+        resp.raise_for_status()
+        return True, "ok"
+    except httpx.HTTPStatusError as exc:
+        return False, f"http_{exc.response.status_code}"
+    except httpx.HTTPError as exc:
+        return False, type(exc).__name__
+
 
 _ALLOWED_CROSS_DOC_FAMILIES = {
     "cross_doc_abs_diff",
@@ -101,6 +154,10 @@ class LLMParser:
             r"[a-zA-Z0-9_.-]+", model
         ):
             self.trace["fallback"] = "invalid_configuration"
+            return rules
+        if (provider, model) in _UNAVAILABLE_MODELS:
+            self.trace["fallback"] = "model_unavailable_circuit_open"
+            self.trace["error"] = "HTTP 404 (circuit open)"
             return rules
         if rules.intent == "clarification" or (
             rules.intent == "unsupported"
@@ -206,6 +263,8 @@ class LLMParser:
                     raise ValueError("Unconfirmed interpretation")
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
+            if status == 404:
+                _UNAVAILABLE_MODELS.add((provider, model))
             self.trace["fallback"] = (
                 "rate_limited" if status == 429 else f"http_{status}"
             )

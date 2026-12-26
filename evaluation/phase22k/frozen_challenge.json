@@ -1,0 +1,23 @@
+{
+  "dataset_name": "phase22k_final_frozen_challenge",
+  "authored_at": "2026-12-26",
+  "author": "developer-authored from official 2026 SEC EDGAR ARS PDFs (untouched before first execution)",
+  "filings": {
+    "csco": {
+      "company": "Cisco Systems, Inc.",
+      "filename": "cisco_ars.pdf",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/858877/000130817926000441/csco_arsa.pdf",
+      "sha256": "d66831e14c6d15663df5ed9c140a28c64561a1800fdff1f8f89f3430919e9531",
+      "basis": "US GAAP",
+      "currency": "USD"
+    },
+    "ma": {
+      "company": "Mastercard Incorporated",
+      "filename": "mastercard_ars.pdf",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1141391/000114139126000025/ma12312025-10xkasfiled.pdf",
+      "sha256": "83a89bd21a1f58d0874a560aa5e5b4ecbeedcee4cb2b2d4e54d1dc18d6fc22bf",
+      "basis": "US GAAP",
+      "currency": "USD"
+    }
+  }
+}

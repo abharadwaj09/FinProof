@@ -855,6 +855,36 @@ def disclosure_question_check(
             "Component share numerator, denominator, note, and period match the question.",
         )
 
+    # 3b. General statement + footnote component share
+    if (
+        not matched_metrics
+        and note_req
+        and len(periods) == 1
+        and re.search(r"\bwhat\s+percent(?:age)?\s+of\b", text)
+        and tree is not None
+        and tree.op in {"margin", "percent"}
+        and len(tree.args) == 2
+        and isinstance(tree.args[0], str)
+        and isinstance(tree.args[1], str)
+    ):
+        p = periods[0]
+        num = facts_by_id.get(tree.args[0])
+        den = facts_by_id.get(tree.args[1])
+        if (
+            num is not None
+            and den is not None
+            and getattr(num, "source_kind", "statement") == "footnote"
+            and getattr(num, "note_number", None) == note_req
+            and getattr(num, "period", None) == p
+            and getattr(den, "source_kind", "statement") == "statement"
+            and getattr(den, "period", None) == p
+        ):
+            return Check(
+                "scope",
+                True,
+                "Footnote numerator, statement denominator, note, and period match the question.",
+            )
+
     # 4. Two-period comparison / difference
     if (
         len(matched_metrics) == 1
@@ -938,12 +968,23 @@ def disclosure_question_check(
             )
 
     # 7. General note-table lookup (verified independently by note, period, and row tokens)
-    if note_req and len(periods) == 1 and formula is None and len(facts) == 1:
+    if (
+        note_req
+        and len(periods) == 1
+        and formula is None
+        and len(facts) == 1
+        and not re.search(r"\b(?:what\s+percent(?:age)?\s+of|ratio|margin)\b", text)
+    ):
         f = facts[0]
         row_lbl = getattr(f, "row_label", None) or getattr(f, "metric_raw", "")
         sub_lbl = getattr(f, "subsection_title", None) or ""
         note_t = getattr(f, "note_title", None) or ""
-        row_toks = set(normalize(row_lbl).split())
+        row_toks = {
+            t
+            for t in normalize(row_lbl).split()
+            if len(t) >= 3
+            and t not in {"the", "and", "for", "with", "from", "year", "years"}
+        }
         all_toks = set(normalize(f"{row_lbl} {sub_lbl} {note_t}").split())
         q_content = {
             t

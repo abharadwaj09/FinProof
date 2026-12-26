@@ -12,7 +12,7 @@ for (const width of [1280, 375]) {
       test.setTimeout(90000);
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       await page.emulateMedia({ colorScheme: theme });
-      await page.goto("/analyst", { waitUntil: "domcontentloaded" });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
 
       await page.getByRole("button", { name: /Open Apple’s 10-K/i }).click();
       await expect(page.getByText("Ask Apple's 10-K anything.")).toBeVisible({

@@ -1,0 +1,11 @@
+{
+  "classification": "untouched frozen developer-authored sanity check",
+  "questions_sha256": "b23a26d54e976bca260593d6bf78d730db11034c5881687d6eabf063acb00aec",
+  "filing": {
+    "company": "NIKE, Inc.",
+    "filename": "nike_10k.pdf",
+    "url": "https://s1.q4cdn.com/806093406/files/doc_financials/2024/ar/427857-1-_7_Nike-2024-Combo_Form-10-K_WR.pdf",
+    "sha256": "ad45136466f5f0806d7b5e8ec87c62dbb1da071cccba0e9cff880e19d40ca43b",
+    "basis": "US GAAP"
+  }
+}

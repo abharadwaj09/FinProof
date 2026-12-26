@@ -2,10 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 
 async function neutral(page: Page) {
   await expect(
-    page.getByRole("heading", { name: "Ask any annual report anything." }),
+    page.getByRole("heading", { name: "Make sense of annual reports." }),
   ).toBeVisible();
-  await expect(page.getByText(/Text-based PDF only · 25 MB/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Choose file" })).toBeVisible();
+  await expect(
+    page.getByText(/Selectable text only|Choose a PDF with selectable text/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Upload annual report" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Open Apple’s 10-K" }),
   ).toBeEnabled();
@@ -47,7 +51,7 @@ for (const width of [375, 1280])
         path: `test-results/landing-${width}-${theme}.png`,
       });
       const chooser = page.waitForEvent("filechooser");
-      await page.getByRole("button", { name: "Choose file" }).click();
+      await page.getByRole("button", { name: "Upload annual report" }).click();
       await (await chooser).setFiles("../datasets/reports/microsoft-2025.pdf");
       const heading = page.locator("h1"),
         suggestions = page.locator(".suggestions button");

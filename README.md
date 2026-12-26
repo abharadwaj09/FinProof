@@ -3,13 +3,11 @@
 FinProof answers questions about annual reports, computes results from extracted
 figures and links each figure to its place in the PDF.
 
-[Live app](https://frontend.example.invalid) · [API health](https://backend.example.invalid/health)
-(both links are placeholders) · [Deploy](docs/deployment.md) · [Run locally](#local-setup)
+[Live app](https://finproof-one.vercel.app) · [Production API (Render)](https://finproof.onrender.com/health) · [Parallel API (Azure UAE North)](https://finproof-backend.greenpebble-206bceae.uaenorth.azurecontainerapps.io/health) · [Deploy](docs/deployment.md) · [Azure Container Apps](deploy/azure/README.md) · [Run locally](#local-setup)
 
-**[Benchmark](docs/benchmark.md)** — 22 of 24 numerical on the pre-registered v2 set (frozen before implementation, written and seen by the developer).
-The v1 results were tuned on v1. These benchmark results cover a single Apple filing.
-LLM baselines A and B were not run. Parsing defaults to rules. Provider
-adapters have been tested with mocks.
+**[Phase 22L Fresh Frozen Evaluation](evaluation/phase22l/report.md)** — **15/16 (93.8%) numerical**, **19/20 (95.0%) overall**, **18/18 citations**, **4/4 expected refusals**, **0/20 incorrectly verified** on two previously unused official 2026 SEC EDGAR `ARS` filings (Pfizer + ExxonMobil, untouched before first execution, `LLM_PROVIDER=none`). See the full multi-filing matrix below (including preserved first-pass failures and the separate FinQA `159/1,127` frozen test result).
+
+Earlier single-filing [Apple benchmark](docs/benchmark.md): 22 of 24 numerical on the pre-registered v2 set (frozen before implementation, written and seen by the developer). The v1 results were tuned on v1. LLM baselines A and B were not run. Parsing defaults to rules (`LLM_PROVIDER=none`). Provider adapters have been tested with mocks and an optional free-tier Gemini adapter (`gemini-3.5-flash-lite`, disabled by default).
 
 ## Filing support and limits
 
@@ -198,3 +196,25 @@ checks its evidence against C's output. D uses returned citations.
 The Apple archives saved pages and evidence text without boxes. The other
 filings saved no citations, so historical box comparisons are unavailable.
 See [benchmark methods and limits](docs/benchmark.md).
+
+## Phase 22 multi-filing evaluation matrix
+
+All runs below used `LLM_PROVIDER=none` (zero live AI API calls, deterministic Decimal engine, independent citation/bounding-box replay). First-pass failures are preserved unchanged alongside post-tuning replays.
+
+| Suite | Protocol | Commit | Numerical | Refusals | Overall | Incorrectly verified | Citations |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **Phase 22L · Pfizer + ExxonMobil** | **Fresh frozen, untouched** | `dd069e8` | **15/16 (93.8%)** | **4/4** | **19/20 (95.0%)** | **0/20** | **18/18** |
+| Phase 22H baseline · Pfizer + ExxonMobil | Frozen baseline | `0ca2e80` | 11/16 (68.8%) | 4/4 | 15/20 (75.0%) | 0/20 | 14/14 |
+| Phase 22K · Cisco + Mastercard | First pass (preserved) | `d8ebbf7` tree | 9/16 (56.3%) | 4/4 | 13/20 (65.0%) | 1/20 | 12/14 |
+| Phase 22K · Cisco + Mastercard | Post-tuning (22L) | `ace865e` tree | 14/16 (87.5%) | 4/4 | 18/20 (90.0%) | 0/20 | 19/19 |
+| Phase 22J · J&J + Visa | Post-tuning (22L) | `dd069e8` | 15/15 | 3/3 | 18/18 | 0/18 | 19/19 |
+| Phase 22G · PepsiCo + Intel + Spotify (IFRS) | First pass (preserved) | `1dd862d` | 6/18 | 4/4 | 10/22 | 0/22 | — |
+| Phase 22G · PepsiCo + Intel + Spotify (IFRS) | Post-tuning (22L) | `dd069e8` | 18/18 | 4/4 | 22/22 | 0/22 | 37/37 |
+| Phase 22G · Adversarial safety | Safety replay (22L) | `dd069e8` | — | 17/17 | 17/17 | 0 critical | — |
+| Phase 22C · P&G + Home Depot + Unilever (IFRS) | First pass (preserved) | `9b347a8` | 0/22 | 6/6 | 6/28 | 0/28 | — |
+| Phase 22C · P&G + Home Depot + Unilever (IFRS) | Post-tuning (22L) | `dd069e8` | 22/22 | 6/6 | 28/28 | 0/28 | 43/43 |
+| Phase 22E · NIKE | Sanity replay (22L) | `dd069e8` | 7/7 | 3/3 | 10/10 | 0/10 | 13/13 |
+| Phase 19B · KO + CAT + NVS | Dev replay (22L) | `dd069e8` | 29/29 | 5/5 | 34/34 | 0/34 | 54/54 |
+| **FinQA** (separate public benchmark) | Frozen test split | preserved | **159/1,127** | — | — | — | — |
+
+**Honest limitations:** Zero observed incorrectly verified answers across these developer-authored datasets is not a universal guarantee of zero hallucinations on arbitrary filings. The untouched Pfizer/ExxonMobil frozen set covers 2 US GAAP SEC `ARS` filings (IFRS coverage is in Phase 22C Unilever and Phase 22G Spotify). Docling (`928 MB` RSS, `24.81 s/p` CPU) and the experimental logistic-regression classifier (`0.211` recall) are excluded from production; default deployment runs lightweight PyMuPDF (`~179 MB` full-stack RSS) with `LLM_PROVIDER=none`, `ENABLE_DENSE_RETRIEVAL=false`, and `ENABLE_RERANKER=false`.

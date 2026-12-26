@@ -48,7 +48,8 @@ PDFSource = Path | AbstractContextManager[Path]
 PDF_ERRORS = (OSError, RuntimeError, ValueError, TypeError, IndexError, AssertionError)
 
 _D_NOTE_WORD = re.compile(
-    r"^(?:Note|NOTE)\s+(?P<num>[1-9]\d?(?:\.\d{1,2}){0,2})\s*(?:[–—:\-.])\s+(?P<title>.+)$"
+    r"^(?:Note|NOTE)\s+(?P<num>[1-9]\d?(?:\.\d{1,2}){0,2})(?:\s*[–—:\-.]\s+|\s+)(?P<title>[A-Z][A-Z0-9 ,&/’'()–—-]{2,95})$"
+    r"|^(?:Note|NOTE)\s+(?P<num2>[1-9]\d?(?:\.\d{1,2}){0,2})\s*[–—:\-.]\s+(?P<title2>.+)$"
 )
 _D_NOTE_DEC = re.compile(r"^(?P<num>\d+\.\d+(?:\.\d+)?)\s+(?P<title>[A-Z][^\n]{2,90})$")
 _D_NOTE_INT = re.compile(
@@ -95,13 +96,11 @@ def _parse_pdf_note_heading(line: str) -> str | None:
     ):
         return None
     if m := _D_NOTE_WORD.match(s):
-        if (
-            m.group("title").strip().endswith(".")
-            and "inc." not in low
-            and "etc." not in low
-        ):
+        num = m.group("num") or m.group("num2")
+        title = (m.group("title") or m.group("title2") or "").strip()
+        if title.endswith(".") and "inc." not in low and "etc." not in low:
             return None
-        return m.group("num")
+        return num
     if m := _D_NOTE_DEC.match(s):
         return m.group("num")
     if m := _D_NOTE_INT.match(s):
@@ -111,16 +110,39 @@ def _parse_pdf_note_heading(line: str) -> str | None:
     return None
 
 
-def _active_pdf_note_for_cell(pdf, page, index: int, box: pymupdf.Rect) -> str | None:
-    """Independently determine active note number at (page, box) from PDF blocks."""
-    mid_x = page.rect.width * 0.46
+def _pdf_note_markers_on_page(page) -> list[tuple[float, float, str]]:
+    blocks = page.get_text("blocks", sort=True)
     markers: list[tuple[float, float, str]] = []
-    for blk in page.get_text("blocks", sort=True):
-        for line in blk[4].splitlines():
+    for blk_idx, blk in enumerate(blocks):
+        lines = [ln.strip() for ln in blk[4].splitlines() if ln.strip()]
+        for ln_idx, line in enumerate(lines):
             num = _parse_pdf_note_heading(line)
+            if not num and re.fullmatch(
+                r"(?:NOTE|Note)\s+[1-9]\d?(?:\.\d{1,2}){0,2}[.:]?", line
+            ):
+                next_line = None
+                if ln_idx + 1 < len(lines):
+                    next_line = lines[ln_idx + 1]
+                elif blk_idx + 1 < len(blocks):
+                    nxt_lines = [
+                        ln.strip()
+                        for ln in blocks[blk_idx + 1][4].splitlines()
+                        if ln.strip()
+                    ]
+                    if nxt_lines and abs(blocks[blk_idx + 1][1] - blk[3]) < 40:
+                        next_line = nxt_lines[0]
+                if next_line:
+                    num = _parse_pdf_note_heading(f"{line} {next_line}")
             if num:
                 markers.append((blk[1], blk[0], num))
                 break
+    return markers
+
+
+def _active_pdf_note_for_cell(pdf, page, index: int, box: pymupdf.Rect) -> str | None:
+    """Independently determine active note number at (page, box) from PDF blocks."""
+    mid_x = page.rect.width * 0.46
+    markers = _pdf_note_markers_on_page(page)
     has_two_cols = any(m[1] >= mid_x for m in markers) and any(
         m[1] < mid_x for m in markers
     )
@@ -142,13 +164,7 @@ def _active_pdf_note_for_cell(pdf, page, index: int, box: pymupdf.Rect) -> str |
     # Continuation page: walk backwards through preceding note pages in the PDF.
     for p_idx in range(index - 1, max(-1, index - 9), -1):
         prev = pdf.load_page(p_idx)
-        prev_markers: list[tuple[float, float, str]] = []
-        for blk in prev.get_text("blocks", sort=True):
-            for line in blk[4].splitlines():
-                num = _parse_pdf_note_heading(line)
-                if num:
-                    prev_markers.append((blk[1], blk[0], num))
-                    break
+        prev_markers = _pdf_note_markers_on_page(prev)
         if prev_markers:
             best = max(
                 prev_markers, key=lambda m: (m[1] > prev.rect.width * 0.45, m[0])
@@ -165,8 +181,13 @@ def _pdf_disclosure_caption(pdf, page, index: int, box: pymupdf.Rect) -> str:
         w for w in words if box.y0 - 220 <= w[1] <= min(page.rect.height, box.y0 + 40)
     ]
     local_txt = " ".join(w[4] for w in local_words)
-    page_top = " ".join(page.get_text().splitlines()[:15])
-    combined = f"{page_top} {local_txt}".strip()
+    page_lines = page.get_text().splitlines()
+    page_top = " ".join(page_lines[:15])
+    # Include the page's own printed unit footer (e.g., "Amounts in millions of dollars...")
+    # when it explicitly declares a reporting scale.
+    page_footer_raw = " ".join(page_lines[-5:])
+    page_footer = page_footer_raw if _D_SCALE_RE.search(page_footer_raw) else ""
+    combined = f"{page_top} {local_txt} {page_footer}".strip()
     if _D_SCALE_RE.search(combined) and (
         "$" in combined
         or "₹" in combined
@@ -306,7 +327,7 @@ def _verify_disclosure_cell_semantics(
                     if re.fullmatch(r"(?:FY)?20\d\d", w[4], re.IGNORECASE)
                 ]
                 yr_toks.extend(lower_yr)
-            band_txt = " ".join(w[4] for w in band)
+            band_txt = " ".join(w[4] for w in band).strip()
             if (
                 len(yr_toks) >= 2
                 and not any(w[4].endswith("%") or w[4] in {"$", "₹"} for w in band)
@@ -317,6 +338,17 @@ def _verify_disclosure_cell_semantics(
                     yr_toks, key=lambda w: abs(((w[0] + w[2]) / 2) - cell_cx)
                 )
                 matched_header_col = nearest_yr[4].upper().lstrip("FY")
+                break
+            if (
+                len(yr_toks) == 1
+                and len(band) <= 4
+                and re.fullmatch(
+                    r"(?:(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+)?(?:fy\s*)?20\d\d",
+                    band_txt,
+                    re.IGNORECASE,
+                )
+            ):
+                matched_header_col = yr_toks[0][4].upper().lstrip("FY")
                 break
         cont_page = (getattr(f, "qualifiers", None) or {}).get("continued_from_page")
         if yr_match:
@@ -397,7 +429,8 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                     ]
                     captions[index] = " ".join(header).lower()
                     if any(
-                        getattr(c, "extraction_method", "") == "pymupdf.disclosures.v1"
+                        (getattr(c, "extraction_method", "") or "")
+                        == "pymupdf.disclosures.v1"
                         for c in cells
                     ):
                         # Build independent caption strictly from PDF text (no qualifier trust).
@@ -411,6 +444,34 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                         captions[index] = _pdf_disclosure_caption(
                             pdf, page, index, ref_box
                         )
+                    if any(
+                        (getattr(c, "extraction_method", "") or "")
+                        == "pymupdf.disclosures.narrative.v1"
+                        for c in cells
+                    ):
+                        narr_cells = [
+                            c
+                            for c in cells
+                            if getattr(c, "extraction_method", "")
+                            == "pymupdf.disclosures.narrative.v1"
+                        ]
+                        nb = pymupdf.Rect(narr_cells[0].bbox)
+                        line_clip = pymupdf.Rect(
+                            0,
+                            max(0.0, nb.y0 - 24),
+                            page.rect.width,
+                            min(page.rect.height, nb.y1 + 24),
+                        )
+                        narr_cap = " ".join(
+                            page.get_text("text", clip=line_clip).split()
+                        ).lower()
+                        if not re.search(
+                            r"\b(?:thousands?|millions?|billions?)\b",
+                            captions.get(index, ""),
+                        ):
+                            captions[index] = (
+                                f"{captions.get(index, '')} {narr_cap}".strip()
+                            )
                     if "₹" in source_text and not any(
                         getattr(c, "extraction_method", "") == "pymupdf.disclosures.v1"
                         for c in cells
@@ -429,9 +490,22 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                             errors[f.fact_id] = "Invalid source box."
                             continue
                         words = page.get_text("words", clip=box, sort=True)
-                        text = " ".join(w[4] for w in words)
+                        text = " ".join(" ".join(w[4] for w in words).split())
                         if text and text == " ".join(f.raw_text.split()):
-                            if (f.extraction_method or "").startswith(
+                            if (
+                                f.extraction_method or ""
+                            ) == "pymupdf.disclosures.narrative.v1":
+                                note_num = getattr(f, "note_number", None)
+                                if note_num:
+                                    pdf_note = _active_pdf_note_for_cell(
+                                        pdf, page, index, box
+                                    )
+                                    if pdf_note != note_num:
+                                        errors[f.fact_id] = (
+                                            f"Note mismatch for {f.fact_id}: PDF indicates Note {pdf_note or 'none'}, claimed Note {note_num}."
+                                        )
+                                        continue
+                            elif (f.extraction_method or "").startswith(
                                 "pymupdf.disclosures"
                             ):
                                 cap_cell = _pdf_disclosure_caption(
@@ -475,28 +549,39 @@ def valid_unit(f, caption):
                 and bool(re.search(r"(?:₹|inr).*?crore\b|\bcrore\b", target_cap))
                 and not re.search(r"usd|\$", target_cap)
             )
-        if f.fact_type in {"monetary", "per_share"} and (
-            f.currency != "USD"
-            or (
-                re.search(r"\b(?:inr|crore|lakh)\b|₹", target_cap)
-                and not re.search(r"\$|usd|dollars?", target_cap)
-            )
-            or not re.search(
-                r"\$|\busd\b|dollars|millions|thousands|billions", target_cap
-            )
-        ):
-            return False
+        if f.fact_type in {"monetary", "per_share"}:
+            if f.currency == "EUR":
+                if not re.search(r"€|\beur\b|\beuros?\b", target_cap) or re.search(
+                    r"\$|\busd\b|£|\bgbp\b|₹|\binr\b", target_cap
+                ):
+                    return False
+            elif f.currency == "GBP":
+                if not re.search(r"£|\bgbp\b|\bpounds?\b", target_cap) or re.search(
+                    r"\$|\busd\b|€|\beur\b|₹|\binr\b", target_cap
+                ):
+                    return False
+            elif (
+                f.currency != "USD"
+                or (
+                    re.search(r"\b(?:inr|crore|lakh)\b|₹", target_cap)
+                    and not re.search(r"\$|usd|dollars?", target_cap)
+                )
+                or not re.search(
+                    r"\$|\busd\b|dollars?|millions?|thousands?|billions?", target_cap
+                )
+            ):
+                return False
         if f.fact_type in {"percent", "ratio", "per_share"}:
             return f.scale == 1
-        match = re.search(r"\b(thousands|millions|billions)\b", target_cap)
+        match = re.search(r"\b(thousands?|millions?|billions?)\b", target_cap)
         return (
             match is not None
             and f.scale
             == {
-                "thousands": 1000,
-                "millions": 1000000,
-                "billions": 1000000000,
-            }[match[1]]
+                "thousand": 1000,
+                "million": 1000000,
+                "billion": 1000000000,
+            }[match[1].rstrip("s")]
         )
     if f.currency == "INR":
         return (
@@ -505,34 +590,41 @@ def valid_unit(f, caption):
             and bool(re.search(r"(?:₹|inr)\s*crore\b", caption))
             and not re.search(r"usd|\$", caption)
         )
-    if f.fact_type in {"monetary", "per_share"} and (
-        f.currency != "USD"
-        or re.search(
+    if f.fact_type in {"monetary", "per_share"}:
+        if f.currency == "EUR":
+            if re.search(r"\b(?:usd|gbp|cad|aud|inr|crore|lakh)\b|[$£₹]", caption):
+                return False
+        elif f.currency == "GBP":
+            if re.search(r"\b(?:usd|eur|cad|aud|inr|crore|lakh)\b|[$€₹]", caption):
+                return False
+        elif f.currency != "USD" or re.search(
             r"\b(?:cad|aud|eur|gbp|inr|canadian|australian|crore|lakh)\b|[₹€£]", caption
-        )
-    ):
-        return False
+        ):
+            return False
     extracted = (f.extraction_method or "").startswith("pymupdf.")
-    if (
-        extracted
-        and f.fact_type in {"per_share", "monetary"}
-        and not re.search(r"\$|\busd\b|dollars", caption)
-    ):
-        return False
+    if extracted and f.fact_type in {"per_share", "monetary"}:
+        if f.currency == "EUR" and not re.search(r"€|\beur\b|\beuros?\b", caption):
+            return False
+        if f.currency == "GBP" and not re.search(r"£|\bgbp\b|\bpounds?\b", caption):
+            return False
+        if f.currency == "USD" and not re.search(r"\$|\busd\b|dollars?", caption):
+            return False
     if f.fact_type in {"percent", "ratio", "per_share"}:
         return f.scale == 1
     if (
         f.fact_type == "count"
         and "shares" in caption
-        and len(re.findall(r"\b(?:thousands|millions|billions)\b", caption)) > 1
+        and len(re.findall(r"\b(?:thousands?|millions?|billions?)\b", caption)) > 1
     ):
         caption = caption.partition("shares")[2]
-    match = re.search(r"\b(thousands|millions|billions)\b", caption)
+    match = re.search(r"\b(thousands?|millions?|billions?)\b", caption)
     return (
         (not match and not extracted)
         or match is not None
         and f.scale
-        == {"thousands": 1000, "millions": 1000000, "billions": 1000000000}[match[1]]
+        == {"thousand": 1000, "million": 1000000, "billion": 1000000000}[
+            match[1].rstrip("s")
+        ]
     )
 
 

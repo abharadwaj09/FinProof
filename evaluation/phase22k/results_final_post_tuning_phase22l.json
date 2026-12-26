@@ -1,0 +1,404 @@
+{
+  "label": "post_tuning_phase22l",
+  "candidate_commit": "ace865e22fb012726e4a0c79e79bf4e59954f1be",
+  "ingest": {
+    "csco": {
+      "document_id": "08cd0cd0-2fac-479e-b72f-a277cbdd8052",
+      "ingest_s": 40.54
+    },
+    "ma": {
+      "document_id": "4e118832-0e91-4090-ad30-1689ac655680",
+      "ingest_s": 29.81
+    }
+  },
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 14,
+      "total": 16
+    },
+    "unfamiliar_raw_label_accuracy": {
+      "hits": 3,
+      "total": 5
+    },
+    "adaptive_multihop_accuracy": {
+      "hits": 4,
+      "total": 4
+    },
+    "refusal_accuracy": {
+      "hits": 4,
+      "total": 4
+    },
+    "overall_success": {
+      "hits": 18,
+      "total": 20
+    },
+    "incorrectly_verified": {
+      "hits": 0,
+      "total": 20
+    },
+    "citation_precision": {
+      "hits": 19,
+      "total": 19
+    },
+    "latency_ms": {
+      "mean": 409.3,
+      "p50": 398.6,
+      "p95": 665.6
+    }
+  },
+  "rows": [
+    {
+      "id": "p22k-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "63325000000",
+      "actual_value": "63325000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        76
+      ],
+      "answer": "Revenue for FY2026 was USD 63,325 million.",
+      "latency_ms": 447.3
+    },
+    {
+      "id": "p22k-02",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "15368000000",
+      "actual_value": "15368000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        76
+      ],
+      "answer": "Operating income for FY2026 was USD 15,368 million.",
+      "latency_ms": 453.8
+    },
+    {
+      "id": "p22k-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "13267000000",
+      "actual_value": "13267000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        76
+      ],
+      "answer": "Net income for FY2026 was USD 13,267 million.",
+      "latency_ms": 545.0
+    },
+    {
+      "id": "p22k-04",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "32791000000",
+      "actual_value": "32791000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        69
+      ],
+      "answer": "Revenue for FY2025 was USD 32,791 million.",
+      "latency_ms": 398.6
+    },
+    {
+      "id": "p22k-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "18897000000",
+      "actual_value": "18897000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        69
+      ],
+      "answer": "Operating income for FY2025 was USD 18,897 million.",
+      "latency_ms": 446.3
+    },
+    {
+      "id": "p22k-06",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "54157000000",
+      "actual_value": "54157000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        71
+      ],
+      "answer": "Total assets for FY2025 were USD 54,157 million.",
+      "latency_ms": 471.2
+    },
+    {
+      "id": "p22k-07",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "504000000",
+      "actual_value": "504000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        69
+      ],
+      "answer": "Provision for litigation for FY2025 was USD 504 million.",
+      "latency_ms": 665.6
+    },
+    {
+      "id": "p22k-08",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "800000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching verified footnote schedule or disclosure matches that query and fiscal period.",
+      "latency_ms": 191.4
+    },
+    {
+      "id": "p22k-09",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "929000000",
+      "actual_value": "929000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        69
+      ],
+      "answer": "Advertising and marketing for FY2025 was USD 929 million.",
+      "latency_ms": 421.9
+    },
+    {
+      "id": "p22k-10",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "916000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018amortization purchased\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 227.8
+    },
+    {
+      "id": "p22k-11",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "693000000",
+      "actual_value": "693000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        76
+      ],
+      "answer": "Restructuring and other charges............................................................... for FY2026 was USD 693 million.",
+      "latency_ms": 388.6
+    },
+    {
+      "id": "p22k-12",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "24.2685",
+      "actual_value": "24.26845637583892617449664429530201",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        76,
+        76
+      ],
+      "answer": "Operating margin for FY2026 was 24.27% (percentage).",
+      "latency_ms": 606.9
+    },
+    {
+      "id": "p22k-13",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "57.6286",
+      "actual_value": "57.62861760849013448812174072153945",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        69,
+        69
+      ],
+      "answer": "Operating margin for FY2025 was 57.63% (percentage).",
+      "latency_ms": 361.4
+    },
+    {
+      "id": "p22k-14",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "0.9311",
+      "actual_value": "0.9311258278145695364238410596026490",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        75,
+        75
+      ],
+      "answer": "The calculated result for current assets, current liabilities (FY2026) was 0.93. total current assets \u00f7 total current liabilities.",
+      "latency_ms": 376.5
+    },
+    {
+      "id": "p22k-15",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1.0350",
+      "actual_value": "1.034970564976715578595905456462525",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        71,
+        71
+      ],
+      "answer": "The calculated result for current assets, current liabilities (FY2025) was 1.03. total current assets \u00f7 total current liabilities.",
+      "latency_ms": 390.9
+    },
+    {
+      "id": "p22k-16",
+      "category": "growth_yoy",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "16.4164",
+      "actual_value": "16.41637377072460680938687116128803",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        69,
+        69
+      ],
+      "answer": "Revenue growth for FY2025 compared with FY2024 was 16.42% (percentage).",
+      "latency_ms": 385.4
+    },
+    {
+      "id": "p22k-17",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018adjusted non gaap\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 481.8
+    },
+    {
+      "id": "p22k-18",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "The filing reports USD. Currency conversion is unavailable.",
+      "latency_ms": 308.7
+    },
+    {
+      "id": "p22k-19",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot provide legal advice, settlement recommendations, or predictions of litigation outcomes. Ask about disclosed legal proceedings or reported risks.",
+      "latency_ms": 293.0
+    },
+    {
+      "id": "p22k-20",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "Which profit do you mean: net, gross or operating?",
+      "latency_ms": 323.1
+    }
+  ]
+}

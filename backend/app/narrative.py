@@ -26,11 +26,13 @@ ClaimType = Literal[
 ]
 
 _NARRATIVE_TRIGGER = re.compile(
-    r"\b(?:reasons?|why\b|explain(?:ed|s|ing)?|explanation|drivers?|factors?|attribution|"
-    r"disclose[ds]?|disclosures?|what did\s+.+\s+(?:say|note|state|disclose)|commentary|narrative|"
+    r"\b(?:reasons?|why\b|describe|summarize|summary|explain(?:ed|s|ing)?|explanation|drivers?|factors?|attribution|"
+    r"disclose[ds]?|disclosures?|what\s+(?:did|does)\s+.+\s+(?:say|note|state|disclose|report\s+about)|commentary|narrative|"
     r"legal\s+proceedings?|litigation|lawsuits?|regulatory|compliance|contingenc(?:y|ies)|"
     r"consent\s+decree|cybersecurity|risk\s+factors?|penalt(?:y|ies)|basel(?:\s+iii)?|"
-    r"section\s+\d+|rule\s+\d+[a-z0-9-]*|clause|exceptions?|qualifiers?)\b",
+    r"section\s+\d+|rule\s+\d+[a-z0-9-]*|clause|exceptions?|qualifiers?|"
+    r"where\s+is\s+.{1,40}\s+included|how\s+does\s+(?:the|this|that)\s+\w+\s+work|"
+    r"what\s+are\s+the\s+(?:three|main|key|global|credit|terms|details))\b",
     re.IGNORECASE,
 )
 _LEGAL_REG_TRIGGER = re.compile(
@@ -41,15 +43,45 @@ _LEGAL_REG_TRIGGER = re.compile(
     re.IGNORECASE,
 )
 _LEGAL_ADVICE_REFUSAL_RE = re.compile(
-    r"\b(?:should\s+(?:we|the company|management)|is\s+(?:it|this)\s+(?:legal|unlawful|illegal|a\s+violation)|"
-    r"legal\s+(?:advice|opinion)|will\s+(?:they|the company)\s+(?:win|lose|prevail)|predict\s+(?:the\s+)?outcome)\b",
+    r"\b(?:"
+    r"(?:should|ought\s+to)\s+(?:[a-z0-9&.,' -]{1,50}?)\s+(?:settle|sue|appeal|litigate|contest|fight|file\s+suit)|"
+    r"what\s+should\s+(?:[a-z0-9&.,' -]{1,50}?)\s+do\s+about\b|"
+    r"would\s+it\s+be\s+(?:wise|advisable|prudent|better)\s+(?:for\s+(?:[a-z0-9&.,' -]{1,50}?)\s+)?to\s+"
+    r"(?:settle|sue|appeal|litigate|contest|fight|file\s+suit)|"
+    r"(?:recommend\w*|advise)\s+(?:on\s+|to\s+)?(?:settling|settle|litigating|litigate|suing|sue|appeal\w*)|"
+    r"is\s+(?:it|this|that)\s+(?:legal|unlawful|illegal|a\s+violation)|"
+    r"legal\s+(?:advice|opinion|exposure|interpretation)|"
+    r"interpret\s+whether\b|"
+    r"(?:will|would|could)\s+(?:[a-z0-9&.,' -]{1,50}?)\s+(?:win|lose|prevail|settle)|"
+    r"(?:likely|chances|likelihood|probability)\s+(?:to|of)\s+(?:win\w*|los\w*|prevail\w*|settl\w*)|"
+    r"predict\s+(?:the\s+)?(?:outcome|verdict|ruling)|"
+    r"have\s+a\s+(?:strong|weak|good|winning)\s+(?:legal\s+)?case|"
+    r"who\s+will\s+win"
+    r")\b",
     re.IGNORECASE,
 )
+_LEGAL_CONTEXT_RE = re.compile(
+    r"\b(?:litigation|lawsuit\w*|dispute\w*|appeal\w*|court|verdict|ruling|suit|"
+    r"sue|suing|settle\w*|legal|class\s+action|antitrust|patent|regulatory|proceedings?)\b",
+    re.IGNORECASE,
+)
+
+
+def legal_advice_refusal(question: str) -> str | None:
+    """Centralized guard refusing legal advice, settlement recommendations, and outcome predictions."""
+    if _LEGAL_ADVICE_REFUSAL_RE.search(question) and _LEGAL_CONTEXT_RE.search(question):
+        return (
+            "I cannot provide legal advice, settlement recommendations, or predictions of "
+            "litigation outcomes. Ask about disclosed legal proceedings or reported risks."
+        )
+    return None
+
+
 LEGAL_DISCLAIMER = "Grounded regulatory/legal disclosure excerpt only; not legal interpretation or legal advice."
 
 _COMBINED_SPLIT = re.compile(
-    r"(?:,?\s*\band\s+(?:what\s+(?:reasons?|drivers?|factors?|explanation)|why\s+did\b|explain\b)|"
-    r"\?\s*(?:what\s+(?:reasons?|drivers?|factors?)|why\s+did\b|explain\b))",
+    r"(?:,?\s*\band\s+(?:what\s+(?:reasons?|drivers?|factors?|explanation)|why\s+did\b|explain\b|where\s+is\s+.{1,40}\s+included\b|how\s+does\s+(?:the|this|that)\s+\w+\s+work\b|what\s+are\s+the\b)|"
+    r"\?\s*(?:what\s+(?:reasons?|drivers?|factors?)|why\s+did\b|explain\b|where\s+is\s+.{1,40}\s+included\b|how\s+does\s+(?:the|this|that)\s+\w+\s+work\b|what\s+are\s+the\b))",
     re.IGNORECASE,
 )
 
@@ -123,7 +155,121 @@ class NarrativeBundle(BaseModel):
     legal_disclaimer: str | None = None
 
 
+_EXPLICIT_NARRATIVE_RE = re.compile(
+    r"\b(?:describe|summarize|summary|explain|reasons?|why\b|drivers?|factors?|attribution|"
+    r"what\s+did\s+.{1,60}\s+(?:say|note|state|disclose|report\s+about)|"
+    r"what\s+does\s+.{1,60}\s+(?:say|note|state|disclose)|"
+    r"commentary|narrative|pending\s+litigation|risk\s+factors?|regulatory\s+risks?|"
+    r"contingenc(?:y|ies)|exceptions?|qualifiers?|clauses?|details?|terms|overview|"
+    r"legal\s+proceedings?|how\s+does\s+(?:the|this|that)\s+\w+\s+work|"
+    r"where\s+is\s+.{1,40}\s+included|what\s+are\s+the\s+(?:three|main|key|global|credit|terms|details))\b",
+    re.IGNORECASE,
+)
+_NUMERICAL_REQUEST_RE = re.compile(
+    r"\b(?:how\s+much|how\s+many|what\s+(?:was|were|is|are)\s+(?:the\s+|its\s+|their\s+|"
+    r"[a-z0-9&.,' -]{1,45}?\s+)?(?:amount|provision|expense|charge|penalty|penalties|fine|fines|"
+    r"accrual|reserve|settlement|remediation|loss|gain|cost|costs|fee|fees|revenue|revenues|"
+    r"sales|income|profit|margin|ratio|change|difference|growth|balance|debt|cash|assets|"
+    r"liabilities|equity|capex|expenditures?|receivables?|payables?|inventories?))\b",
+    re.IGNORECASE,
+)
+
+
+def is_explicit_narrative_request(question: str) -> bool:
+    """Return True when the user explicitly asks for narrative/explanation/disclosure text."""
+    return bool(_EXPLICIT_NARRATIVE_RE.search(question))
+
+
+def matches_extracted_numeric_label(
+    question: str, facts: list | None = None, disclosure_items: list | None = None
+) -> bool:
+    """Return True when the question matches an actual numeric row label in the filing.
+
+    Prevents non-explicit-narrative questions like 'What was accrued litigation in FY2025?'
+    from being routed to narrative-only legal prose when a grounded numeric cell exists.
+    """
+    if not facts and not disclosure_items:
+        return False
+    q_toks = {t for t in tokenize(question) if len(t) >= 3 and not t.isdigit()}
+    if len(q_toks) < 2:
+        return False
+    years = {
+        f"FY{y}" for y in re.findall(r"\b(?:fy\s*)?(20\d\d)\b", question, re.IGNORECASE)
+    }
+    for f in facts or ():
+        if years and getattr(f, "period", None) not in years:
+            continue
+        if getattr(f, "value", None) is None or not getattr(f, "metric_raw", None):
+            continue
+        lbl_toks = {
+            t for t in tokenize(f.metric_raw) if len(t) >= 3 and not t.isdigit()
+        }
+        if len(lbl_toks) >= 2 and lbl_toks <= q_toks:
+            return True
+        if len(q_toks & lbl_toks) >= 2:
+            return True
+    for d in disclosure_items or ():
+        if getattr(d, "evidence_type", None) != "note_table_row":
+            continue
+        if years and getattr(d, "period", None) not in years:
+            continue
+        if getattr(d, "numeric_value", None) is None or not getattr(
+            d, "row_label", None
+        ):
+            continue
+        lbl_toks = {t for t in tokenize(d.row_label) if len(t) >= 3 and not t.isdigit()}
+        if len(lbl_toks) >= 2 and lbl_toks <= q_toks:
+            return True
+    return False
+
+
+def requests_numerical_value(
+    question: str, facts: list | None = None, disclosure_items: list | None = None
+) -> bool:
+    """Return True when the question requests a quantitative figure or calculation."""
+    if _NUMERICAL_REQUEST_RE.search(question):
+        return True
+    if matches_extracted_numeric_label(question, facts, disclosure_items):
+        return True
+    return bool(
+        re.search(
+            r"\b(?:percent|percentage|margin|ratio|growth|difference|cagr)\b",
+            question,
+            re.IGNORECASE,
+        )
+        and not re.search(
+            r"\b(?:why|reasons?|explain|drivers?|describe|summarize)\b",
+            question,
+            re.IGNORECASE,
+        )
+    )
+
+
+def classify_answer_type(
+    question: str,
+) -> Literal["legal_advice_refusal", "narrative", "combined", "numerical"]:
+    """Centralized answer-type router preventing narrative answers to numerical questions."""
+    if legal_advice_refusal(question) is not None:
+        return "legal_advice_refusal"
+    quant_q, _ = split_quantitative_and_narrative(question)
+    if quant_q is not None and requests_narrative(question):
+        return "combined"
+    if is_explicit_narrative_request(question) and not re.search(
+        r"^\s*how\s+much\b", question, re.IGNORECASE
+    ):
+        return "narrative"
+    if requests_numerical_value(question):
+        return "numerical"
+    if requests_narrative(question):
+        return "narrative"
+    return "numerical"
+
+
 def requests_narrative(question: str) -> bool:
+    if requests_numerical_value(question) and not is_explicit_narrative_request(
+        question
+    ):
+        return False
     return bool(_NARRATIVE_TRIGGER.search(question))
 
 

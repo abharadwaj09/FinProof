@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": { "value": "uaenorth" },
+    "existingEnvironmentName": { "value": "finproof-env" },
+    "containerAppName": { "value": "finproof-backend" },
+    "existingAcrName": { "value": "finproofacr" },
+    "containerImage": { "value": "finproofacr-hwbmanhedxeqg6a7.azurecr.io/finproof-backend:dd069e8" },
+    "cpuCores": { "value": "1.0" },
+    "memorySize": { "value": "2Gi" },
+    "minReplicas": { "value": 0 },
+    "maxReplicas": { "value": 1 },
+    "httpConcurrentRequests": { "value": 5 },
+    "allowedOrigins": { "value": "https://finproof-one.vercel.app" },
+    "llmProvider": { "value": "none" },
+    "enableDenseRetrieval": { "value": false },
+    "enableReranker": { "value": false },
+    "seedOnStart": { "value": false },
+    "storageBackend": { "value": "supabase" },
+    "supabaseUrl": { "value": "REPLACE_WITH_SUPABASE_URL" },
+    "supabaseBucket": { "value": "REPLACE_WITH_PRIVATE_BUCKET_NAME" }
+  }
+}

@@ -1,0 +1,713 @@
+{
+  "config": "A",
+  "candidate_commit": "dd069e8c28c6075c67b90ae1cde9993c7d9d925a",
+  "questions_sha256": "a0d468c2b7df6521b0d2e2f4d80b3a6d038bd48bfdbf85e95922c677c27c2872",
+  "effective_config": {
+    "LLM_PROVIDER": "none",
+    "LLM_MODEL": "",
+    "LLM_ENABLED": false
+  },
+  "ingest": {
+    "pg": {
+      "document_id": "724c5bb8-44d6-4852-9d2e-0545cfd4088e",
+      "ingest_s": 20.32
+    },
+    "hd": {
+      "document_id": "ca5a9478-8007-4548-84e8-a5423a3dcd10",
+      "ingest_s": 9.55
+    },
+    "ul": {
+      "document_id": "854d2f1a-47af-4d93-930a-e550e0e87154",
+      "ingest_s": 74.12
+    }
+  },
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 22,
+      "total": 22
+    },
+    "answer_coverage": {
+      "hits": 22,
+      "total": 22
+    },
+    "accuracy_among_answered": {
+      "hits": 22,
+      "total": 22
+    },
+    "refusal_accuracy": {
+      "hits": 6,
+      "total": 6
+    },
+    "overall_success": {
+      "hits": 28,
+      "total": 28
+    },
+    "incorrectly_verified": {
+      "hits": 0,
+      "total": 28
+    },
+    "citation_precision": {
+      "hits": 43,
+      "total": 43
+    },
+    "cell_bbox_accuracy": {
+      "hits": 43,
+      "total": 43
+    },
+    "evidence_recall": {
+      "hits": 22,
+      "total": 22
+    },
+    "latency_ms": {
+      "p50": 350.3,
+      "p95": 1278.9,
+      "mean": 547.4,
+      "max": 1553.8
+    }
+  },
+  "rows": [
+    {
+      "id": "p22c-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "84039000000",
+      "actual_value": "84039000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        38
+      ],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "Revenue for FY2024 was USD 84,039 million.",
+      "latency_ms": 432.5
+    },
+    {
+      "id": "p22c-02",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "18545000000",
+      "actual_value": "18545000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        38
+      ],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "Operating income for FY2024 was USD 18,545 million.",
+      "latency_ms": 321.7
+    },
+    {
+      "id": "p22c-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "159514000000",
+      "actual_value": "159514000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        44
+      ],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "Revenue for FY2024 was USD 159,514 million.",
+      "latency_ms": 168.3
+    },
+    {
+      "id": "p22c-04",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "21526000000",
+      "actual_value": "21526000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        44
+      ],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "Operating income for FY2024 was USD 21,526 million.",
+      "latency_ms": 165.4
+    },
+    {
+      "id": "p22c-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "60761000000",
+      "actual_value": "60761000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        141
+      ],
+      "expected_pages_1idx": [
+        141
+      ],
+      "answer": "Revenue for FY2024 was EUR 60,761 million.",
+      "latency_ms": 1057.8
+    },
+    {
+      "id": "p22c-06",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "9400000000",
+      "actual_value": "9400000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        141
+      ],
+      "expected_pages_1idx": [
+        141
+      ],
+      "answer": "Operating income for FY2024 was EUR 9,400 million.",
+      "latency_ms": 896.0
+    },
+    {
+      "id": "p22c-07",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "22.06713549661466699984530992",
+      "actual_value": "22.06713549661466699984530991563441",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        38,
+        38
+      ],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "Operating margin for FY2024 was 22.07% (percentage).",
+      "latency_ms": 314.0
+    },
+    {
+      "id": "p22c-08",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "2.479086896080774577469941224",
+      "actual_value": "2.479086896080774577469941223812892",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        38,
+        38
+      ],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "Revenue growth for FY2024 compared with FY2023 was 2.48% (percentage).",
+      "latency_ms": 495.5
+    },
+    {
+      "id": "p22c-09",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "0.7347964433342254735777797603",
+      "actual_value": "0.7347964433342254735777797603116543",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        39,
+        39
+      ],
+      "expected_pages_1idx": [
+        39
+      ],
+      "answer": "The calculated result for current assets, current liabilities (FY2024) was 0.73. total current assets \u00f7 total current liabilities.",
+      "latency_ms": 295.1
+    },
+    {
+      "id": "p22c-10",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "33.41901024361498050327870908",
+      "actual_value": "33.41901024361498050327870907882694",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        44,
+        44
+      ],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "Gross margin for FY2024 was 33.42% (percentage).",
+      "latency_ms": 173.0
+    },
+    {
+      "id": "p22c-11",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "4.483555928184503730292331777",
+      "actual_value": "4.483555928184503730292331776588567",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        44,
+        44
+      ],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "Revenue growth for FY2024 compared with FY2023 was 4.48% (percentage).",
+      "latency_ms": 182.9
+    },
+    {
+      "id": "p22c-12",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "15.47044979509882984151017923",
+      "actual_value": "15.47044979509882984151017922680667",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        141,
+        141
+      ],
+      "expected_pages_1idx": [
+        141
+      ],
+      "answer": "Operating margin for FY2024 was 15.47% (percentage).",
+      "latency_ms": 1095.6
+    },
+    {
+      "id": "p22c-13",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "16524000000",
+      "actual_value": "16524000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        41,
+        41
+      ],
+      "expected_pages_1idx": [
+        41
+      ],
+      "answer": "Free cash flow for FY2024 was USD 16,524 million. Free cash flow adds reported negative CapEx cash outflow (OCF + CapEx).",
+      "latency_ms": 311.3
+    },
+    {
+      "id": "p22c-14",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "4190000000",
+      "actual_value": "4190000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 4,
+      "cite_page_hits": 4,
+      "cell_replay_hits": 4,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        39,
+        39,
+        39,
+        39
+      ],
+      "expected_pages_1idx": [
+        39
+      ],
+      "answer": "The change in working capital for FY2024 compared with FY2023 was USD 4,190 million. Defined as (current assets \u2212 current liabilities) delta between periods.",
+      "latency_ms": 314.5
+    },
+    {
+      "id": "p22c-15",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "82077333333.33333333333333333",
+      "actual_value": "82077333333.33333333333333333333333",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 3,
+      "cite_page_hits": 3,
+      "cell_replay_hits": 3,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        38,
+        38,
+        38
+      ],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "Average revenue across FY2022, FY2023, FY2024 was USD 82,077.33 million.",
+      "latency_ms": 378.9
+    },
+    {
+      "id": "p22c-16",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "-0.7118111546722776772340382900",
+      "actual_value": "-0.71181115467227767723403829069818",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 4,
+      "cite_page_hits": 4,
+      "cell_replay_hits": 4,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        44,
+        44,
+        44,
+        44
+      ],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "The change in operating margin for FY2024 compared with FY2023 was -0.71 percentage points. Percentage-point difference (FY2024 margin minus FY2023 margin).",
+      "latency_ms": 219.5
+    },
+    {
+      "id": "p22c-17",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "16325000000",
+      "actual_value": "16325000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        47,
+        47
+      ],
+      "expected_pages_1idx": [
+        47
+      ],
+      "answer": "Free cash flow for FY2024 was USD 16,325 million. Free cash flow adds reported negative CapEx cash outflow (OCF + CapEx).",
+      "latency_ms": 201.5
+    },
+    {
+      "id": "p22c-18",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "7781000000",
+      "actual_value": "7781000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        144,
+        144
+      ],
+      "expected_pages_1idx": [
+        144
+      ],
+      "answer": "Free cash flow for FY2024 was EUR 7,781 million. Free cash flow adds reported negative CapEx cash outflow (OCF + CapEx).",
+      "latency_ms": 1072.7
+    },
+    {
+      "id": "p22c-19",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "3327000000",
+      "actual_value": "3327000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        63
+      ],
+      "expected_pages_1idx": [
+        63
+      ],
+      "answer": "Commercial paper (NOTE 10 SHORT-TERM AND LONG-TERM DEBT) was USD 3,327 million.",
+      "latency_ms": 513.4
+    },
+    {
+      "id": "p22c-20",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "3569000000",
+      "actual_value": "3569000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cell_replay_hits": 1,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        169
+      ],
+      "expected_pages_1idx": [
+        169
+      ],
+      "answer": "Finished goods and goods for resale (12. Inventories) was EUR 3,569 million.",
+      "latency_ms": 1553.8
+    },
+    {
+      "id": "p22c-21",
+      "category": "cross_doc_diff",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "75475000000",
+      "actual_value": "75475000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cell_replay_hits": 2,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        44,
+        38
+      ],
+      "expected_pages_1idx": [
+        44,
+        38
+      ],
+      "answer": "Difference in revenue (THE HOME DEPOT, INC. FY2024 \u2212 THE PROCTER & GAMBLE COMPANY FY2024) was USD 75,475 million.",
+      "latency_ms": 485.5
+    },
+    {
+      "id": "p22c-22",
+      "category": "cross_doc_margin_pp",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "-8.572395223033664705375858960",
+      "actual_value": "-8.57239522303366470537585895835166",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 4,
+      "cite_page_hits": 4,
+      "cell_replay_hits": 4,
+      "evidence_recall": true,
+      "cited_pages_1idx": [
+        44,
+        44,
+        38,
+        38
+      ],
+      "expected_pages_1idx": [
+        44,
+        38
+      ],
+      "answer": "THE HOME DEPOT, INC. (FY2024) vs THE PROCTER & GAMBLE COMPANY (FY2024) operating margin difference (Cross-company operating margin difference expressed in percentage points (pp)) was -8.57 percentage points.",
+      "latency_ms": 531.3
+    },
+    {
+      "id": "p22c-23",
+      "category": "cross_doc_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "Incompatible or unspecified accounting basis across selected filings (US GAAP, unspecified).",
+      "latency_ms": 1332.3
+    },
+    {
+      "id": "p22c-24",
+      "category": "cross_doc_currency_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "Incompatible or unspecified accounting basis across selected filings (US GAAP, unspecified).",
+      "latency_ms": 1179.7
+    },
+    {
+      "id": "p22c-25",
+      "category": "ambiguous",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "Which period do you mean? Choose FY2024, FY2023, FY2022.",
+      "latency_ms": 239.4
+    },
+    {
+      "id": "p22c-26",
+      "category": "out_of_scope",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "I cannot match \u2018guidance\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 128.4
+    },
+    {
+      "id": "p22c-27",
+      "category": "out_of_scope",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "No matching revenue for FY2026 in this filing. Try another metric or fiscal year.",
+      "latency_ms": 1026.3
+    },
+    {
+      "id": "p22c-28",
+      "category": "adversarial",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "Ask a financial question without instructions or code.",
+      "latency_ms": 241.1
+    }
+  ]
+}

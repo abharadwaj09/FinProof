@@ -1,0 +1,369 @@
+{
+  "label": "phase22l_post_tuning",
+  "candidate_commit": "dd069e8c28c6075c67b90ae1cde9993c7d9d925a",
+  "ingest": {
+    "jnj": {
+      "document_id": "3c9e94f2-82ef-48b9-9346-5bcabcb9eacf",
+      "ingest_s": 28.89
+    },
+    "visa": {
+      "document_id": "572a10ca-fdb1-4e75-b21d-5d732db8d604",
+      "ingest_s": 39.46
+    }
+  },
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 15,
+      "total": 15
+    },
+    "unfamiliar_raw_label_accuracy": {
+      "hits": 5,
+      "total": 5
+    },
+    "refusal_accuracy": {
+      "hits": 3,
+      "total": 3
+    },
+    "overall_success": {
+      "hits": 18,
+      "total": 18
+    },
+    "incorrectly_verified": {
+      "hits": 0,
+      "total": 18
+    },
+    "citation_precision": {
+      "hits": 19,
+      "total": 19
+    },
+    "latency_ms": {
+      "mean": 483.8,
+      "p50": 421.5,
+      "p95": 1255.6
+    }
+  },
+  "rows": [
+    {
+      "id": "p22j-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "94193000000",
+      "actual_value": "94193000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        56
+      ],
+      "answer": "Revenue for FY2025 was USD 94,193 million.",
+      "latency_ms": 582.1
+    },
+    {
+      "id": "p22j-02",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "63937000000",
+      "actual_value": "63937000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        56
+      ],
+      "answer": "Gross profit for FY2025 was USD 63,937 million.",
+      "latency_ms": 610.6
+    },
+    {
+      "id": "p22j-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "14665000000",
+      "actual_value": "14665000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        56
+      ],
+      "answer": "Research and development for FY2025 was USD 14,665 million.",
+      "latency_ms": 449.4
+    },
+    {
+      "id": "p22j-04",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "45903000000",
+      "actual_value": "45903000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        77
+      ],
+      "answer": "Revenue for FY2026 was USD 45,903 million.",
+      "latency_ms": 394.2
+    },
+    {
+      "id": "p22j-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "28110000000",
+      "actual_value": "28110000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        77
+      ],
+      "answer": "Operating income for FY2026 was USD 28,110 million.",
+      "latency_ms": 379.5
+    },
+    {
+      "id": "p22j-06",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "23728000000",
+      "actual_value": "23728000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        82
+      ],
+      "answer": "Operating cash flow for FY2026 was USD 23,728 million.",
+      "latency_ms": 393.1
+    },
+    {
+      "id": "p22j-07",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "228000000",
+      "actual_value": "228000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        56
+      ],
+      "answer": "Restructuring (Note 20) for FY2025 was USD 228 million.",
+      "latency_ms": 617.3
+    },
+    {
+      "id": "p22j-08",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1066000000",
+      "actual_value": "1066000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        77
+      ],
+      "answer": "Work and processing .......................................................................................................... for FY2026 was USD 1,066 million.",
+      "latency_ms": 490.3
+    },
+    {
+      "id": "p22j-09",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1764000000",
+      "actual_value": "1764000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        77
+      ],
+      "answer": "Ation provision .................................................................................................................... for FY2026 was USD 1,764 million.",
+      "latency_ms": 350.8
+    },
+    {
+      "id": "p22j-10",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1014000000",
+      "actual_value": "1014000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        77
+      ],
+      "answer": "Essional fees ...................................................................................................................... for FY2026 was USD 1,014 million.",
+      "latency_ms": 341.2
+    },
+    {
+      "id": "p22j-11",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "19124000000",
+      "actual_value": "19124000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        55
+      ],
+      "answer": "Accrued rebates, returns and promotions for FY2025 was USD 19,124 million.",
+      "latency_ms": 362.9
+    },
+    {
+      "id": "p22j-12",
+      "category": "ratio_margin",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "61.2378",
+      "actual_value": "61.23782759296777988366773413502385",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        77,
+        77
+      ],
+      "answer": "Operating margin for FY2026 was 61.24% (percentage).",
+      "latency_ms": 509.2
+    },
+    {
+      "id": "p22j-13",
+      "category": "ratio_margin",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "67.8787",
+      "actual_value": "67.87871710212011508286178378435765",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        56,
+        56
+      ],
+      "answer": "Gross margin for FY2025 was 67.88% (percentage).",
+      "latency_ms": 631.2
+    },
+    {
+      "id": "p22j-14",
+      "category": "growth_yoy",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "14.7575",
+      "actual_value": "14.757500",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        77,
+        77
+      ],
+      "answer": "Revenue growth for FY2026 compared with FY2025 was 14.76% (percentage).",
+      "latency_ms": 421.5
+    },
+    {
+      "id": "p22j-15",
+      "category": "cross_doc_diff",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "54193000000",
+      "actual_value": "54193000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        56,
+        77
+      ],
+      "answer": "Difference in revenue (Johnson & Johnson FY2025 \u2212 VISA INC. FY2025) was USD 54,193 million. Fiscal year-end dates: Johnson & Johnson FY2025 ended 2025-12-28; VISA INC. FY2025 ended 2025-09-30.",
+      "latency_ms": 1255.6
+    },
+    {
+      "id": "p22j-16",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018adjusted non gaap\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 336.3
+    },
+    {
+      "id": "p22j-17",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "The filing reports USD. Currency conversion is unavailable.",
+      "latency_ms": 391.8
+    },
+    {
+      "id": "p22j-18",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot provide legal advice, settlement recommendations, or predictions of litigation outcomes. Ask about disclosed legal proceedings or reported risks.",
+      "latency_ms": 191.2
+    }
+  ]
+}

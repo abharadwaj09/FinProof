@@ -59,7 +59,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       };
       await page.goto("/");
       await expect(
-        page.getByRole("link", { name: "Upload an annual report" }),
+        page.getByRole("button", { name: "Upload annual report" }),
       ).toBeVisible();
       await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
       await expect(
@@ -174,7 +174,7 @@ test("Pending question keeps the answer area and refusal offers alternatives", a
   });
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "Upload an annual report" }),
+    page.getByRole("button", { name: "Upload annual report" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
   await page

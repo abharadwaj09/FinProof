@@ -1,0 +1,23 @@
+{
+  "dataset_name": "phase22l_final_frozen_challenge",
+  "authored_at": "2026-12-26",
+  "author": "developer-authored from official 2026 SEC EDGAR ARS PDFs (untouched before first execution)",
+  "filings": {
+    "pfe": {
+      "company": "Pfizer Inc.",
+      "filename": "pfizer_ars.pdf",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/78003/000007800326000038/pfe-ars2026.pdf",
+      "sha256": "183bb45af848b289159b3635032aa2bf363919249b042fdabbc36ec3e12a6472",
+      "basis": "US GAAP",
+      "currency": "USD"
+    },
+    "xom": {
+      "company": "Exxon Mobil Corporation",
+      "filename": "exxon_ars.pdf",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/34088/000119312526147617/d46748dars.pdf",
+      "sha256": "e413fc9ff30f69426bfb0bf8c0b911d3c90c520063a4e8a798628b998ef38334",
+      "basis": "US GAAP",
+      "currency": "USD"
+    }
+  }
+}

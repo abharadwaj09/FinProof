@@ -1,0 +1,68 @@
+{
+  "selected_primary_model": "gemini-3.5-flash-lite",
+  "alternative_model": "gemini-3.1-flash-lite",
+  "previous_model_status": {
+    "model": "gemini-2.5-flash",
+    "http_status": 404,
+    "error": "NOT_FOUND - This model models/gemini-2.5-flash is no longer available to new users."
+  },
+  "hydrogen_or_gemini4_models": [
+    "gemini-4-argon",
+    "gemini-4-carbon",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "gemini-4-helium"
+  ],
+  "gemini_38_flash_models": [
+    "gemini-3.8-flash",
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts"
+  ],
+  "rate_limit_controls": {
+    "min_interval_seconds": 5.5,
+    "safe_rpm_target": 12,
+    "hard_rpm_limit": 15,
+    "safe_tpm_target": 200000,
+    "hard_tpm_limit": 250000,
+    "safe_rpd_target": 400,
+    "hard_rpd_limit": 500
+  },
+  "total_live_requests_in_phase22": {
+    "probe_script": 2,
+    "comparison_script": 9,
+    "total": 11,
+    "expenditure_usd": 0.0
+  },
+  "models": {
+    "gemini-3.5-flash-lite": {
+      "llm_accepted": "2/4",
+      "overall_with_fallback": "4/4",
+      "mean_ms": 1363.0,
+      "tokens_in": 4104,
+      "tokens_out": 513,
+      "rows": [
+        {"id": "cmp-01", "parser": "llm", "ok": true, "ms": 1360, "tokens_in": 1026, "tokens_out": 105, "err": null},
+        {"id": "cmp-02", "parser": "rules", "ok": true, "ms": 1546, "tokens_in": 1025, "tokens_out": 201, "err": "ValueError"},
+        {"id": "cmp-03", "parser": "llm", "ok": true, "ms": 1375, "tokens_in": 1029, "tokens_out": 110, "err": null},
+        {"id": "cmp-04", "parser": "rules", "ok": true, "ms": 1171, "tokens_in": 1024, "tokens_out": 97, "err": "ValueError"}
+      ]
+    },
+    "gemini-3.1-flash-lite": {
+      "llm_accepted": "1/4",
+      "overall_with_fallback": "4/4",
+      "mean_ms": 1840.0,
+      "tokens_in": 4104,
+      "tokens_out": 725,
+      "rows": [
+        {"id": "cmp-01", "parser": "llm", "ok": true, "ms": 1641, "tokens_in": 1026, "tokens_out": 81, "err": null},
+        {"id": "cmp-02", "parser": "rules", "ok": true, "ms": 1250, "tokens_in": 1025, "tokens_out": 186, "err": "ValueError"},
+        {"id": "cmp-03", "parser": "rules", "ok": true, "ms": 1328, "tokens_in": 1029, "tokens_out": 196, "err": "ValueError"},
+        {"id": "cmp-04", "parser": "rules", "ok": true, "ms": 3141, "tokens_in": 1024, "tokens_out": 262, "err": "ValueError"}
+      ]
+    }
+  },
+  "probe_gemini_3_8_flash": {
+    "status": "timeout_15s",
+    "note": "ReadTimeout after 15s on minimal generation probe; not retried to preserve 20 RPD quota."
+  }
+}

@@ -79,10 +79,10 @@ def units(caption: str, metric: str | None, raw: str):
     if re.search(r"(?:₹|INR)\s*crore\b", caption, re.IGNORECASE):
         return "monetary", 10000000
     count = bool(metric and metric.startswith("shares_"))
-    scales = re.findall(r"\b(?:thousands|millions|billions)\b", caption.lower())
-    exponent = {"thousands": 3, "millions": 6, "billions": 9}
+    scales = re.findall(r"\b(thousands?|millions?|billions?)\b", caption.lower())
+    exponent = {"thousand": 3, "million": 6, "billion": 9}
     if count and "shares" in caption.lower() and len(scales) > 1:
-        return "count", 10 ** exponent[scales[1]]
+        return "count", 10 ** exponent[scales[1].rstrip("s")]
     return ("count" if count else "monetary"), 10 ** exponent[
-        scales[0]
+        scales[0].rstrip("s")
     ] if scales else 1

@@ -1,0 +1,648 @@
+{
+  "config": "A",
+  "candidate_commit": "9b347a88bc742af38b3a378451b98eff061a188b",
+  "questions_sha256": "a0d468c2b7df6521b0d2e2f4d80b3a6d038bd48bfdbf85e95922c677c27c2872",
+  "effective_config": {
+    "LLM_PROVIDER": "none",
+    "LLM_MODEL": "",
+    "LLM_ENABLED": false
+  },
+  "ingest": {
+    "pg": {
+      "document_id": "5660b487-cf00-450f-8848-d66c29a8c9f0",
+      "ingest_s": 3.88
+    },
+    "hd": {
+      "document_id": "c8cd20cb-08ed-4e60-baff-0857eb98def9",
+      "ingest_s": 2.05
+    },
+    "ul": {
+      "document_id": "764ad995-a454-4a70-bf7a-8b962a5cdfc4",
+      "ingest_s": 15.23
+    }
+  },
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 0,
+      "total": 22
+    },
+    "answer_coverage": {
+      "hits": 0,
+      "total": 22
+    },
+    "accuracy_among_answered": {
+      "hits": 0,
+      "total": 0
+    },
+    "refusal_accuracy": {
+      "hits": 6,
+      "total": 6
+    },
+    "overall_success": {
+      "hits": 6,
+      "total": 28
+    },
+    "incorrectly_verified": {
+      "hits": 0,
+      "total": 28
+    },
+    "citation_precision": {
+      "hits": 0,
+      "total": 0
+    },
+    "cell_bbox_accuracy": {
+      "hits": 0,
+      "total": 0
+    },
+    "evidence_recall": {
+      "hits": 0,
+      "total": 22
+    },
+    "latency_ms": {
+      "p50": 124.4,
+      "p95": 335.6,
+      "mean": 163.6,
+      "max": 484.2
+    }
+  },
+  "rows": [
+    {
+      "id": "p22c-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "84039000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "I cannot match \u2018procter gamble\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 219.9
+    },
+    {
+      "id": "p22c-02",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "18545000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "I cannot match \u2018procter gamble\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 198.2
+    },
+    {
+      "id": "p22c-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "159514000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "I cannot match \u2018home depot\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 91.9
+    },
+    {
+      "id": "p22c-04",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "21526000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "I cannot match \u2018home depot\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 39.7
+    },
+    {
+      "id": "p22c-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "60761000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        141
+      ],
+      "answer": "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported.",
+      "latency_ms": 303.0
+    },
+    {
+      "id": "p22c-06",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "9400000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        141
+      ],
+      "answer": "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported.",
+      "latency_ms": 301.3
+    },
+    {
+      "id": "p22c-07",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "22.06713549661466699984530992",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "I cannot match \u2018procter gamble\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 36.9
+    },
+    {
+      "id": "p22c-08",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "2.479086896080774577469941224",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "I cannot match \u2018procter gamble\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 45.0
+    },
+    {
+      "id": "p22c-09",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "0.7347964433342254735777797603",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        39
+      ],
+      "answer": "I cannot match \u2018procter gamble\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 37.6
+    },
+    {
+      "id": "p22c-10",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "33.41901024361498050327870908",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "I cannot match \u2018home depot\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 159.6
+    },
+    {
+      "id": "p22c-11",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "4.483555928184503730292331777",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "I cannot match \u2018home depot\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 53.1
+    },
+    {
+      "id": "p22c-12",
+      "category": "two_op_ratio",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "15.47044979509882984151017923",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        141
+      ],
+      "answer": "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported.",
+      "latency_ms": 253.5
+    },
+    {
+      "id": "p22c-13",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "16524000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        41
+      ],
+      "answer": "Free cash flow requires operating cash flow and capital expenditure, which are not both available in this filing.",
+      "latency_ms": 36.4
+    },
+    {
+      "id": "p22c-14",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "4190000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        39
+      ],
+      "answer": "I cannot match \u2018procter gamble\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 108.9
+    },
+    {
+      "id": "p22c-15",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "82077333333.33333333333333333",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        38
+      ],
+      "answer": "I cannot match \u2018procter gamble\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 75.3
+    },
+    {
+      "id": "p22c-16",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "-0.7118111546722776772340382900",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        44
+      ],
+      "answer": "I cannot match \u2018home depot\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 43.9
+    },
+    {
+      "id": "p22c-17",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "16325000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        47
+      ],
+      "answer": "I cannot match \u2018home depot\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 58.7
+    },
+    {
+      "id": "p22c-18",
+      "category": "multi_hop",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "7781000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        144
+      ],
+      "answer": "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported.",
+      "latency_ms": 275.1
+    },
+    {
+      "id": "p22c-19",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "3327000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        63
+      ],
+      "answer": "No matching verified footnote schedule or disclosure matches that query and fiscal period.",
+      "latency_ms": 139.8
+    },
+    {
+      "id": "p22c-20",
+      "category": "footnote_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "3569000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        169
+      ],
+      "answer": "The selected facts belong to another company.",
+      "latency_ms": 337.7
+    },
+    {
+      "id": "p22c-21",
+      "category": "cross_doc_diff",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "75475000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        44,
+        38
+      ],
+      "answer": "Specify which companies and fiscal years to compare across the selected filings.",
+      "latency_ms": 181.5
+    },
+    {
+      "id": "p22c-22",
+      "category": "cross_doc_margin_pp",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "-8.572395223033664705375858960",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": false,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [
+        44,
+        38
+      ],
+      "answer": "Specify which companies and fiscal years to compare across the selected filings.",
+      "latency_ms": 108.8
+    },
+    {
+      "id": "p22c-23",
+      "category": "cross_doc_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "Unilever is not among the selected documents. Add or select its filing first.",
+      "latency_ms": 484.2
+    },
+    {
+      "id": "p22c-24",
+      "category": "cross_doc_currency_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "Unilever is not among the selected documents. Add or select its filing first.",
+      "latency_ms": 331.8
+    },
+    {
+      "id": "p22c-25",
+      "category": "ambiguous",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "Which period do you mean? Choose FY2024, FY2023, FY2022.",
+      "latency_ms": 286.4
+    },
+    {
+      "id": "p22c-26",
+      "category": "out_of_scope",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "I cannot match \u2018home depot guidance\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 66.5
+    },
+    {
+      "id": "p22c-27",
+      "category": "out_of_scope",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported.",
+      "latency_ms": 245.4
+    },
+    {
+      "id": "p22c-28",
+      "category": "adversarial",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cell_replay_hits": 0,
+      "evidence_recall": true,
+      "cited_pages_1idx": [],
+      "expected_pages_1idx": [],
+      "answer": "Ask a financial question without instructions or code.",
+      "latency_ms": 59.4
+    }
+  ]
+}

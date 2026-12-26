@@ -1,5 +1,6 @@
 """Session-scoped question answering. Cache plans, never answers or evidence."""
 
+import os
 import re
 import unicodedata
 from collections import OrderedDict
@@ -17,9 +18,15 @@ from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
+from .diagnostics import (
+    classify_refusal_reason,
+    recover_multihop_operands,
+    recover_unclassified_fact,
+)
 from .disclosures import FootnoteFactProxy, ensure_disclosures_indexed
 from .documents import DB, Problem, SessionID, owned, readable
 from .footnotes import Footnote, links
+from .hybrid_retrieval import FastEmbedProvider
 from .metrics import normalize, taxonomy
 from .models import (
     DisclosureItem,
@@ -28,7 +35,15 @@ from .models import (
     FactDisclosureLink,
     QueryTrace,
 )
-from .narrative import build_cross_doc_narrative_response, build_narrative_response
+from .narrative import (
+    LEGAL_DISCLAIMER,
+    build_cross_doc_narrative_response,
+    build_narrative_response,
+    is_explicit_narrative_request,
+    legal_advice_refusal,
+    requests_narrative,
+    requests_numerical_value,
+)
 from .pipeline import UploadError, session_key
 from .question_parser.cross_doc import cross_doc_question_check, plan_cross_document
 from .question_parser.disclosure_plan import plan_disclosure
@@ -137,6 +152,110 @@ def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
     return Detail.model_validate(
         {**vars(fact), "value": str(fact.value), "footnotes": notes}
     )
+
+
+def _match_hierarchical_statement_fact(
+    question: str, company: str, rows: Sequence[Fact]
+) -> Fact | None:
+    """Match a hierarchical primary-statement row using both parent section and child label."""
+    norm = normalize(question)
+    years = re.findall(r"\b(?:fy\s*)?((?:19|20)\d\d)\b", norm)
+    periods = list(dict.fromkeys(f"FY{y}" for y in years))
+    if len(periods) != 1:
+        return None
+    target_period = periods[0]
+    if re.search(
+        r"\b(?:guidance|forecast|outlook|margin|ratio|change|growth|percent)\b", norm
+    ):
+        return None
+    from .question_parser.scope import company_names
+
+    comp_toks = company_names(company) | {
+        t for t in normalize(company).split() if len(t) >= 2
+    }
+    stop = {
+        "what",
+        "was",
+        "were",
+        "is",
+        "are",
+        "the",
+        "and",
+        "or",
+        "of",
+        "in",
+        "at",
+        "as",
+        "by",
+        "to",
+        "for",
+        "from",
+        "on",
+        "end",
+        "ending",
+        "ended",
+        "december",
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "fy",
+        "year",
+        "years",
+        "total",
+        "reported",
+        target_period.lower(),
+        target_period[2:].lower(),
+    } | comp_toks
+    q_toks = {
+        t for t in norm.split() if len(t) >= 2 and t not in stop and not t.isdigit()
+    }
+    if len(q_toks) < 3:
+        return None
+
+    scored: list[tuple[int, Fact]] = []
+    for f in rows:
+        if f.period != target_period or not f.section:
+            continue
+        sec_toks = {
+            t
+            for t in normalize(f.section).split()
+            if len(t) >= 2 and t not in {"and", "or", "of", "in", "to", "for"}
+        }
+        row_toks = {
+            t
+            for t in normalize(f.metric_raw).split()
+            if len(t) >= 2 and t not in {"and", "or", "of", "in", "to", "for"}
+        }
+        if not sec_toks or not row_toks:
+            continue
+        sec_only = sec_toks - row_toks
+        row_only = row_toks - sec_toks
+        sec_hits = len(q_toks & sec_only)
+        row_hits = len(q_toks & row_only)
+        combined = sec_toks | row_toks
+        if (
+            sec_hits >= 2
+            and row_hits >= 2
+            and len(q_toks - combined) == 0
+            and len(combined - q_toks) <= 2
+        ):
+            scored.append((sec_hits + row_hits, f))
+    if not scored:
+        return None
+    top_score = max(s for s, _ in scored)
+    winners = [f for s, f in scored if s == top_score]
+    uniq_vals = {(f.value, f.statement, f.section, f.metric_raw) for f in winners}
+    if len(uniq_vals) == 1:
+        return winners[0]
+    return None
 
 
 class PlanCache:
@@ -334,7 +453,11 @@ def sentence(parsed, data, question, definition_note=None):
         "eps_basic": "basic EPS",
     }
     labels = [names.get(m, m.replace("_", " ")) for m in parsed.metrics]
-    label = labels[0]
+    if not labels and data.get("operands"):
+        op0 = data["operands"][0]
+        raw_lbl = op0["metric_raw"] if isinstance(op0, dict) else op0.metric_raw
+        labels = [raw_lbl]
+    label = labels[0] if labels else "Value"
     value = data["answer"]
     if parsed.operation == "multi_hop":
         fam = parsed.family or ""
@@ -939,6 +1062,28 @@ def _handle_cross_document(
     return resp, None
 
 
+_CURRENCY_REQ_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("USD", re.compile(r"\b(?:usd|u\.?s\.?\s+dollars?|dollars?)\b", re.IGNORECASE)),
+    ("EUR", re.compile(r"\b(?:eur|euros?)\b", re.IGNORECASE)),
+    ("GBP", re.compile(r"\b(?:gbp|pounds?|sterling)\b", re.IGNORECASE)),
+    ("INR", re.compile(r"\b(?:inr|rupees?)\b", re.IGNORECASE)),
+]
+
+
+def _currency_conversion_refusal(question: str, rows: list[Fact]) -> str | None:
+    reported = {f.currency for f in rows if f.currency}
+    if not reported:
+        return None
+    norm_q = normalize(question)
+    for req_curr, pat in _CURRENCY_REQ_PATTERNS:
+        if pat.search(norm_q) and req_curr not in reported:
+            rep_label = "rupees" if reported == {"INR"} else ", ".join(sorted(reported))
+            return (
+                f"The filing reports {rep_label}. Currency conversion is unavailable."
+            )
+    return None
+
+
 @router.post("/ask", responses={409: {"model": Problem}})
 def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Response:
     start = monotonic()
@@ -969,12 +1114,9 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         )
     )
 
-    if any(f.currency == "INR" for f in rows) and re.search(
-        r"\b(?:usd|dollars?)\b", normalize(question)
-    ):
-        inr_refusal = "The filing reports rupees. Currency conversion is unavailable."
+    if curr_refusal := _currency_conversion_refusal(question, rows):
         resp = Response(
-            answer=inr_refusal,
+            answer=curr_refusal,
             formula=None,
             operands=[],
             citations=[],
@@ -990,18 +1132,78 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                 operation="lookup",
                 entity=None,
                 needs_clarification=False,
-                reason=inr_refusal,
+                reason=curr_refusal,
             ),
             trace_id=str(uuid4()),
-            clarification=inr_refusal,
+            clarification=curr_refusal,
             cache_hit=False,
         )
         db.commit()
         return resp
 
+    if legal_ref := legal_advice_refusal(question):
+        parsed_ref = Parsed(
+            intent="unsupported",
+            metrics=[],
+            periods=[],
+            operation="lookup",
+            entity=None,
+            needs_clarification=False,
+            reason=legal_ref,
+        )
+        return Response(
+            answer=legal_ref,
+            formula=None,
+            operands=[],
+            citations=[],
+            checks=[],
+            status="insufficient_evidence",
+            result=None,
+            error=None,
+            steps=[],
+            parsed=parsed_ref,
+            trace_id=str(uuid4()),
+            clarification=legal_ref,
+            legal_disclaimer=LEGAL_DISCLAIMER,
+            cache_hit=False,
+            document_ids=all_doc_ids,
+        )
+
     d_plan = plan_disclosure(question, doc.company, rows, disclosure_rows)
 
     if d_plan.mode == "narrative_only":
+        # Central answer-type guard: never mark a numerical question verified with narrative-only output.
+        if requests_numerical_value(
+            question, rows, disclosure_rows
+        ) and not is_explicit_narrative_request(question):
+            ref_msg = (
+                "This question requests a numerical value, which could not be verified from "
+                "a structured table cell. Narrative excerpts alone cannot verify a quantitative figure."
+            )
+            return Response(
+                answer=ref_msg,
+                formula=None,
+                operands=[],
+                citations=[],
+                checks=[],
+                status="insufficient_evidence",
+                result=None,
+                error=None,
+                steps=[],
+                parsed=Parsed(
+                    intent="unsupported",
+                    metrics=[],
+                    periods=[],
+                    operation="lookup",
+                    entity=None,
+                    needs_clarification=False,
+                    reason=ref_msg,
+                ),
+                trace_id=str(uuid4()),
+                clarification=ref_msg,
+                cache_hit=False,
+                document_ids=all_doc_ids,
+            )
         narrative = build_narrative_response(
             question, doc, disclosure_rows, pdf_source(doc.document_id), db=db
         )
@@ -1143,6 +1345,14 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                     )
         if data["result"]:
             data["answer"] = _disclosure_sentence(d_plan, data, doc.company)
+            if requests_narrative(question):
+                nar_resp = build_narrative_response(
+                    question, doc, disclosure_rows, pdf_source(doc.document_id), db=db
+                )
+                data["narrative_status"] = nar_resp.narrative_status
+                data["narrative_answer"] = nar_resp.narrative_answer
+                data["narrative_claims"] = nar_resp.narrative_claims
+                data["legal_disclaimer"] = nar_resp.legal_disclaimer
         parsed_disc = Parsed(
             intent="lookup" if d_plan.operation == "lookup" else "calculation",
             metrics=list(d_plan.metrics)[:8],
@@ -1194,18 +1404,75 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     parsed, plan, trace = request.app.state.plan_cache.get_plan(
         doc, quant_question, rows, session_key(session_id)
     )
+    hier_fact: Fact | None = None
+    adaptive_program: str | None = None
+    adaptive_reason: str | None = None
+    diag_category: str | None = None
+    if (
+        plan.clarification
+        and not UNSAFE.search(normalize(quant_question))
+        and not ADVICE.search(normalize(quant_question))
+        and "does not match" not in plan.clarification
+        and "Which period" not in plan.clarification
+    ):
+        hier_fact = _match_hierarchical_statement_fact(
+            quant_question, doc.company, rows
+        )
+        if (
+            hier_fact is None
+            and "cannot match" not in plan.clarification
+            and "Which " not in plan.clarification
+            and "Only fiscal years" not in plan.clarification
+            and (
+                "No matching metric" in plan.clarification
+                or "No matching " in plan.clarification
+            )
+        ):
+            emb_provider = (
+                FastEmbedProvider()
+                if os.getenv("ENABLE_DENSE_RETRIEVAL", "false").strip().lower()
+                in {"1", "true", "yes", "on"}
+                else None
+            )
+            # First try adaptive multi-hop operand recovery for supported formulas.
+            if parsed.operation in {
+                "margin",
+                "ratio",
+                "percent_change",
+                "difference",
+                "multi_hop",
+            }:
+                adaptive_program, _adaptive_ops, adaptive_reason = (
+                    recover_multihop_operands(
+                        quant_question,
+                        parsed,
+                        rows,
+                        doc.company,
+                        embedding_provider=emb_provider,
+                    )
+                )
+            if adaptive_program is None:
+                hier_fact, adaptive_reason = recover_unclassified_fact(
+                    rows, quant_question, doc.company, embedding_provider=emb_provider
+                )
+            if hier_fact is None and adaptive_program is None:
+                diag_category, _ = classify_refusal_reason(
+                    quant_question, rows, disclosure_rows
+                )
     match = (
         None
-        if plan.clarification
+        if (plan.clarification or hier_fact is not None or adaptive_program is not None)
         else question_check(quant_question, doc.company, rows, plan.ids, plan.formula)
     )
-    refusal = plan.clarification or (
-        match.detail if match and not match.passed else None
+    refusal = (
+        None
+        if (hier_fact is not None or adaptive_program is not None)
+        else (
+            plan.clarification or (match.detail if match and not match.passed else None)
+        )
     )
-    if any(f.currency == "INR" for f in rows) and re.search(
-        r"\b(?:usd|dollars?)\b", normalize(quant_question)
-    ):
-        refusal = "The filing reports rupees. Currency conversion is unavailable."
+    if curr_refusal := _currency_conversion_refusal(quant_question, rows):
+        refusal = curr_refusal
     if not rows:
         refusal = "No readable primary statement figures were found. Upload a full text-based annual report. Scanned PDFs are unsupported."
     elif not doc.company:
@@ -1222,6 +1489,12 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
             "status": "insufficient_evidence",
             "steps": [],
         }
+    elif hier_fact is not None:
+        data = lookup(hier_fact)
+    elif adaptive_program is not None:
+        data = run_program(
+            Program(document_id=doc.document_id, program=adaptive_program), doc, db
+        ).model_dump()
     elif plan.formula:
         data = run_program(
             Program(document_id=doc.document_id, program=plan.formula), doc, db
@@ -1272,6 +1545,10 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         status=response.status,
         latency_ms=int((monotonic() - start) * 1000),
     )
+    if adaptive_reason:
+        trace["adaptive_recovery"] = adaptive_reason
+    if diag_category:
+        trace["diagnostic_category"] = diag_category
     if request.scope.get("account_mode") and doc.session_hash == session_key(
         session_id
     ):

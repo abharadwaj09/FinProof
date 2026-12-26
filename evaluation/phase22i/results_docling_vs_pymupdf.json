@@ -1,0 +1,987 @@
+{
+  "docling_version": "2.159.2",
+  "mode": "CPU, do_ocr=False, TableFormerMode.ACCURATE, do_cell_matching=True",
+  "device_ram_gb": 7.69,
+  "cpu_count": 12,
+  "baseline_rss_mb": 317.7,
+  "pymupdf_peak_rss_mb": 0.0,
+  "docling_peak_rss_mb": 928.42,
+  "docling_cold_start_plus_first_page_s": 208.09,
+  "summary": {
+    "pymupdf": {
+      "heading_match": "11/11",
+      "anchor_recall": "49/49",
+      "valid_bboxes": "936/936",
+      "total_time_s": 1.2042,
+      "mean_page_s": 0.1003
+    },
+    "docling": {
+      "heading_match": "11/11",
+      "anchor_recall": "49/49",
+      "valid_bboxes": "1495/1495",
+      "total_time_s": 479.82,
+      "mean_page_s": 39.985,
+      "warm_mean_page_s": 24.811
+    }
+  },
+  "pages": [
+    {
+      "id": "spot_income",
+      "pdf": "spotify_20f.pdf",
+      "page_index": 104,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\spot_income.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "income",
+      "note": "Fragmented heading 'Consolidated statem ent of operations', IFRS EUR millions",
+      "anchors": [
+        "5,259",
+        "4,090",
+        "2,952",
+        "(78)"
+      ],
+      "expected_currency": "EUR",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2018",
+        "2017",
+        "2016"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.1777,
+        "heading_kind": "income",
+        "heading_match": true,
+        "periods": [
+          "FY2018",
+          "FY2017",
+          "FY2016"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "rows_extracted": 22,
+        "numeric_cells": 54,
+        "valid_bboxes": 54,
+        "total_bboxes": 54,
+        "anchor_hits": 4,
+        "anchor_total": 4,
+        "sample_rows": [
+          "Revenue 4: ['5,259', '4,090', '2,952']",
+          "Cost of revenue: ['3,906', '3,241', '2,551']",
+          "Gross profit: ['1,353', '849', '401']",
+          "Research and development: ['493', '396', '207']",
+          "Sales and marketing: ['620', '567', '368']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 206.898,
+        "heading_kind": "income",
+        "heading_match": true,
+        "docling_headings": [
+          "Consolidated statem ent of operations",
+          "for the year ended December 31"
+        ],
+        "periods": [
+          "2018",
+          "2017",
+          "2016"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 68,
+        "merged_header_cells": 0,
+        "row_section_cells": 2,
+        "valid_bboxes": 89,
+        "total_bboxes": 89,
+        "footnote_caption_items": 0,
+        "anchor_hits": 4,
+        "anchor_total": 4,
+        "sample_rows": [
+          "Note | 2018 | 2017 | 2016",
+          "Revenue | 4 | 5,259 | 4,090 | 2,952",
+          "Cost of revenue | 3,906 | 3,241 | 2,551",
+          "Gross profit | 1,353 | 849 | 401",
+          "Research and development | 493 | 396 | 207"
+        ]
+      }
+    },
+    {
+      "id": "spot_cashflow",
+      "pdf": "spotify_20f.pdf",
+      "page_index": 108,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\spot_cashflow.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "cash_flow",
+      "note": "Fragmented heading 'Consolidated statem ent of cash flows', IFRS EUR millions",
+      "anchors": [
+        "(78)",
+        "(1,235)",
+        "(539)"
+      ],
+      "expected_currency": "EUR",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2018",
+        "2017",
+        "2016"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.1351,
+        "heading_kind": "cash_flow",
+        "heading_match": true,
+        "periods": [
+          "FY2018",
+          "FY2017",
+          "FY2016"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "rows_extracted": 45,
+        "numeric_cells": 108,
+        "valid_bboxes": 108,
+        "total_bboxes": 108,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "Operating activities: []",
+          "Net loss: ['(78)', '(1,235)', '(539)']",
+          "Adjustments to reconcile net loss to net cash flows: []",
+          "Depreciation of property and equipment 12: ['21', '46', '32']",
+          "Amortization of intangible assets 13: ['11', '8', '6']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 37.5,
+        "heading_kind": "cash_flow",
+        "heading_match": true,
+        "docling_headings": [
+          "Consolidated statem ent of cash flows",
+          "for the year ended December 31"
+        ],
+        "periods": [
+          "2018",
+          "2017",
+          "2016"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 119,
+        "merged_header_cells": 0,
+        "row_section_cells": 7,
+        "valid_bboxes": 175,
+        "total_bboxes": 175,
+        "footnote_caption_items": 0,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "Note | 2018 | 2017 | 2016",
+          "Operating activities",
+          "Net loss | (78) | (1,235) | (539)",
+          "Adjustments to reconcile net loss to net cash flows",
+          "Depreciation of property and equipment | 12 | 21 | 46 | 32"
+        ]
+      }
+    },
+    {
+      "id": "intc_income",
+      "pdf": "intel_10k.pdf",
+      "page_index": 75,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\intc_income.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "income",
+      "note": "Intel 'Net revenue' terminology, USD millions",
+      "anchors": [
+        "54,228",
+        "63,054",
+        "79,024",
+        "1,675"
+      ],
+      "expected_currency": "USD",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2023",
+        "2022",
+        "2021"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.0915,
+        "heading_kind": "income",
+        "heading_match": true,
+        "periods": [
+          "FY2023",
+          "FY2022",
+          "FY2021"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "rows_extracted": 21,
+        "numeric_cells": 57,
+        "valid_bboxes": 57,
+        "total_bboxes": 57,
+        "anchor_hits": 4,
+        "anchor_total": 4,
+        "sample_rows": [
+          "Net revenue: ['54,228', '63,054', '79,024']",
+          "Cost of sales: ['32,517', '36,188', '35,209']",
+          "Gross margin: ['21,711', '26,866', '43,815']",
+          "Research and development: ['16,046', '17,528', '15,190']",
+          "Marketing, general, and administrative: ['5,634', '7,002', '6,543']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 16.054,
+        "heading_kind": "income",
+        "heading_match": true,
+        "docling_headings": [
+          "Table of Contents",
+          "Consolidated Statements of Income"
+        ],
+        "periods": [
+          "2023",
+          "2022",
+          "2021"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 56,
+        "merged_header_cells": 0,
+        "row_section_cells": 1,
+        "valid_bboxes": 81,
+        "total_bboxes": 81,
+        "footnote_caption_items": 0,
+        "anchor_hits": 4,
+        "anchor_total": 4,
+        "sample_rows": [
+          "Years Ended (In Millions, Except Per Share Amounts) | Dec 30, 2023 | Dec 31, 2022 | Dec 25, 2021",
+          "Net revenue | $ 54,228 | $ 63,054 | $ 79,024",
+          "Cost of sales | 32,517 | 36,188 | 35,209",
+          "Gross margin | 21,711 | 26,866 | 43,815",
+          "Research and development | 16,046 | 17,528 | 15,190"
+        ]
+      }
+    },
+    {
+      "id": "intc_cashflow",
+      "pdf": "intel_10k.pdf",
+      "page_index": 78,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\intc_cashflow.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "cash_flow",
+      "note": "Intel 'Additions to property, plant and equipment', USD millions",
+      "anchors": [
+        "11,144",
+        "4,827",
+        "5,865",
+        "7,847",
+        "11,128"
+      ],
+      "expected_currency": "USD",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2023",
+        "2022",
+        "2021"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.0541,
+        "heading_kind": "cash_flow",
+        "heading_match": true,
+        "periods": [
+          "FY2023",
+          "FY2022",
+          "FY2021"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "rows_extracted": 52,
+        "numeric_cells": 132,
+        "valid_bboxes": 132,
+        "total_bboxes": 132,
+        "anchor_hits": 5,
+        "anchor_total": 5,
+        "sample_rows": [
+          "Cash and cash equivalents, beginning of period: ['11,144', '4,827', '5,865']",
+          "Cash flows provided by (used for) operating activities:: []",
+          "Net income: ['1,675', '8,017', '19,868']",
+          "Adjustments to reconcile net income to net cash provided by operating activities:: []",
+          "Depreciation: ['7,847', '11,128', '9,953']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 35.886,
+        "heading_kind": "cash_flow",
+        "heading_match": true,
+        "docling_headings": [
+          "Table of Contents",
+          "Consolidated Statements of Cash Flows"
+        ],
+        "periods": [
+          "2023",
+          "2022",
+          "2021"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 117,
+        "merged_header_cells": 0,
+        "row_section_cells": 6,
+        "valid_bboxes": 187,
+        "total_bboxes": 187,
+        "footnote_caption_items": 0,
+        "anchor_hits": 5,
+        "anchor_total": 5,
+        "sample_rows": [
+          "Years Ended (In Millions) | Dec 30, 2023 | Dec 31, 2022 | Dec 25, 2021",
+          "Cash and cash equivalents, beginning of period | $ 11,144 | $ 4,827 | $ 5,865",
+          "Cash flows provided by (used for) operating activities:",
+          "Net income | 1,675 | 8,017 | 19,868",
+          "Adjustments to reconcile net income to net cash provided by operating activities:"
+        ]
+      }
+    },
+    {
+      "id": "pep_income",
+      "pdf": "pepsico_10k.pdf",
+      "page_index": 62,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\pep_income.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "income",
+      "note": "PepsiCo Consolidated Statement of Income",
+      "anchors": [
+        "91,854",
+        "91,471",
+        "86,392"
+      ],
+      "expected_currency": "USD",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2024",
+        "2023",
+        "2022"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.0689,
+        "heading_kind": "income",
+        "heading_match": true,
+        "periods": [
+          "FY2024",
+          "FY2023",
+          "FY2022"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "rows_extracted": 21,
+        "numeric_cells": 54,
+        "valid_bboxes": 54,
+        "total_bboxes": 54,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "Net Revenue: ['91,854', '91,471', '86,392']",
+          "Cost of sales: ['41,744', '41,881', '40,576']",
+          "Gross profit: ['50,110', '49,590', '45,816']",
+          "Selling, general and administrative expenses: ['37,190', '36,677', '34,459']",
+          "Gain associated with the Juice Transaction (see Note 13): ['\u2014', '\u2014', '(3,321)']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 15.803,
+        "heading_kind": "income",
+        "heading_match": true,
+        "docling_headings": [
+          "Table of Contents",
+          "Consolidated Statement of Income"
+        ],
+        "periods": [
+          "2024",
+          "2023",
+          "2022"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 55,
+        "merged_header_cells": 0,
+        "row_section_cells": 2,
+        "valid_bboxes": 77,
+        "total_bboxes": 77,
+        "footnote_caption_items": 0,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "2024 | 2023 | 2022",
+          "Net Revenue | $ 91,854 | $ 91,471 | $ 86,392",
+          "Cost of sales | 41,744 | 41,881 | 40,576",
+          "Gross profit | 50,110 | 49,590 | 45,816",
+          "Selling, general and administrative expenses | 37,190 | 36,677 | 34,459"
+        ]
+      }
+    },
+    {
+      "id": "pep_cashflow",
+      "pdf": "pepsico_10k.pdf",
+      "page_index": 64,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\pep_cashflow.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "cash_flow",
+      "note": "PepsiCo Consolidated Statement of Cash Flows ('Capital spending')",
+      "anchors": [
+        "9,626",
+        "9,155",
+        "8,978",
+        "3,160",
+        "(3,321)"
+      ],
+      "expected_currency": "USD",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2024",
+        "2023",
+        "2022"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.0959,
+        "heading_kind": "cash_flow",
+        "heading_match": true,
+        "periods": [
+          "FY2024",
+          "FY2023",
+          "FY2022"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "rows_extracted": 41,
+        "numeric_cells": 102,
+        "valid_bboxes": 102,
+        "total_bboxes": 102,
+        "anchor_hits": 5,
+        "anchor_total": 5,
+        "sample_rows": [
+          "Operating Activities: []",
+          "Net income: ['9,626', '9,155', '8,978']",
+          "Depreciation and amortization: ['3,160', '2,948', '2,763']",
+          "Gain associated with the Juice Transaction: ['\u2014', '\u2014', '(3,321)']",
+          "Impairment and other charges: ['714', '1,230', '3,618']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 24.643,
+        "heading_kind": "cash_flow",
+        "heading_match": true,
+        "docling_headings": [
+          "Table of Contents",
+          "Consolidated Statement of Cash Flows"
+        ],
+        "periods": [
+          "2024",
+          "2023",
+          "2022"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 91,
+        "merged_header_cells": 0,
+        "row_section_cells": 4,
+        "valid_bboxes": 143,
+        "total_bboxes": 143,
+        "footnote_caption_items": 0,
+        "anchor_hits": 5,
+        "anchor_total": 5,
+        "sample_rows": [
+          "2024 | 2023 | 2022",
+          "Operating Activities",
+          "Net income | $ 9,626 | $ 9,155 | $ 8,978",
+          "Depreciation and amortization | 3,160 | 2,948 | 2,763",
+          "Gain associated with the Juice Transaction | - | - | (3,321)"
+        ]
+      }
+    },
+    {
+      "id": "pg_earnings",
+      "pdf": "pg_10k.pdf",
+      "page_index": 37,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\pg_earnings.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "income",
+      "note": "P&G Consolidated Statements of Earnings",
+      "anchors": [
+        "84,039",
+        "82,006",
+        "80,187"
+      ],
+      "expected_currency": "USD",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2024",
+        "2023",
+        "2022"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.1644,
+        "heading_kind": "income",
+        "heading_match": true,
+        "periods": [
+          "FY2024",
+          "FY2023",
+          "FY2022"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "rows_extracted": 30,
+        "numeric_cells": 72,
+        "valid_bboxes": 72,
+        "total_bboxes": 72,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "NET SALES: ['84,039', '82,006', '80,187']",
+          "Cost of products sold: ['40,848', '42,760', '42,157']",
+          "Selling, general and administrative expense: ['23,305', '21,112', '20,217']",
+          "Indefinite-lived intangible asset impairment charge: ['1,341', '\u2014', '\u2014']",
+          "OPERATING INCOME: ['18,545', '18,134', '17,813']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 18.799,
+        "heading_kind": "income",
+        "heading_match": true,
+        "docling_headings": [
+          "36 The Procter & Gamble Company",
+          "Consolidated Statements of Earnings"
+        ],
+        "periods": [
+          "2024",
+          "2023",
+          "2022"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "tables_detected": 2,
+        "numeric_cells": 73,
+        "merged_header_cells": 0,
+        "row_section_cells": 2,
+        "valid_bboxes": 102,
+        "total_bboxes": 102,
+        "footnote_caption_items": 0,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "Amounts in millions except per share amounts; fiscal years ended June 30 | 2024 | 2023 | 2022",
+          "NET SALES | $ 84,039 | $ 82,006 | $ 80,187",
+          "Cost of products sold | 40,848 | 42,760 | 42,157",
+          "Selling, general and administrative expense | 23,305 | 21,112 | 20,217",
+          "Indefinite-lived intangible asset impairment charge | 1,341 | - | -"
+        ]
+      }
+    },
+    {
+      "id": "pg_note10_debt",
+      "pdf": "pg_10k.pdf",
+      "page_index": 62,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\pg_note10_debt.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "note_table",
+      "note": "P&G Note 10 Short-Term and Long-Term Debt / Commercial Paper disclosure",
+      "anchors": [
+        "3,838",
+        "3,951",
+        "3,327",
+        "6,236",
+        "7,191",
+        "10,229"
+      ],
+      "expected_currency": "USD",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2024",
+        "2023"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.092,
+        "heading_kind": null,
+        "heading_match": null,
+        "periods": [
+          "FY2024",
+          "FY2023"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "rows_extracted": 13,
+        "numeric_cells": 18,
+        "valid_bboxes": 18,
+        "total_bboxes": 18,
+        "anchor_hits": 6,
+        "anchor_total": 6,
+        "sample_rows": [
+          "DEBT DUE WITHIN ONE YEAR: []",
+          "Current portion of long-term debt: ['3,838', '3,951']",
+          "Commercial paper: ['3,327', '6,236']",
+          "Other: ['26', '42']",
+          "TOTAL: ['7,191', '10,229']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 24.786,
+        "heading_kind": null,
+        "heading_match": null,
+        "docling_headings": [
+          "The Procter & Gamble Company 61",
+          "NOTE 10 SHORT-TERM AND LONG-TERM DEBT"
+        ],
+        "periods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "tables_detected": 2,
+        "numeric_cells": 76,
+        "merged_header_cells": 0,
+        "row_section_cells": 2,
+        "valid_bboxes": 131,
+        "total_bboxes": 131,
+        "footnote_caption_items": 0,
+        "anchor_hits": 6,
+        "anchor_total": 6,
+        "sample_rows": [
+          "As of June 30 | 2024 | 2023",
+          "DEBT DUE WITHIN ONE YEAR",
+          "Current portion of long-term debt | $ 3,838 | $ 3,951",
+          "Commercial paper | 3,327 | 6,236",
+          "Other | 26 | 42"
+        ]
+      }
+    },
+    {
+      "id": "ul_income",
+      "pdf": "unilever-2024.pdf",
+      "page_index": 140,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\ul_income.pdf",
+      "page_w": 597.6,
+      "page_h": 842.4,
+      "kind": "income",
+      "note": "Unilever IFRS Consolidated income statement, EUR million, thin spaces",
+      "anchors": [
+        "60,761",
+        "59,604",
+        "60,073"
+      ],
+      "expected_currency": "EUR",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2024",
+        "2023",
+        "2022"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.0895,
+        "heading_kind": "income",
+        "heading_match": true,
+        "periods": [
+          "FY2024",
+          "FY2023",
+          "FY2022"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "rows_extracted": 40,
+        "numeric_cells": 78,
+        "valid_bboxes": 78,
+        "total_bboxes": 78,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "Turnover 2: ['60,761', '59,604', '60,073']",
+          "Operating profit 2: ['9,400', '9,758', '10,755']",
+          "of which: (loss)/gain on disposal of group companies (a): ['(406)', '489', '2,335']",
+          "Net finance costs 5: ['(604)', '(486)', '(493)']",
+          "Pensions and similar obligations: ['71', '110', '44']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 25.353,
+        "heading_kind": "income",
+        "heading_match": true,
+        "docling_headings": [
+          "STRATEGIC REPORT",
+          "CORPORATE GOVERNANCE",
+          "FINANCIAL STATEMENTS",
+          "SUSTAINABILITY STATEMENTS"
+        ],
+        "periods": [
+          "2024",
+          "2023",
+          "2022"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "tables_detected": 2,
+        "numeric_cells": 81,
+        "merged_header_cells": 0,
+        "row_section_cells": 3,
+        "valid_bboxes": 124,
+        "total_bboxes": 124,
+        "footnote_caption_items": 0,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "Notes | \u20ac million 2024 | \u20ac million 2023 | \u20ac million 2022",
+          "Turnover | 2 | 60,761 | 59,604 | 60,073",
+          "Operating profit | 2 | 9,400 | 9,758 | 10,755",
+          "of which: (loss)/gain on disposal of group companies (a) | (406) | 489 | 2,335",
+          "Net finance costs | 5 | (604) | (486) | (493)"
+        ]
+      }
+    },
+    {
+      "id": "ul_cashflow",
+      "pdf": "unilever-2024.pdf",
+      "page_index": 143,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\ul_cashflow.pdf",
+      "page_w": 597.6,
+      "page_h": 842.4,
+      "kind": "cash_flow",
+      "note": "Unilever IFRS Consolidated cash flow statement, EUR million",
+      "anchors": [
+        "6,369",
+        "7,140",
+        "8,269",
+        "2,500"
+      ],
+      "expected_currency": "EUR",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2024",
+        "2023",
+        "2022"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.0768,
+        "heading_kind": "cash_flow",
+        "heading_match": true,
+        "periods": [
+          "FY2024",
+          "FY2023",
+          "FY2022"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "rows_extracted": 47,
+        "numeric_cells": 129,
+        "valid_bboxes": 129,
+        "total_bboxes": 129,
+        "anchor_hits": 4,
+        "anchor_total": 4,
+        "sample_rows": [
+          "Net profit: ['6,369', '7,140', '8,269']",
+          "Taxation: ['2,500', '2,199', '2,068']",
+          "Share of net profit of joint ventures/associates and other (income)/loss from: []",
+          "non-current investments: ['(268)', '(209)', '(232)']",
+          "Net monetary loss arising from hyperinflationary economies: ['195', '142', '157']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 33.528,
+        "heading_kind": "cash_flow",
+        "heading_match": true,
+        "docling_headings": [
+          "STRATEGIC REPORT",
+          "CORPORATE GOVERNANCE",
+          "FINANCIAL STATEMENTS",
+          "SUSTAINABILITY STATEMENTS"
+        ],
+        "periods": [
+          "2024",
+          "2023",
+          "2022"
+        ],
+        "currency": "EUR",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 131,
+        "merged_header_cells": 0,
+        "row_section_cells": 0,
+        "valid_bboxes": 179,
+        "total_bboxes": 179,
+        "footnote_caption_items": 0,
+        "anchor_hits": 4,
+        "anchor_total": 4,
+        "sample_rows": [
+          "Notes | \u20ac million 2024 | \u20ac million 2023 | \u20ac million 2022",
+          "Net profit | 6,369 | 7,140 | 8,269",
+          "Taxation | 2,500 | 2,199 | 2,068",
+          "Share of net profit of joint ventures/associates and other (income)/loss from non-current investments | (268) | (209) | (232)",
+          "Net monetary loss arising from hyperinflationary economies | 195 | 142 | 157"
+        ]
+      }
+    },
+    {
+      "id": "ko_income",
+      "pdf": "coca-cola-2024-ars.pdf",
+      "page_index": 63,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\ko_income.pdf",
+      "page_w": 594.0,
+      "page_h": 774.0,
+      "kind": "income",
+      "note": "Coca-Cola Consolidated Statements of Income (baseline already strong)",
+      "anchors": [
+        "47,061",
+        "45,754",
+        "43,004"
+      ],
+      "expected_currency": "USD",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2024",
+        "2023",
+        "2022"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.0758,
+        "heading_kind": "income",
+        "heading_match": true,
+        "periods": [
+          "FY2024",
+          "FY2023",
+          "FY2022"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "rows_extracted": 21,
+        "numeric_cells": 60,
+        "valid_bboxes": 60,
+        "total_bboxes": 60,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "Net Operating Revenues: ['47,061', '45,754', '43,004']",
+          "Cost of goods sold: ['18,324', '18,520', '18,000']",
+          "Gross Profit: ['28,737', '27,234', '25,004']",
+          "Selling, general and administrative expenses: ['14,582', '13,972', '12,880']",
+          "Other operating charges: ['4,163', '1,951', '1,215']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 14.598,
+        "heading_kind": "income",
+        "heading_match": true,
+        "docling_headings": [
+          "THE COCA-COLA COMPANY AND SUBSIDIARIES CONSOLIDATED STATEMENTS OF INCOME"
+        ],
+        "periods": [
+          "2024",
+          "2023",
+          "2022"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 63,
+        "merged_header_cells": 0,
+        "row_section_cells": 0,
+        "valid_bboxes": 84,
+        "total_bboxes": 84,
+        "footnote_caption_items": 0,
+        "anchor_hits": 3,
+        "anchor_total": 3,
+        "sample_rows": [
+          "Year Ended December 31, | 2024 | 2023 | 2022",
+          "Net Operating Revenues | $ 47,061 | $ 45,754 | $ 43,004",
+          "Cost of goods sold | 18,324 | 18,520 | 18,000",
+          "Gross Profit | 28,737 | 27,234 | 25,004",
+          "Selling, general and administrative expenses | 14,582 | 13,972 | 12,880"
+        ]
+      }
+    },
+    {
+      "id": "cat_balance",
+      "pdf": "caterpillar-2024-10k.pdf",
+      "page_index": 61,
+      "slice_path": "C:\\Users\\aruch\\AppData\\Local\\Temp\\finproof_p22i_slices_1fpcvbs7\\cat_balance.pdf",
+      "page_w": 612.0,
+      "page_h": 792.0,
+      "kind": "balance",
+      "note": "Caterpillar Consolidated Financial Position (hierarchical balance sheet)",
+      "anchors": [
+        "6,889",
+        "6,978",
+        "9,282",
+        "9,310",
+        "9,565",
+        "9,510"
+      ],
+      "expected_currency": "USD",
+      "expected_scale": "millions",
+      "expected_periods": [
+        "2024",
+        "2023"
+      ],
+      "pymupdf": {
+        "elapsed_s": 0.0825,
+        "heading_kind": "balance",
+        "heading_match": true,
+        "periods": [
+          "FY2024",
+          "FY2023"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "rows_extracted": 48,
+        "numeric_cells": 72,
+        "valid_bboxes": 72,
+        "total_bboxes": 72,
+        "anchor_hits": 6,
+        "anchor_total": 6,
+        "sample_rows": [
+          "Assets: []",
+          "Current assets:: []",
+          "Cash and cash equivalents: ['6,889', '6,978']",
+          "Receivables \u2013 trade and other: ['9,282', '9,310']",
+          "Receivables \u2013 finance: ['9,565', '9,510']"
+        ]
+      },
+      "docling": {
+        "elapsed_s": 25.972,
+        "heading_kind": "balance",
+        "heading_match": true,
+        "docling_headings": [
+          "Table of Contents"
+        ],
+        "periods": [
+          "2024",
+          "2023"
+        ],
+        "currency": "USD",
+        "scale": "millions",
+        "tables_detected": 1,
+        "numeric_cells": 74,
+        "merged_header_cells": 0,
+        "row_section_cells": 9,
+        "valid_bboxes": 123,
+        "total_bboxes": 123,
+        "footnote_caption_items": 0,
+        "anchor_hits": 6,
+        "anchor_total": 6,
+        "sample_rows": [
+          "STATEMENT 3 Consolidated Financial Position at December 31, in millions) | Caterpillar Inc.",
+          "(Dollars | 2024 | 2023",
+          "Assets",
+          "Current assets:",
+          "Cash and cash equivalents | $ 6,889 | $ 6,978"
+        ]
+      }
+    }
+  ]
+}

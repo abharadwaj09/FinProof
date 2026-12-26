@@ -1,0 +1,23 @@
+{
+  "dataset_name": "phase22j_fresh_frozen_challenge",
+  "authored_at": "2026-12-26",
+  "author": "developer-authored from official 2026 SEC EDGAR ARS PDFs (untouched before first execution)",
+  "filings": {
+    "jnj": {
+      "company": "Johnson & Johnson",
+      "filename": "jnj_ars.pdf",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/200406/000130817926000046/jnj014992-ars.pdf",
+      "sha256": "4e1c3edbf829e5ea330229e9c50054d863374b03bf5af291daa729e7c6780844",
+      "basis": "US GAAP",
+      "currency": "USD"
+    },
+    "visa": {
+      "company": "Visa Inc.",
+      "filename": "visa_ars.pdf",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1403161/000130817926000455/v015762-ars.pdf",
+      "sha256": "99ce11900c560e97958791b2e55057f4fe910bfd91ac055a7f29ee35639f2cef",
+      "basis": "US GAAP",
+      "currency": "USD"
+    }
+  }
+}

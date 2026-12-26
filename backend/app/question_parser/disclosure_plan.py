@@ -7,7 +7,13 @@ from dataclasses import dataclass
 
 from app.metrics import normalize
 from app.models import DisclosureItem, Fact
-from app.narrative import requests_narrative, split_quantitative_and_narrative
+from app.narrative import (
+    is_explicit_narrative_request,
+    legal_advice_refusal,
+    requests_narrative,
+    requests_numerical_value,
+    split_quantitative_and_narrative,
+)
 from app.question_parser.multihop import ordered_comparison_periods
 from app.question_parser.rules import YEAR
 from app.question_parser.scope import scope_problem
@@ -263,6 +269,9 @@ def plan_disclosure(
     if not is_disclosure_question(question):
         return DisclosurePlan(mode="none")
 
+    if legal_ref := legal_advice_refusal(question):
+        return DisclosurePlan(mode="refusal", clarification=legal_ref)
+
     problem = scope_problem(question, company)
     # Note: scope_problem is bypassed ONLY for structured footnote concepts & narrative wording;
     # company mismatch ("Tesla", "Alphabet", "Samsung") or non-ASCII / prompt-injection ALWAYS applies!
@@ -355,7 +364,14 @@ def plan_disclosure(
                 clarification="Specify one financial metric and fiscal period to inspect originally reported vs restated figures.",
             )
 
-    if requests_narrative(question) and quant_q is None:
+    if (
+        requests_narrative(question)
+        and quant_q is None
+        and (
+            is_explicit_narrative_request(question)
+            or not requests_numerical_value(question, facts, disclosure_items)
+        )
+    ):
         return DisclosurePlan(mode="narrative_only")
 
     tbl_items = [
@@ -597,6 +613,82 @@ def plan_disclosure(
             definition_note=f"Footnote {fn_item.note_title or 'schedule'} component divided by {denom_label} ({p})",
         )
 
+    # 3b. General statement + footnote component share (e.g. "What percentage of <denom> in FY2024 was <num> per Note 11?")
+    if (
+        not matched_metrics
+        and note_req
+        and len(periods) == 1
+        and re.search(r"\bwhat\s+percent(?:age)?\s+of\b", norm)
+    ):
+        p = periods[0]
+        if m_pct := re.search(
+            r"\bwhat\s+percent(?:age)?\s+of\s+(.+?)\s+(?:in\s+(?:fy\s*)?20\d\d\s+)?(?:was|were)\s+(.+?)(?:\s+per\s+note\b|\s+according\s+to\b|\?|$)",
+            norm,
+        ):
+            comp_toks = {t for t in normalize(company).split() if len(t) >= 2}
+            denom_q_toks = {
+                t
+                for t in m_pct.group(1).split()
+                if len(t) >= 3
+                and t not in comp_toks
+                and t not in {"the", "and", "for", "with"}
+            }
+            num_q_toks = {
+                t
+                for t in m_pct.group(2).split()
+                if len(t) >= 3
+                and t not in comp_toks
+                and t not in {"the", "and", "for", "with"}
+            }
+            if denom_q_toks and num_q_toks:
+                num_cands = [
+                    it
+                    for it in tbl_items
+                    if it.note_number == note_req
+                    and it.period == p
+                    and it.numeric_value is not None
+                    and it.row_label
+                    and denom_q_toks != num_q_toks
+                    and len(num_q_toks & set(normalize(it.row_label).split()))
+                    >= min(2, len(num_q_toks))
+                ]
+                denom_cands = []
+                for f in facts:
+                    if f.period != p:
+                        continue
+                    f_toks = {
+                        t
+                        for t in normalize(f.metric_raw).split()
+                        if len(t) >= 3 and t not in {"the", "and", "for", "with"}
+                    }
+                    if (
+                        len(denom_q_toks & f_toks) >= min(2, len(denom_q_toks))
+                        and len(f_toks - denom_q_toks) <= 1
+                    ):
+                        denom_cands.append(f)
+                num_uniq = {
+                    (it.numeric_value, it.currency, it.scale) for it in num_cands
+                }
+                denom_uniq = {(f.value, f.currency, f.scale) for f in denom_cands}
+                if len(num_uniq) == 1 and len(denom_uniq) == 1:
+                    fn_item = num_cands[0]
+                    denom_obj = denom_cands[0]
+                    if not _compatibility_error([fn_item, denom_obj], company):
+                        return DisclosurePlan(
+                            mode="numeric",
+                            family="statement_plus_footnote",
+                            ids=(fn_item.disclosure_id, denom_obj.fact_id),
+                            formula=f"margin({fn_item.disclosure_id},{denom_obj.fact_id})",
+                            operation="multi_hop",
+                            metrics=(
+                                fn_item.metric_key or "footnote_item",
+                                denom_obj.metric_normalized or "statement_item",
+                            ),
+                            periods=(p,),
+                            label=f"{fn_item.row_label} as a percentage of {denom_obj.metric_raw} ({p})",
+                            definition_note=f"Footnote {fn_item.note_title or f'Note {note_req}'} divided by {denom_obj.metric_raw} ({p})",
+                        )
+
     # 4. Two-period comparison / difference for a single footnote metric (e.g. finished goods FY2025 vs FY2026)
     if (
         len(matched_metrics) == 1
@@ -695,11 +787,17 @@ def plan_disclosure(
         )
 
     # 7. General verified note-table lookup when a specific note and fiscal period are requested
+    q_lookup = (
+        quant_q if (quant_q is not None and requests_narrative(question)) else question
+    )
+    norm_lookup = normalize(q_lookup)
     if (
         not matched_metrics
         and note_req
         and len(periods) == 1
-        and not re.search(r"\b(?:and\s+(?:where|how|why)|explain)\b", norm)
+        and not re.search(
+            r"\b(?:what\s+percent(?:age)?\s+of|ratio|margin)\b", norm_lookup
+        )
     ):
         p = periods[0]
         stop_toks = {
@@ -726,8 +824,6 @@ def plan_disclosure(
             "how",
             "much",
             "many",
-            "total",
-            "end",
             "december",
             "fy",
             note_req.lower(),
@@ -736,7 +832,7 @@ def plan_disclosure(
         }
         q_toks = {
             t
-            for t in normalize(question).split()
+            for t in norm_lookup.split()
             if len(t) >= 3 and t not in stop_toks and not t.isdigit()
         }
         candidates = [

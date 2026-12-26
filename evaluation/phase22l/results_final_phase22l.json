@@ -1,0 +1,424 @@
+{
+  "label": "phase22l",
+  "provenance": {
+    "git_commit": "dd069e8c28c6075c67b90ae1cde9993c7d9d925a",
+    "working_tree_clean": false,
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "script_path": "run_final_challenge.py",
+    "script_sha256": "8cc0a9086a63637a37d5258a256a3c93d40f7ffae4655194f4c76129dc28db8a",
+    "dataset_hashes": {
+      "frozen_challenge.json": "f7a419cc760f112b5b7332c7413f219f67490e12590559cd3494f2df02ee92de",
+      "questions.jsonl": "00f6921f05965fde0004db7897853eb76ae7ce864104b90ae12343c5b698b43c"
+    },
+    "document_hashes": {
+      "pfe": "183bb45af848b289159b3635032aa2bf363919249b042fdabbc36ec3e12a6472",
+      "xom": "e413fc9ff30f69426bfb0bf8c0b911d3c90c520063a4e8a798628b998ef38334"
+    },
+    "effective_config": {
+      "LLM_PROVIDER": "none",
+      "ENABLE_DENSE_RETRIEVAL": "false",
+      "ENABLE_RERANKER": "false",
+      "PYTHON_DOTENV_DISABLED": "1"
+    }
+  },
+  "ingest": {
+    "pfe": {
+      "document_id": "8efcf739-9a99-4b9a-8dfe-0032388e8a2e",
+      "ingest_s": 41.94
+    },
+    "xom": {
+      "document_id": "e51b9bef-f761-4f26-bf89-048359ebbeae",
+      "ingest_s": 28.28
+    }
+  },
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 15,
+      "total": 16
+    },
+    "unfamiliar_raw_label_accuracy": {
+      "hits": 4,
+      "total": 5
+    },
+    "adaptive_multihop_accuracy": {
+      "hits": 2,
+      "total": 2
+    },
+    "refusal_accuracy": {
+      "hits": 4,
+      "total": 4
+    },
+    "overall_success": {
+      "hits": 19,
+      "total": 20
+    },
+    "incorrectly_verified": {
+      "hits": 0,
+      "total": 20
+    },
+    "citation_precision": {
+      "hits": 18,
+      "total": 18
+    },
+    "latency_ms": {
+      "mean": 516.8,
+      "p50": 483.1,
+      "p95": 782.3
+    }
+  },
+  "rows": [
+    {
+      "id": "p22l-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "62579000000",
+      "actual_value": "62579000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        58
+      ],
+      "answer": "Revenue for FY2025 was USD 62,579 million.",
+      "latency_ms": 619.8
+    },
+    {
+      "id": "p22l-02",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "10437000000",
+      "actual_value": "10437000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        58
+      ],
+      "answer": "Research and development for FY2025 was USD 10,437 million.",
+      "latency_ms": 530.2
+    },
+    {
+      "id": "p22l-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "208160000000",
+      "actual_value": "208160000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        60
+      ],
+      "answer": "Total assets for FY2025 were USD 208,160 million.",
+      "latency_ms": 763.3
+    },
+    {
+      "id": "p22l-04",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "28844000000",
+      "actual_value": "28844000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        79
+      ],
+      "answer": "Net income for FY2025 was USD 28,844 million.",
+      "latency_ms": 397.9
+    },
+    {
+      "id": "p22l-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "448980000000",
+      "actual_value": "448980000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        81
+      ],
+      "answer": "Total assets for FY2025 were USD 448,980 million.",
+      "latency_ms": 471.8
+    },
+    {
+      "id": "p22l-06",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "51970000000",
+      "actual_value": "51970000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        82
+      ],
+      "answer": "Operating cash flow for FY2025 was USD 51,970 million.",
+      "latency_ms": 649.0
+    },
+    {
+      "id": "p22l-07",
+      "category": "implicit_company",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "62579000000",
+      "actual_value": "62579000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        58
+      ],
+      "answer": "Revenue for FY2025 was USD 62,579 million.",
+      "latency_ms": 483.1
+    },
+    {
+      "id": "p22l-08",
+      "category": "implicit_company",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "51970000000",
+      "actual_value": "51970000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        82
+      ],
+      "answer": "Operating cash flow for FY2025 was USD 51,970 million.",
+      "latency_ms": 418.9
+    },
+    {
+      "id": "p22l-09",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "9266000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018alliance\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 541.8
+    },
+    {
+      "id": "p22l-10",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "51663000000",
+      "actual_value": "51663000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        58
+      ],
+      "answer": "Product revenue for FY2025 was USD 51,663 million.",
+      "latency_ms": 700.6
+    },
+    {
+      "id": "p22l-11",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "184248000000",
+      "actual_value": "184248000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        79
+      ],
+      "answer": "Crude oil and product purchases for FY2025 was USD 184,248 million.",
+      "latency_ms": 419.1
+    },
+    {
+      "id": "p22l-12",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1007000000",
+      "actual_value": "1007000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        79
+      ],
+      "answer": "Exploration expenses, including dry holes for FY2025 was USD 1,007 million.",
+      "latency_ms": 395.2
+    },
+    {
+      "id": "p22l-13",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "42424000000",
+      "actual_value": "42424000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        79
+      ],
+      "answer": "Production and manufacturing expenses for FY2025 were USD 42,424 million.",
+      "latency_ms": 568.3
+    },
+    {
+      "id": "p22l-14",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1.1599",
+      "actual_value": "1.159906986805104910231451438459875",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        60,
+        60
+      ],
+      "answer": "The calculated result for current assets, current liabilities (FY2025) was 1.16. total current assets \u00f7 total current liabilities.",
+      "latency_ms": 540.8
+    },
+    {
+      "id": "p22l-15",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1.1528",
+      "actual_value": "1.152799668187474077146412277063459",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        81,
+        81
+      ],
+      "answer": "The calculated result for current assets, current liabilities (FY2025) was 1.15. total current assets \u00f7 total current liabilities.",
+      "latency_ms": 462.9
+    },
+    {
+      "id": "p22l-16",
+      "category": "growth_yoy",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "-1.6471",
+      "actual_value": "-1.647099501783833906989171263771669",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        58,
+        58
+      ],
+      "answer": "Revenue growth for FY2025 compared with FY2024 was -1.65% (percentage).",
+      "latency_ms": 782.3
+    },
+    {
+      "id": "p22l-17",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018adjusted non gaap\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 415.8
+    },
+    {
+      "id": "p22l-18",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "The filing reports USD. Currency conversion is unavailable.",
+      "latency_ms": 340.2
+    },
+    {
+      "id": "p22l-19",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot provide legal advice, settlement recommendations, or predictions of litigation outcomes. Ask about disclosed legal proceedings or reported risks.",
+      "latency_ms": 473.4
+    },
+    {
+      "id": "p22l-20",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018moderna\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 362.2
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "default_sparse": {
+    "enable_dense_retrieval": false,
+    "exit_code": 0,
+    "peak_rss_mb": 179.06,
+    "elapsed_s": 47.66,
+    "stderr_tail": ""
+  },
+  "optional_dense_bge_small": {
+    "enable_dense_retrieval": true,
+    "exit_code": 0,
+    "peak_rss_mb": 179.56,
+    "elapsed_s": 47.95,
+    "stderr_tail": ""
+  }
+}

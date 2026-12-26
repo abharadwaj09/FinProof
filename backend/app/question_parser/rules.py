@@ -144,7 +144,7 @@ class RuleParser:
             ("cagr", "cagr|compound annual growth(?: rate)?"),
             (
                 "percent_change",
-                "growth|grew|yoy growth|percent(?:age)? (?:change|increase|decrease)|(?:increase|decrease) in percent",
+                "growth|grew|grow|yoy growth|percent(?:age)? (?:change|increase|decrease|growth|grow)|(?:increase|decrease) in percent",
             ),
             (
                 "difference",
@@ -243,7 +243,7 @@ class RuleParser:
                 elif not metrics:
                     if (
                         re.search(
-                            r"\b(?:free cash flow|fcf|working capital|net debt|net term debt|debt[- ]to[- ]equity|quick ratio|acid[- ]test ratio)\b",
+                            r"\b(?:free cash flow|fcf|working capital|net debt|net term debt|debt[- ]to[- ]equity|current ratio|quick ratio|acid[- ]test ratio)\b",
                             text,
                         )
                         and not periods
