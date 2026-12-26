@@ -1,5 +1,8 @@
 # FinProof AI
 
+<img width="1919" height="864" alt="image" src="https://github.com/user-attachments/assets/d7a79b53-1113-4ed4-ac54-1830a05dda0e" />
+
+
 FinProof answers questions about annual reports, computes results from extracted
 figures and links each figure to its place in the PDF.
 
