@@ -8,8 +8,9 @@
 - **Stable fallback branch:** `phase22-accuracy-sprint` @ `0ca2e80` (PR #25)
 - **Production frontend (live, unchanged):** https://finproof-one.vercel.app
 - **Production backend (live, unchanged):** https://finproof.onrender.com
+- **Parallel Azure backend (live, verified Phase 22O):** https://finproof-backend.greenpebble-206bceae.uaenorth.azurecontainerapps.io (`uaenorth`, `1.0 vCPU / 2 GiB`, scale-to-zero, `adminUserEnabled: false`, read-only ACR token, no saved logs, `identity: null`)
 - **Production Alembic revision:** `e2f3a4b5c6d7` (zero new migrations; 2 existing docs / 421 facts preserved)
-- **Parallel Azure config (prepared, not provisioned):** `deploy/azure/main.bicep` (1 vCPU / 2 GiB, scale-to-zero)
+- **Azure deployment files:** `deploy/azure/main.bicep`, `deploy/azure/patch-supabase-secrets.ps1`, `deploy/azure/README.md`
 
 ## Architecture Summary
 1. **PDF Ingestion & Provenance:** PyMuPDF (`~91 MB` standalone RSS, `0.10 s/page` warm; `~179 MB` full-stack FastAPI RSS on 138p filing) extracts text, tables, multi-row/hierarchical headers, page footer scales, footnotes, and exact PDF bounding boxes. Docling (`928 MB` RSS, `24.81 s/page` CPU) and the low-recall classifier (`0.211` recall) are excluded from production.
@@ -65,6 +66,14 @@ cd frontend && npm test && npm run lint && npm run type-check && npm run build
 | Phase 22E (NIKE) | Sanity replay (22L) | replay log | 7/7 | 3/3 | 10/10 | 0/10 | 13/13 |
 | Phase 19B (KO + CAT + NVS) | Dev replay (22L) | replay log | 29/29 | 5/5 | 34/34 | 0/34 | 54/54 |
 | **FinQA (Separate public benchmark)** | Frozen test split | preserved repo artifacts | **159/1,127** | — | — | — | — |
+
+## Live Azure + Supabase Acceptance Results (Phase 22O)
+- **Target:** `https://finproof-backend.greenpebble-206bceae.uaenorth.azurecontainerapps.io` (disposable session `phase22o-acceptance-20261226`, cleaned up via `DELETE` `204` -> `404`)
+- `/health`: `200 OK` (`12.18s` cold start, `368.3 ms` warm) · `/health/ready` (Supabase PostgreSQL): `200 OK` (`203.4 ms`)
+- CORS (`https://finproof-one.vercel.app`): `200 OK` exact origin · Spoofed `acct_` session guard: `401` · HTTP->HTTPS redirect: `301`
+- Private Supabase PDF upload (`apple-10k.pdf`, 123p): `202` (`2.48s`) -> `ready` in **`6.42s`** · Owner PDF download: `200` (`1,134,245 bytes`) · Other session PDF/status: **`404`**
+- Live Q&A (**9/9 PASS**): direct revenue (`USD 478,834 million`), total assets (`USD 404,548 million`), OCF (`USD 145,097 million`), unfamiliar raw label (`Vendor non trade receivables`: `USD 39,896 million`), operating margin (`33.01%`), YoY revenue growth (`15.06%`), wrong-company refusal (`Moderna`), currency FX refusal (`EUR`), legal-advice refusal — all citations with bounding boxes, `<1.5s` latency
+- Render fallback (`https://finproof.onrender.com/health`): `200 OK`
 
 ## Known Limitations
 - **Pre-existing Playwright E2E selector drift (31/45 failing, vs 32/45 on `main` @ `b238f61` and PR #25 @ `0ca2e80`):** All remaining failures in CI runs `51910960313` and `51910960351` are stale UI copy/selectors predating Phase 22L (zero new regressions; Phase 22K fixed `e2e/filing.spec.ts`, improving `13 passed -> 14 passed`). `backend-and-eval`, `windows-compatibility`, `frontend`, `PDF locations`, `ruff`, `pytest`, and `next build` all passed on `c9d89fe`.

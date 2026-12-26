@@ -59,6 +59,14 @@
   position: sticky;
   left: 0;
 }
+.lab .phase22Section th:first-child {
+  position: static;
+}
+.lab .phase22Intro {
+  margin-block: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
 .lab details {
   border-top: 1px solid var(--hairline);
   padding: 1rem 0;
