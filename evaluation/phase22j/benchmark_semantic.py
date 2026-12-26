@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -24,7 +23,7 @@ ROOT = Path(r"D:\FinProof\FinProof-phase22j")
 OUT_PATH = ROOT / "evaluation" / "phase22j" / "results_semantic_ablation.json"
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.hybrid_retrieval import FastEmbedProvider, tokenize_financial  # noqa: E402
+from app.hybrid_retrieval import FastEmbedProvider, tokenize_financial
 
 CONCEPTS: dict[str, str] = {
     "revenue": "income statement consolidated total revenue net sales turnover from operations",
@@ -123,7 +122,11 @@ TEST_DATA: list[tuple[str, str, str]] = [
     ("income", "Direct costs of revenue", "cost_of_revenue"),
     ("income", "Profit before operating expenses (gross profit)", "gross_profit"),
     ("income", "Consolidated operating profit", "operating_income"),
-    ("income", "Earnings from continuing operations before interest and tax", "operating_income"),
+    (
+        "income",
+        "Earnings from continuing operations before interest and tax",
+        "operating_income",
+    ),
     ("income", "Profit attributable to equity holders of the parent", "net_income"),
     ("income", "Net income attributable to common stockholders", "net_income"),
     ("income", "Research, development and engineering", "rd_expense"),
@@ -157,17 +160,41 @@ def _hard_negative_guard(stmt: str, label: str, pred: str) -> str:
     low = label.lower()
     if pred == "unknown":
         return pred
-    if any(w in low for w in ("adjusted", "non-gaap", "core ", "underlying", "pro forma", "ebitda")):
+    if any(
+        w in low
+        for w in ("adjusted", "non-gaap", "core ", "underlying", "pro forma", "ebitda")
+    ):
         return "unknown"
-    if any(w in low for w in ("segment", "division", "region", "north america", "emea", "asia pacific")):
+    if any(
+        w in low
+        for w in (
+            "segment",
+            "division",
+            "region",
+            "north america",
+            "emea",
+            "asia pacific",
+        )
+    ):
         return "unknown"
     if pred == "revenue" and "gross " in low and "before" in low:
         return "unknown"
-    if pred == "operating_cash_flow" and ("before interest" in low or "prior to" in low or "generated from operations" in low):
+    if pred == "operating_cash_flow" and (
+        "before interest" in low
+        or "prior to" in low
+        or "generated from operations" in low
+    ):
         return "unknown"
-    if pred == "capex" and (stmt != "cash_flow" or "non-cash" in low or "rollforward" in low or "finance lease" in low):
+    if pred == "capex" and (
+        stmt != "cash_flow"
+        or "non-cash" in low
+        or "rollforward" in low
+        or "finance lease" in low
+    ):
         return "unknown"
-    if pred == "trade_receivables" and any(w in low for w in ("other receivables", "prepayments", "lease receivables")):
+    if pred == "trade_receivables" and any(
+        w in low for w in ("other receivables", "prepayments", "lease receivables")
+    ):
         return "unknown"
     return pred
 
@@ -215,7 +242,14 @@ def _eval_preds(preds: list[str], golds: list[str]) -> dict[str, Any]:
     }
 
 
-def _train_logreg_numpy(X: np.ndarray, y: np.ndarray, num_classes: int, lr: float = 1.0, reg: float = 0.01, steps: int = 500):
+def _train_logreg_numpy(
+    X: np.ndarray,
+    y: np.ndarray,
+    num_classes: int,
+    lr: float = 1.0,
+    reg: float = 0.01,
+    steps: int = 500,
+):
     n, d = X.shape
     W = np.zeros((d, num_classes), dtype=np.float64)
     b = np.zeros(num_classes, dtype=np.float64)
@@ -237,11 +271,14 @@ def _get_peak_rss_mb() -> float:
 
         proc = psutil.Process(os.getpid())
         return round(
-            (proc.memory_info().rss + sum(c.memory_info().rss for c in proc.children(recursive=True)))
+            (
+                proc.memory_info().rss
+                + sum(c.memory_info().rss for c in proc.children(recursive=True))
+            )
             / (1024 * 1024),
             2,
         )
-    except Exception:
+    except (ImportError, OSError):
         return 0.0
 
 
@@ -258,7 +295,10 @@ def main() -> int:
     provider = FastEmbedProvider("BAAI/bge-small-en-v1.5")
     avail = provider.available
     load_s = round(time.perf_counter() - t0, 2)
-    print(f"FastEmbed available={avail} load_s={load_s} rss_mb={_get_peak_rss_mb()}", flush=True)
+    print(
+        f"FastEmbed available={avail} load_s={load_s} rss_mb={_get_peak_rss_mb()}",
+        flush=True,
+    )
 
     golds = [g for _, _, g in TEST_DATA]
     lex_preds = [_lexical_predict(s, l, apply_guard=False) for s, l, _ in TEST_DATA]
@@ -279,7 +319,9 @@ def main() -> int:
 
     if avail:
         t_inf = time.perf_counter()
-        concept_vecs = np.array(provider.embed_documents(list(CONCEPTS.values())), dtype=np.float64)
+        concept_vecs = np.array(
+            provider.embed_documents(list(CONCEPTS.values())), dtype=np.float64
+        )
         concept_names = list(CONCEPTS.keys())
         test_texts = [f"{s} statement | {l}" for s, l, _ in TEST_DATA]
         test_vecs = np.array(provider.embed_documents(test_texts), dtype=np.float64)
@@ -301,16 +343,24 @@ def main() -> int:
                 lex = len(ltoks & dtoks) / max(1, len(ltoks))
                 comb_scores.append(0.70 * float(sims[idx]) + 0.30 * lex)
             cb_idx = int(np.argmax(comb_scores))
-            cb_pred = concept_names[cb_idx] if comb_scores[cb_idx] >= 0.60 else "unknown"
+            cb_pred = (
+                concept_names[cb_idx] if comb_scores[cb_idx] >= 0.60 else "unknown"
+            )
             combined_preds.append(_hard_negative_guard(s, l, cb_pred))
 
         # Lightweight pure-numpy multinomial logistic regression classifier
         train_texts = [f"{s} statement | {l}" for s, l, _ in TRAIN_DATA]
         train_vecs = np.array(provider.embed_documents(train_texts), dtype=np.float64)
-        X_train = np.hstack([train_vecs, np.array([_stmt_onehot(s) for s, _, _ in TRAIN_DATA])])
+        X_train = np.hstack(
+            [train_vecs, np.array([_stmt_onehot(s) for s, _, _ in TRAIN_DATA])]
+        )
         y_train = np.array([CLASSES.index(g) for _, _, g in TRAIN_DATA])
-        X_test = np.hstack([test_vecs, np.array([_stmt_onehot(s) for s, _, _ in TEST_DATA])])
-        W, b = _train_logreg_numpy(X_train, y_train, len(CLASSES), lr=1.5, reg=0.005, steps=800)
+        X_test = np.hstack(
+            [test_vecs, np.array([_stmt_onehot(s) for s, _, _ in TEST_DATA])]
+        )
+        W, b = _train_logreg_numpy(
+            X_train, y_train, len(CLASSES), lr=1.5, reg=0.005, steps=800
+        )
         logits = X_test @ W + b
         logits -= logits.max(axis=1, keepdims=True)
         probs = np.exp(logits)
@@ -324,7 +374,9 @@ def main() -> int:
         results["inference_ms_total"] = inf_ms
         results["peak_rss_mb"] = _get_peak_rss_mb()
         results["methods"]["dense_semantic_only"] = _eval_preds(dense_preds, golds)
-        results["methods"]["combined_lexical_dense_guarded"] = _eval_preds(combined_preds, golds)
+        results["methods"]["combined_lexical_dense_guarded"] = _eval_preds(
+            combined_preds, golds
+        )
         results["methods"]["logreg_classifier_guarded"] = _eval_preds(clf_preds, golds)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)

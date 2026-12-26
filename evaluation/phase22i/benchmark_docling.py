@@ -21,7 +21,9 @@ ROOT = Path(r"D:\FinProof\FinProof-phase22i")
 BASE_PATH = ROOT / "evaluation" / "phase22i" / "results_pymupdf_baseline.json"
 OUT_PATH = ROOT / "evaluation" / "phase22i" / "results_docling_vs_pymupdf.json"
 
-_NUM_RE = re.compile(r"^\(?[$€£]?\s*\d{1,3}(?:,\d{3})*(?:\.\d+)?\)?$|^\(?\d+(?:\.\d+)?\)?$")
+_NUM_RE = re.compile(
+    r"^\(?[$€£]?\s*\d{1,3}(?:,\d{3})*(?:\.\d+)?\)?$|^\(?\d+(?:\.\d+)?\)?$"
+)
 _HEADING_PATTERNS: list[tuple[str, str]] = [
     ("cash_flow", "statementsofcashflows"),
     ("cash_flow", "statementofcashflows"),
@@ -67,8 +69,7 @@ class RSSMonitor:
     def _run(self) -> None:
         while not self._stop.is_set():
             cur = self._current_rss_mb()
-            if cur > self.peak_rss_mb:
-                self.peak_rss_mb = cur
+            self.peak_rss_mb = max(self.peak_rss_mb, cur)
             time.sleep(self._interval)
 
     def start(self) -> None:
@@ -143,7 +144,9 @@ def _run_docling_page(converter: Any, spec: dict[str, Any]) -> dict[str, Any]:
             r0 = getattr(cell, "start_row_offset_idx", 0)
             rspan = getattr(cell, "row_span", 1) or 1
             cspan = getattr(cell, "col_span", 1) or 1
-            if (getattr(cell, "column_header", False) or r0 <= 1) and (rspan > 1 or cspan > 1):
+            if (getattr(cell, "column_header", False) or r0 <= 1) and (
+                rspan > 1 or cspan > 1
+            ):
                 merged_header_cells += 1
             if getattr(cell, "row_section", False):
                 row_section_cells += 1
@@ -173,7 +176,9 @@ def _run_docling_page(converter: Any, spec: dict[str, Any]) -> dict[str, Any]:
 
     texts = list(getattr(doc, "texts", []) or [])
     footnote_items = [
-        t for t in texts if str(getattr(t, "label", "")).lower() in ("footnote", "caption")
+        t
+        for t in texts
+        if str(getattr(t, "label", "")).lower() in ("footnote", "caption")
     ]
     heading_items = [
         getattr(t, "text", "")
@@ -190,7 +195,9 @@ def _run_docling_page(converter: Any, spec: dict[str, Any]) -> dict[str, Any]:
     return {
         "elapsed_s": round(elapsed, 3),
         "heading_kind": detected_kind,
-        "heading_match": (detected_kind == spec["kind"]) if spec["kind"] != "note_table" else None,
+        "heading_match": (detected_kind == spec["kind"])
+        if spec["kind"] != "note_table"
+        else None,
         "docling_headings": heading_items[:4],
         "periods": table_periods[:4],
         "currency": curr,
@@ -288,7 +295,9 @@ def main() -> int:
     OUT_PATH.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print("SAVED:", OUT_PATH)
     print("SUMMARY:", json.dumps(out["summary"], indent=2))
-    print(f"PEAK RSS: PyMuPDF={base['pymupdf_peak_rss_mb']} MB | Docling={peak_rss_mb} MB")
+    print(
+        f"PEAK RSS: PyMuPDF={base['pymupdf_peak_rss_mb']} MB | Docling={peak_rss_mb} MB"
+    )
     return 0
 
 

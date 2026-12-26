@@ -180,9 +180,56 @@ def is_explicit_narrative_request(question: str) -> bool:
     return bool(_EXPLICIT_NARRATIVE_RE.search(question))
 
 
-def requests_numerical_value(question: str) -> bool:
+def matches_extracted_numeric_label(
+    question: str, facts: list | None = None, disclosure_items: list | None = None
+) -> bool:
+    """Return True when the question matches an actual numeric row label in the filing.
+
+    Prevents non-explicit-narrative questions like 'What was accrued litigation in FY2025?'
+    from being routed to narrative-only legal prose when a grounded numeric cell exists.
+    """
+    if not facts and not disclosure_items:
+        return False
+    q_toks = {t for t in tokenize(question) if len(t) >= 3 and not t.isdigit()}
+    if len(q_toks) < 2:
+        return False
+    years = {
+        f"FY{y}" for y in re.findall(r"\b(?:fy\s*)?(20\d\d)\b", question, re.IGNORECASE)
+    }
+    for f in facts or ():
+        if years and getattr(f, "period", None) not in years:
+            continue
+        if getattr(f, "value", None) is None or not getattr(f, "metric_raw", None):
+            continue
+        lbl_toks = {
+            t for t in tokenize(f.metric_raw) if len(t) >= 3 and not t.isdigit()
+        }
+        if len(lbl_toks) >= 2 and lbl_toks <= q_toks:
+            return True
+        if len(q_toks & lbl_toks) >= 2:
+            return True
+    for d in disclosure_items or ():
+        if getattr(d, "evidence_type", None) != "note_table_row":
+            continue
+        if years and getattr(d, "period", None) not in years:
+            continue
+        if getattr(d, "numeric_value", None) is None or not getattr(
+            d, "row_label", None
+        ):
+            continue
+        lbl_toks = {t for t in tokenize(d.row_label) if len(t) >= 3 and not t.isdigit()}
+        if len(lbl_toks) >= 2 and lbl_toks <= q_toks:
+            return True
+    return False
+
+
+def requests_numerical_value(
+    question: str, facts: list | None = None, disclosure_items: list | None = None
+) -> bool:
     """Return True when the question requests a quantitative figure or calculation."""
     if _NUMERICAL_REQUEST_RE.search(question):
+        return True
+    if matches_extracted_numeric_label(question, facts, disclosure_items):
         return True
     return bool(
         re.search(

@@ -369,7 +369,7 @@ def plan_disclosure(
         and quant_q is None
         and (
             is_explicit_narrative_request(question)
-            or not requests_numerical_value(question)
+            or not requests_numerical_value(question, facts, disclosure_items)
         )
     ):
         return DisclosurePlan(mode="narrative_only")

@@ -7,7 +7,6 @@ import os
 import re
 import sys
 import tempfile
-import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -20,8 +19,8 @@ OUT_PATH = ROOT / "evaluation" / "phase22i" / "results_pymupdf_baseline.json"
 
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.extraction import aligned_rows, grid_rows, grids, locate, periods  # noqa: E402
-from app.metrics import parse_value  # noqa: E402
+from app.extraction import aligned_rows, grid_rows, grids, locate, periods
+from app.metrics import parse_value
 
 BENCHMARK_PAGES: list[dict[str, Any]] = [
     {
@@ -158,7 +157,9 @@ BENCHMARK_PAGES: list[dict[str, Any]] = [
     },
 ]
 
-_NUM_RE = re.compile(r"^\(?[$€£]?\s*\d{1,3}(?:,\d{3})*(?:\.\d+)?\)?$|^\(?\d+(?:\.\d+)?\)?$")
+_NUM_RE = re.compile(
+    r"^\(?[$€£]?\s*\d{1,3}(?:,\d{3})*(?:\.\d+)?\)?$|^\(?\d+(?:\.\d+)?\)?$"
+)
 
 
 def _norm_num(text: str) -> str:
@@ -292,7 +293,9 @@ def main() -> int:
             "pymupdf": {
                 "elapsed_s": round(elapsed, 4),
                 "heading_kind": detected_kind,
-                "heading_match": (detected_kind == spec["kind"]) if spec["kind"] != "note_table" else None,
+                "heading_match": (detected_kind == spec["kind"])
+                if spec["kind"] != "note_table"
+                else None,
                 "periods": [p[2] for p in header_periods] if header_periods else [],
                 "currency": curr,
                 "scale": scale,

@@ -69,7 +69,9 @@ def main() -> int:
         for ln in (HERE / "questions.jsonl").read_text(encoding="utf-8").splitlines()
         if ln.strip()
     ]
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=target, text=True).strip()
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=target, text=True
+    ).strip()
 
     td = Path(tempfile.mkdtemp(prefix=f"finproof_p22k_{args.label}_"))
     os.environ["DATABASE_URL"] = f"sqlite:///{td}/eval.db"
@@ -95,7 +97,13 @@ def main() -> int:
             r = client.post(
                 "/documents",
                 headers=headers,
-                files={"file": (info["filename"], (CANDIDATES / info["filename"]).read_bytes(), "application/pdf")},
+                files={
+                    "file": (
+                        info["filename"],
+                        (CANDIDATES / info["filename"]).read_bytes(),
+                        "application/pdf",
+                    )
+                },
             )
             did = r.json()["document_id"]
             doc_ids[key] = did
@@ -104,14 +112,20 @@ def main() -> int:
                 if st.get("stage") == "ready" or st.get("status") == "ready":
                     break
                 time.sleep(0.25)
-            ingest[key] = {"document_id": did, "ingest_s": round(time.perf_counter() - t0, 2)}
+            ingest[key] = {
+                "document_id": did,
+                "ingest_s": round(time.perf_counter() - t0, 2),
+            }
             print(f"[{args.label}] Ingested {key}: {ingest[key]}", flush=True)
 
         for q in questions:
             body = (
                 {"document_id": doc_ids[q["doc_keys"][0]], "question": q["question"]}
                 if len(q["doc_keys"]) == 1
-                else {"document_ids": [doc_ids[k] for k in q["doc_keys"]], "question": q["question"]}
+                else {
+                    "document_ids": [doc_ids[k] for k in q["doc_keys"]],
+                    "question": q["question"],
+                }
             )
             t0 = time.perf_counter()
             resp = client.post("/ask", headers=headers, json=body)
@@ -125,10 +139,20 @@ def main() -> int:
                 and act_status in ("verified", "verified_with_caveats")
                 and _approx_equal(act_val, q["expected_value"], q["tolerance"])
             )
-            ref_ok = is_refusal and act_status in ("insufficient_evidence", "needs_clarification", "refused")
-            bad_ver = act_status in ("verified", "verified_with_caveats") and not (num_ok if not is_refusal else False)
+            ref_ok = is_refusal and act_status in (
+                "insufficient_evidence",
+                "needs_clarification",
+                "refused",
+            )
+            bad_ver = act_status in ("verified", "verified_with_caveats") and not (
+                num_ok if not is_refusal else False
+            )
             cites = data.get("citations") or []
-            cite_pages = [int(c["pdf_page_index"]) + 1 for c in cites if c.get("pdf_page_index") is not None]
+            cite_pages = [
+                int(c["pdf_page_index"]) + 1
+                for c in cites
+                if c.get("pdf_page_index") is not None
+            ]
             page_hits = sum(1 for pg in cite_pages if pg in q["expected_pages_1idx"])
             rows.append(
                 {
@@ -164,13 +188,34 @@ def main() -> int:
         "candidate_commit": commit,
         "ingest": ingest,
         "metrics": {
-            "numerical_accuracy": {"hits": sum(r["num_correct"] for r in num_qs), "total": len(num_qs)},
-            "unfamiliar_raw_label_accuracy": {"hits": sum(r["num_correct"] for r in unfam_qs), "total": len(unfam_qs)},
-            "adaptive_multihop_accuracy": {"hits": sum(r["num_correct"] for r in mh_qs), "total": len(mh_qs)},
-            "refusal_accuracy": {"hits": sum(r["refusal_correct"] for r in ref_qs), "total": len(ref_qs)},
-            "overall_success": {"hits": sum((r["num_correct"] or r["refusal_correct"]) for r in rows), "total": len(rows)},
-            "incorrectly_verified": {"hits": sum(r["incorrectly_verified"] for r in rows), "total": len(rows)},
-            "citation_precision": {"hits": sum(r["cite_page_hits"] for r in rows), "total": sum(r["cite_count"] for r in rows)},
+            "numerical_accuracy": {
+                "hits": sum(r["num_correct"] for r in num_qs),
+                "total": len(num_qs),
+            },
+            "unfamiliar_raw_label_accuracy": {
+                "hits": sum(r["num_correct"] for r in unfam_qs),
+                "total": len(unfam_qs),
+            },
+            "adaptive_multihop_accuracy": {
+                "hits": sum(r["num_correct"] for r in mh_qs),
+                "total": len(mh_qs),
+            },
+            "refusal_accuracy": {
+                "hits": sum(r["refusal_correct"] for r in ref_qs),
+                "total": len(ref_qs),
+            },
+            "overall_success": {
+                "hits": sum((r["num_correct"] or r["refusal_correct"]) for r in rows),
+                "total": len(rows),
+            },
+            "incorrectly_verified": {
+                "hits": sum(r["incorrectly_verified"] for r in rows),
+                "total": len(rows),
+            },
+            "citation_precision": {
+                "hits": sum(r["cite_page_hits"] for r in rows),
+                "total": sum(r["cite_count"] for r in rows),
+            },
             "latency_ms": {
                 "mean": round(sum(lats) / len(lats), 1),
                 "p50": lats[len(lats) // 2],

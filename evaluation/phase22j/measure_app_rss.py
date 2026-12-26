@@ -3,11 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
-import sys
-import tempfile
-import threading
 import time
 from pathlib import Path
 
@@ -62,7 +58,9 @@ def measure(dense: str) -> dict:
     peak = 0.0
     while p.poll() is None:
         try:
-            rss = proc.memory_info().rss + sum(c.memory_info().rss for c in proc.children(recursive=True))
+            rss = proc.memory_info().rss + sum(
+                c.memory_info().rss for c in proc.children(recursive=True)
+            )
             peak = max(peak, rss / (1024 * 1024))
         except psutil.Error:
             pass

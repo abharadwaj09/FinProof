@@ -21,6 +21,36 @@ _GENERIC_BRAND_PREFIX = frozenset(
         "first",
         "global",
         "international",
+        "british",
+        "royal",
+        "pacific",
+        "atlantic",
+        "northern",
+        "southern",
+        "western",
+        "eastern",
+        "central",
+        "new",
+        "bank",
+        "city",
+        "state",
+        "data",
+        "home",
+        "best",
+        "auto",
+        "tech",
+        "next",
+        "open",
+        "blue",
+        "gold",
+        "star",
+        "core",
+        "life",
+        "care",
+        "health",
+        "energy",
+        "power",
+        "food",
     }
 )
 # Closed grammar: unknown modifiers cannot silently collapse to a company total.
@@ -244,7 +274,35 @@ def company_names(company):
     return names
 
 
-def scope_problem(question, company, entity=None):
+def leading_brand_alias(company: str) -> str | None:
+    """Return a conservative leading-token brand alias only when unambiguous and non-generic."""
+    cleaned = re.sub(
+        r"^(?:shareowners|stockholders|shareholders|owners)\s+of\s+(?:the\s+)?",
+        "",
+        company or "",
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"^(?:the|a|an)\s+", "", cleaned.strip(), flags=re.IGNORECASE)
+    # Reject conjunction/preposition names like "Johnson & Johnson" or "Bank of America".
+    if re.search(r"\s+(?:&|and|of)\s+", cleaned, flags=re.IGNORECASE):
+        return None
+    full = normalize_name(cleaned)
+    base = _SUFFIX.sub("", full).strip()
+    words = base.split()
+    if len(words) < 2:
+        return None
+    lead = words[0]
+    if (
+        len(lead) < 4
+        or lead in _GENERIC_BRAND_PREFIX
+        or lead in _LANGUAGE
+        or lead.isdigit()
+    ):
+        return None
+    return lead
+
+
+def scope_problem(question, company, entity=None, peer_companies=None):
     names = company_names(company)
     if entity and not names.intersection(company_names(entity)):
         return (
@@ -259,6 +317,22 @@ def scope_problem(question, company, entity=None):
     text = re.sub(r"^(?:the)\s+", "", text)
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(rf"\b(?:the\s+)?{re.escape(name)}\b", " ", text)
+    # Conservative leading-brand fallback (e.g., "Cisco" for "Cisco Systems, Inc.")
+    # when unambiguous across any peer authorized documents.
+    lead_alias = leading_brand_alias(company)
+    if lead_alias and re.search(rf"\b{re.escape(lead_alias)}\b", text):
+        peers = [p for p in (peer_companies or ()) if p and p != company]
+        colliding = [
+            p
+            for p in peers
+            if lead_alias in company_names(p) or leading_brand_alias(p) == lead_alias
+        ]
+        if colliding:
+            return (
+                f"The company reference ‘{lead_alias}’ is ambiguous across selected filings. "
+                "Specify the full company name."
+            )
+        text = re.sub(rf"\b(?:the\s+)?{re.escape(lead_alias)}\b", " ", text)
     text = " ".join(text.split())
     normalized_segment = re.sub(
         r"\b(sales|net sales|revenue|revenues) (?:came|derived|generated) from (products?|services?)\b",

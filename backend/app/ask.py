@@ -1173,9 +1173,9 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
 
     if d_plan.mode == "narrative_only":
         # Central answer-type guard: never mark a numerical question verified with narrative-only output.
-        if requests_numerical_value(question) and not is_explicit_narrative_request(
-            question
-        ):
+        if requests_numerical_value(
+            question, rows, disclosure_rows
+        ) and not is_explicit_narrative_request(question):
             ref_msg = (
                 "This question requests a numerical value, which could not be verified from "
                 "a structured table cell. Narrative excerpts alone cannot verify a quantitative figure."
