@@ -56,7 +56,8 @@ _NOTES_SECTION = re.compile(
 )
 
 _NOTE_WORD_HEADING = re.compile(
-    r"^(?:Note|NOTE)\s+(?P<num>[1-9]\d?(?:\.\d{1,2}){0,2})\s*(?:[–—:\-.])\s+(?P<title>.+)$"
+    r"^(?:Note|NOTE)\s+(?P<num>[1-9]\d?(?:\.\d{1,2}){0,2})(?:\s*[–—:\-.]\s+|\s+)(?P<title>[A-Z][A-Z0-9 ,&/’'()–—-]{2,95})$"
+    r"|^(?:Note|NOTE)\s+(?P<num2>[1-9]\d?(?:\.\d{1,2}){0,2})\s*[–—:\-.]\s+(?P<title2>.+)$"
 )
 _NOTE_DECIMAL_HEADING = re.compile(
     r"^(?P<num>\d+\.\d+(?:\.\d+)?)\s+(?P<title>[A-Z][^\n]{2,90})$"
@@ -134,10 +135,11 @@ def _parse_note_heading(line: str, in_notes: bool) -> tuple[str, str] | None:
     if any(p in low for p in _STOP_TITLE_PHRASES):
         return None
     if m := _NOTE_WORD_HEADING.match(s):
-        title = m.group("title").strip()
+        num = m.group("num") or m.group("num2")
+        title = (m.group("title") or m.group("title2") or "").strip()
         if title.endswith(".") and "inc." not in low and "etc." not in low:
             return None
-        return m.group("num"), s
+        return num, s
     if in_notes:
         if m := _NOTE_DECIMAL_HEADING.match(s):
             return m.group("num"), s
@@ -215,14 +217,35 @@ def _detect_scale_currency(
     caption: str, default_currency: str, default_scale: int
 ) -> tuple[str, int]:
     curr = default_currency
-    if "₹" in caption or re.search(r"\b(?:inr|rupees)\b", caption, re.IGNORECASE):
-        curr = "INR"
-    elif "€" in caption or re.search(r"\b(?:eur|euros?)\b", caption, re.IGNORECASE):
-        curr = "EUR"
-    elif "£" in caption or re.search(r"\b(?:gbp|pounds?)\b", caption, re.IGNORECASE):
-        curr = "GBP"
-    elif "$" in caption or re.search(r"\b(?:usd|dollars?)\b", caption, re.IGNORECASE):
-        curr = "USD"
+    # Prefer explicit reporting-currency symbols/declarations over incidental
+    # debt-instrument labels (e.g., "1.13% EUR note due 2023" in a USD filing).
+    explicit_patterns: list[tuple[str, str]] = [
+        (
+            "INR",
+            r"₹|\bin\s+(?:inr|rupees?)\b|\b(?:inr|rupees?)\s+(?:in\s+)?(?:thousands?|millions?|billions?|crore|lakhs?)\b",
+        ),
+        (
+            "EUR",
+            r"€|\bin\s+(?:eur|euros?)\b|\b(?:eur|euros?)\s+(?:in\s+)?(?:thousands?|millions?|billions?)\b",
+        ),
+        (
+            "GBP",
+            r"£|\bin\s+(?:gbp|pounds?|sterling)\b|\b(?:gbp|pounds?)\s+(?:in\s+)?(?:thousands?|millions?|billions?)\b",
+        ),
+        (
+            "USD",
+            r"\$|\bin\s+(?:usd|u\.?s\.?\s+dollars?|dollars?)\b|\b(?:usd|dollars?)\s+(?:in\s+)?(?:thousands?|millions?|billions?)\b",
+        ),
+    ]
+    declared = [
+        code
+        for code, pat in explicit_patterns
+        if re.search(pat, caption, re.IGNORECASE)
+    ]
+    if default_currency in declared:
+        curr = default_currency
+    elif declared:
+        curr = declared[0]
     scale = default_scale
     if m := _SCALE_RE.search(caption):
         word = (m.group(1) or m.group(2) or "").lower()
@@ -1274,14 +1297,41 @@ def index_disclosures(
         blocks = page.get_text("blocks", sort=True)
         in_notes = section in {"notes", "accounting_policies", "legal_regulatory"}
         page_note_markers: list[tuple[float, float, str, str]] = []
-        for blk in blocks:
-            for line in blk[4].splitlines():
+        for blk_idx, blk in enumerate(blocks):
+            lines = [ln.strip() for ln in blk[4].splitlines() if ln.strip()]
+            matched = False
+            for ln_idx, line in enumerate(lines):
                 parsed_head = _parse_note_heading(line, in_notes)
+                if (
+                    not parsed_head
+                    and in_notes
+                    and re.fullmatch(
+                        r"(?:NOTE|Note)\s+[1-9]\d?(?:\.\d{1,2}){0,2}[.:]?", line
+                    )
+                ):
+                    next_line = None
+                    if ln_idx + 1 < len(lines):
+                        next_line = lines[ln_idx + 1]
+                    elif blk_idx + 1 < len(blocks):
+                        nxt_lines = [
+                            ln.strip()
+                            for ln in blocks[blk_idx + 1][4].splitlines()
+                            if ln.strip()
+                        ]
+                        if nxt_lines and abs(blocks[blk_idx + 1][1] - blk[3]) < 40:
+                            next_line = nxt_lines[0]
+                    if next_line:
+                        parsed_head = _parse_note_heading(
+                            f"{line} {next_line}", in_notes
+                        )
                 if parsed_head:
                     page_note_markers.append(
                         (blk[1], blk[0], parsed_head[0], parsed_head[1])
                     )
+                    matched = True
                     break
+            if matched:
+                continue
 
         if page_note_markers:
             # Build (y, x, num, title, hint) spans supporting both stacked and 2-column layouts.
