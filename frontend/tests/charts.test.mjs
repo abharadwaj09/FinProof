@@ -170,3 +170,43 @@ test("Partial multi-year data: missing net income year does not hide valid year 
   assert.match(html, /50/);
   assert.doesNotMatch(html, />0<\/button>/);
 });
+
+test("Unverified cells and unverified operating margins are excluded from plotting", () => {
+  const unverifiedRevenue = {
+    ...cell("revenue", "FY2025", "281,724", "281724"),
+    verified: false,
+  };
+  const verifiedIncome = cell("net_income", "FY2025", "101,832", "101832");
+  const unverifiedMargin = {
+    formula: "m-2025",
+    result: { value: "45.62", unit: "%", result_type: "percent" },
+    answer: "45.62%",
+    status: "insufficient_evidence",
+    operands: [],
+  };
+  // Both bar chart and margin chart have only unverified inputs -> returns null.
+  const noneVerifiedHtml = renderCharts({
+    sections: makeSections([unverifiedRevenue, verifiedIncome]),
+    years: ["FY2025"],
+    results: new Map([["m-2025", unverifiedMargin]]),
+    margins: { FY2025: "m-2025" },
+  });
+  assert.equal(noneVerifiedHtml, "");
+
+  // Verified bar cells + unverified margin -> bar chart renders, margin shows insufficient evidence.
+  const barOnlyHtml = renderCharts({
+    sections: makeSections([
+      cell("revenue", "FY2025", "281,724", "281724"),
+      verifiedIncome,
+    ]),
+    years: ["FY2025"],
+    results: new Map([["m-2025", unverifiedMargin]]),
+    margins: { FY2025: "m-2025" },
+  });
+  assert.match(barOnlyHtml, /Net sales &amp; net income/);
+  assert.match(
+    barOnlyHtml,
+    /Insufficient verified evidence to compute operating margin\./,
+  );
+  assert.doesNotMatch(barOnlyHtml, /class="recharts-line/);
+});

@@ -195,25 +195,33 @@ export function Charts({
   }
   if (kind === "balance")
     return <Composition latest={years[0]} get={get} choose={choose} />;
+  function verifiedAmount(key: string, year: string) {
+    const cell = get(key, year);
+    return cell?.verified === true && cell.usd_millions
+      ? cell.usd_millions
+      : null;
+  }
+  function verifiedMargin(year: string) {
+    const margin = results.get(margins[year]);
+    return margin?.status === "verified" && margin.result ? margin : undefined;
+  }
   const hasBarData = years.some(
     (year) =>
-      Boolean(get("revenue", year)?.usd_millions) &&
-      Boolean(get("net_income", year)?.usd_millions),
+      Boolean(verifiedAmount("revenue", year)) &&
+      Boolean(verifiedAmount("net_income", year)),
   );
-  const hasMarginData = years.some((year) =>
-    Boolean(results.get(margins[year])?.result),
-  );
+  const hasMarginData = years.some((year) => Boolean(verifiedMargin(year)));
   if (!hasBarData && !hasMarginData) return null;
   const data = years
     .slice()
     .reverse()
     .map((year) => {
-      const margin = results.get(margins[year]);
+      const margin = verifiedMargin(year);
       return {
         year,
-        revenue: get("revenue", year)?.usd_millions ?? null,
-        profit: get("net_income", year)?.usd_millions ?? null,
-        margin: margin?.result ? margin.answer.split("%")[0] : null,
+        revenue: verifiedAmount("revenue", year),
+        profit: verifiedAmount("net_income", year),
+        margin: margin ? margin.answer.split("%")[0] : null,
       };
     });
   return (
@@ -259,7 +267,7 @@ export function Charts({
                       isAnimationActive={false}
                       onClick={(_, i) => {
                         const cell = get(key, data[i].year);
-                        if (cell) choose(selectCell(cell));
+                        if (cell?.verified === true) choose(selectCell(cell));
                       }}
                     />
                   ))}
@@ -313,9 +321,9 @@ export function Charts({
                         onClick={() => {
                           const item = data[index];
                           const answer = item
-                            ? results.get(margins[item.year])
+                            ? verifiedMargin(item.year)
                             : undefined;
-                          if (answer?.result) choose(selectCalculation(answer));
+                          if (answer) choose(selectCalculation(answer));
                         }}
                       />
                     )}
