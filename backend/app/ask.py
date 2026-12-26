@@ -18,7 +18,11 @@ from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
-from .diagnostics import classify_refusal_reason, recover_unclassified_fact
+from .diagnostics import (
+    classify_refusal_reason,
+    recover_multihop_operands,
+    recover_unclassified_fact,
+)
 from .disclosures import FootnoteFactProxy, ensure_disclosures_indexed
 from .documents import DB, Problem, SessionID, owned, readable
 from .footnotes import Footnote, links
@@ -35,8 +39,10 @@ from .narrative import (
     LEGAL_DISCLAIMER,
     build_cross_doc_narrative_response,
     build_narrative_response,
+    is_explicit_narrative_request,
     legal_advice_refusal,
     requests_narrative,
+    requests_numerical_value,
 )
 from .pipeline import UploadError, session_key
 from .question_parser.cross_doc import cross_doc_question_check, plan_cross_document
@@ -1166,6 +1172,38 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     d_plan = plan_disclosure(question, doc.company, rows, disclosure_rows)
 
     if d_plan.mode == "narrative_only":
+        # Central answer-type guard: never mark a numerical question verified with narrative-only output.
+        if requests_numerical_value(question) and not is_explicit_narrative_request(
+            question
+        ):
+            ref_msg = (
+                "This question requests a numerical value, which could not be verified from "
+                "a structured table cell. Narrative excerpts alone cannot verify a quantitative figure."
+            )
+            return Response(
+                answer=ref_msg,
+                formula=None,
+                operands=[],
+                citations=[],
+                checks=[],
+                status="insufficient_evidence",
+                result=None,
+                error=None,
+                steps=[],
+                parsed=Parsed(
+                    intent="unsupported",
+                    metrics=[],
+                    periods=[],
+                    operation="lookup",
+                    entity=None,
+                    needs_clarification=False,
+                    reason=ref_msg,
+                ),
+                trace_id=str(uuid4()),
+                clarification=ref_msg,
+                cache_hit=False,
+                document_ids=all_doc_ids,
+            )
         narrative = build_narrative_response(
             question, doc, disclosure_rows, pdf_source(doc.document_id), db=db
         )
@@ -1367,6 +1405,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         doc, quant_question, rows, session_key(session_id)
     )
     hier_fact: Fact | None = None
+    adaptive_program: str | None = None
     adaptive_reason: str | None = None
     diag_category: str | None = None
     if (
@@ -1395,21 +1434,39 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
                 in {"1", "true", "yes", "on"}
                 else None
             )
-            hier_fact, adaptive_reason = recover_unclassified_fact(
-                rows, quant_question, doc.company, embedding_provider=emb_provider
-            )
-            if hier_fact is None:
+            # First try adaptive multi-hop operand recovery for supported formulas.
+            if parsed.operation in {
+                "margin",
+                "ratio",
+                "percent_change",
+                "difference",
+                "multi_hop",
+            }:
+                adaptive_program, _adaptive_ops, adaptive_reason = (
+                    recover_multihop_operands(
+                        quant_question,
+                        parsed,
+                        rows,
+                        doc.company,
+                        embedding_provider=emb_provider,
+                    )
+                )
+            if adaptive_program is None:
+                hier_fact, adaptive_reason = recover_unclassified_fact(
+                    rows, quant_question, doc.company, embedding_provider=emb_provider
+                )
+            if hier_fact is None and adaptive_program is None:
                 diag_category, _ = classify_refusal_reason(
                     quant_question, rows, disclosure_rows
                 )
     match = (
         None
-        if (plan.clarification or hier_fact is not None)
+        if (plan.clarification or hier_fact is not None or adaptive_program is not None)
         else question_check(quant_question, doc.company, rows, plan.ids, plan.formula)
     )
     refusal = (
         None
-        if hier_fact is not None
+        if (hier_fact is not None or adaptive_program is not None)
         else (
             plan.clarification or (match.detail if match and not match.passed else None)
         )
@@ -1434,6 +1491,10 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
         }
     elif hier_fact is not None:
         data = lookup(hier_fact)
+    elif adaptive_program is not None:
+        data = run_program(
+            Program(document_id=doc.document_id, program=adaptive_program), doc, db
+        ).model_dump()
     elif plan.formula:
         data = run_program(
             Program(document_id=doc.document_id, program=plan.formula), doc, db

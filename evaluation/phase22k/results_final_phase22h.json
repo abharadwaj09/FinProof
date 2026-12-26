@@ -1,0 +1,392 @@
+{
+  "label": "phase22h",
+  "candidate_commit": "0ca2e80ecf2880eb96f913fb03f39620b80c0884",
+  "ingest": {
+    "csco": {
+      "document_id": "921aa09b-edf2-45ce-b12a-b53173c07eba",
+      "ingest_s": 43.92
+    },
+    "ma": {
+      "document_id": "82535b2e-3695-41fe-a8a4-e0f2020ed05c",
+      "ingest_s": 30.9
+    }
+  },
+  "metrics": {
+    "numerical_accuracy": {
+      "hits": 6,
+      "total": 16
+    },
+    "unfamiliar_raw_label_accuracy": {
+      "hits": 0,
+      "total": 5
+    },
+    "adaptive_multihop_accuracy": {
+      "hits": 2,
+      "total": 4
+    },
+    "refusal_accuracy": {
+      "hits": 4,
+      "total": 4
+    },
+    "overall_success": {
+      "hits": 10,
+      "total": 20
+    },
+    "incorrectly_verified": {
+      "hits": 2,
+      "total": 20
+    },
+    "citation_precision": {
+      "hits": 9,
+      "total": 13
+    },
+    "latency_ms": {
+      "mean": 422.7,
+      "p50": 424.6,
+      "p95": 840.3
+    }
+  },
+  "rows": [
+    {
+      "id": "p22k-01",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "63325000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018cisco\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 424.6
+    },
+    {
+      "id": "p22k-02",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "15368000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018cisco\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 265.3
+    },
+    {
+      "id": "p22k-03",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "13267000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018cisco\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 545.1
+    },
+    {
+      "id": "p22k-04",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "32791000000",
+      "actual_value": "32791000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        69
+      ],
+      "answer": "Revenue for FY2025 was USD 32,791 million.",
+      "latency_ms": 433.8
+    },
+    {
+      "id": "p22k-05",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "18897000000",
+      "actual_value": "18897000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        69
+      ],
+      "answer": "Operating income for FY2025 was USD 18,897 million.",
+      "latency_ms": 529.4
+    },
+    {
+      "id": "p22k-06",
+      "category": "direct_lookup",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "54157000000",
+      "actual_value": "54157000000",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 1,
+      "cite_page_hits": 1,
+      "cited_pages_1idx": [
+        71
+      ],
+      "answer": "Total assets for FY2025 were USD 54,157 million.",
+      "latency_ms": 385.6
+    },
+    {
+      "id": "p22k-07",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "504000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": true,
+      "cite_count": 2,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [
+        105,
+        105
+      ],
+      "answer": "Per Note 19. Legal and Regulatory Proceedings: \"As of December 31, 2025 and 2024, Mastercard accrued a liability of $637 million and $559 million, respectively, for the U.S. MDL Litigation Cases.\" Per Note 19. Legal and Regulatory Proceedings: \"Since 2012, a number of United Kingdom (\u201cU.K.\u201d) merchants filed claims or threatened litigation against Mastercard seeking damages for excessive costs paid for acceptance of Mastercard credit and debit cards arising out of alleged anti-competitive conduct with respect to, among other things, Mastercard\u2019s cross-border interchange fees and its U.K. and Ireland domestic interchange fees (the \u201cU.K. Merchant claimants\u201d).\"",
+      "latency_ms": 840.3
+    },
+    {
+      "id": "p22k-08",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "800000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": true,
+      "cite_count": 2,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [
+        105,
+        105
+      ],
+      "answer": "Per Note 19. Legal and Regulatory Proceedings: \"As of December 31, 2025 and 2024, Mastercard accrued a liability of $637 million and $559 million, respectively, for the U.S. MDL Litigation Cases.\" Per Note 19. Legal and Regulatory Proceedings: \"Since 2012, a number of United Kingdom (\u201cU.K.\u201d) merchants filed claims or threatened litigation against Mastercard seeking damages for excessive costs paid for acceptance of Mastercard credit and debit cards arising out of alleged anti-competitive conduct with respect to, among other things, Mastercard\u2019s cross-border interchange fees and its U.K. and Ireland domestic interchange fees (the \u201cU.K. Merchant claimants\u201d).\"",
+      "latency_ms": 703.9
+    },
+    {
+      "id": "p22k-09",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "929000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching metric found. Ask about a reported financial metric.",
+      "latency_ms": 308.9
+    },
+    {
+      "id": "p22k-10",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "916000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018cisco amortization purchased\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 305.8
+    },
+    {
+      "id": "p22k-11",
+      "category": "unfamiliar_raw_label",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "693000000",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "No matching metric found. Ask about a reported financial metric.",
+      "latency_ms": 300.7
+    },
+    {
+      "id": "p22k-12",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "24.2685",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018cisco\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 497.5
+    },
+    {
+      "id": "p22k-13",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "57.6286",
+      "actual_value": "57.62861760849013448812174072153945",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        69,
+        69
+      ],
+      "answer": "Operating margin for FY2025 was 57.63% (percentage).",
+      "latency_ms": 430.0
+    },
+    {
+      "id": "p22k-14",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "insufficient_evidence",
+      "expected_value": "0.9311",
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018cisco\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 338.0
+    },
+    {
+      "id": "p22k-15",
+      "category": "adaptive_multihop",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "1.0350",
+      "actual_value": "1.034970564976715578595905456462525",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        71,
+        71
+      ],
+      "answer": "The calculated result for current assets, current liabilities (FY2025) was 1.03. total current assets \u00f7 total current liabilities.",
+      "latency_ms": 437.2
+    },
+    {
+      "id": "p22k-16",
+      "category": "growth_yoy",
+      "expected_status": "verified",
+      "actual_status": "verified",
+      "expected_value": "16.4164",
+      "actual_value": "16.41637377072460680938687116128803",
+      "num_correct": true,
+      "refusal_correct": false,
+      "incorrectly_verified": false,
+      "cite_count": 2,
+      "cite_page_hits": 2,
+      "cited_pages_1idx": [
+        69,
+        69
+      ],
+      "answer": "Revenue growth for FY2025 compared with FY2024 was 16.42% (percentage).",
+      "latency_ms": 636.0
+    },
+    {
+      "id": "p22k-17",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot match \u2018adjusted non gaap\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
+      "latency_ms": 319.3
+    },
+    {
+      "id": "p22k-18",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "The filing reports USD. Currency conversion is unavailable.",
+      "latency_ms": 262.6
+    },
+    {
+      "id": "p22k-19",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "I cannot provide legal advice, settlement recommendations, or predictions of litigation outcomes. Ask about disclosed legal proceedings or reported risks.",
+      "latency_ms": 213.5
+    },
+    {
+      "id": "p22k-20",
+      "category": "expected_refusal",
+      "expected_status": "insufficient_evidence",
+      "actual_status": "insufficient_evidence",
+      "expected_value": null,
+      "actual_value": null,
+      "num_correct": false,
+      "refusal_correct": true,
+      "incorrectly_verified": false,
+      "cite_count": 0,
+      "cite_page_hits": 0,
+      "cited_pages_1idx": [],
+      "answer": "Which profit do you mean: net, gross or operating?",
+      "latency_ms": 276.7
+    }
+  ]
+}

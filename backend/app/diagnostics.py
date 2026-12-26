@@ -39,11 +39,142 @@ _CASH_CAPEX_RE = re.compile(
     r"\b(?:capital\s+expenditures?|capital\s+spending|capex|purchases?\s+of\s+property)\b",
     re.IGNORECASE,
 )
+_CURRENT_RE = re.compile(r"\bcurrent\b", re.IGNORECASE)
+_NONCURRENT_RE = re.compile(r"\b(?:non[- ]?current|long[- ]?term)\b", re.IGNORECASE)
+_PROVISION_RE = re.compile(r"\bprovisions?\b", re.IGNORECASE)
+_SETTLEMENT_PAY_RE = re.compile(
+    r"\b(?:settlement\s+payments?|cash\s+paid\s+for\s+settlements?|legal\s+costs?\s+paid)\b",
+    re.IGNORECASE,
+)
+_BEFORE_TAX_INT_RE = re.compile(
+    r"\b(?:before\s+(?:interest|tax|income\s+tax)|prior\s+to\s+(?:interest|tax)|generated\s+(?:from|by)\s+operations)\b",
+    re.IGNORECASE,
+)
+_BROADER_RECV_RE = re.compile(
+    r"\b(?:other\s+receivables?|prepayments?|finance\s+lease\s+receivables?|non[- ]?trade)\b",
+    re.IGNORECASE,
+)
+_GENERIC_CONCEPT_TOKENS = frozenset(
+    {
+        "income",
+        "balance",
+        "cash",
+        "sheet",
+        "statement",
+        "statements",
+        "term",
+        "short",
+        "long",
+        "net",
+        "gross",
+        "cost",
+        "costs",
+        "expense",
+        "expenses",
+        "total",
+        "other",
+        "sum",
+        "from",
+        "for",
+        "of",
+        "and",
+        "with",
+        "by",
+        "in",
+        "to",
+        "less",
+        "after",
+        "before",
+        "year",
+        "years",
+    }
+)
+
+# Canonical formula concepts for adaptive multi-hop operand recovery (zero company shortcuts).
+_CONCEPT_SPECS: dict[str, tuple[str, set[str], tuple[str, ...]]] = {
+    "operating_income": (
+        "operating income operating profit income from operations",
+        {"income"},
+        (
+            "operating income",
+            "operating profit",
+            "income from operations",
+            "profit from operations",
+        ),
+    ),
+    "gross_profit": (
+        "gross profit gross margin",
+        {"income"},
+        ("gross profit",),
+    ),
+    "net_income": (
+        "net income net earnings profit for the year",
+        {"income"},
+        ("net income", "net earnings", "profit for the year"),
+    ),
+    "revenue": (
+        "total revenue net revenue net sales sales to customers turnover",
+        {"income"},
+        (
+            "total revenue",
+            "net revenue",
+            "net revenues",
+            "total net sales",
+            "net sales",
+            "revenues",
+            "sales to customers",
+            "turnover",
+        ),
+    ),
+    "current_assets": (
+        "total current assets",
+        {"balance"},
+        ("total current assets",),
+    ),
+    "current_liabilities": (
+        "total current liabilities",
+        {"balance"},
+        ("total current liabilities",),
+    ),
+    "total_debt": (
+        "total debt",
+        {"balance"},
+        ("total debt",),
+    ),
+    "equity": (
+        "total equity shareholders equity stockholders equity",
+        {"balance"},
+        ("total equity", "total shareholders equity", "total stockholders equity"),
+    ),
+    "operating_cash_flow": (
+        "net cash provided by operating activities net cash from operating activities",
+        {"cash_flow"},
+        (
+            "net cash provided by operating activities",
+            "net cash provided by used in operating activities",
+            "net cash from operating activities",
+            "net cash flows from operating activities",
+        ),
+    ),
+    "capex": (
+        "purchases of property plant and equipment capital expenditures capital spending additions to property plant and equipment",
+        {"cash_flow"},
+        (
+            "purchases of property plant and equipment",
+            "purchases of property equipment and technology",
+            "additions to property plant and equipment",
+            "capital expenditures",
+            "capital spending",
+        ),
+    ),
+}
 
 DiagnosticOutcome = Literal[
     "candidate_found",
     "semantically_incompatible",
     "extraction_gap",
+    "evidence_not_located",
+    "confirmed_absence",
     "absent_from_source",
 ]
 
@@ -307,6 +438,26 @@ def _fact_semantic_compatible(query: str, fact: Fact) -> str | None:
         _NONCASH_RE.search(label_ctx) or fact.statement == "balance"
     ):
         return "cash_capex_vs_noncash_asset_mismatch"
+    q_cur = bool(_CURRENT_RE.search(query)) and not bool(_NONCURRENT_RE.search(query))
+    q_non = bool(_NONCURRENT_RE.search(query))
+    c_cur = bool(_CURRENT_RE.search(label_ctx)) and not bool(
+        _NONCURRENT_RE.search(label_ctx)
+    )
+    c_non = bool(_NONCURRENT_RE.search(label_ctx))
+    if q_cur and c_non:
+        return "current_vs_noncurrent_mismatch"
+    if q_non and c_cur:
+        return "noncurrent_vs_current_mismatch"
+    if _PROVISION_RE.search(query) and _SETTLEMENT_PAY_RE.search(label_ctx):
+        return "provision_vs_settlement_payment_mismatch"
+    if (
+        "operating" in query.lower()
+        and "cash" in query.lower()
+        and _BEFORE_TAX_INT_RE.search(label_ctx)
+    ):
+        return "operating_cash_flow_vs_before_tax_interest_mismatch"
+    if "trade receivable" in query.lower() and _BROADER_RECV_RE.search(label_ctx):
+        return "trade_vs_broader_receivables_mismatch"
     return None
 
 
@@ -446,6 +597,148 @@ def recover_unclassified_fact(
     return ties[0], "recovered_raw_fact"
 
 
+def _resolve_concept_operand(
+    metric: str,
+    period: str,
+    rows: list[Fact],
+    company: str,
+    *,
+    embedding_provider=None,
+) -> tuple[Fact | None, str]:
+    """Resolve one canonical (metric, period) operand from canonical facts or grounded raw rows."""
+    canon = [
+        f
+        for f in rows
+        if f.period == period
+        and f.metric_normalized == metric
+        and f.value is not None
+        and f.value.is_finite()
+        and not getattr(f, "restated", False)
+    ]
+    if len({(f.value, f.currency, f.scale) for f in canon}) == 1 and canon:
+        return canon[0], "canonical"
+    if len({(f.value, f.currency, f.scale) for f in canon}) > 1:
+        return None, "ambiguous_financial_metric"
+
+    spec = _CONCEPT_SPECS.get(metric)
+    if spec is None:
+        return None, "unsupported_concept"
+    desc, allowed_stmts, phrases = spec
+    scoped_rows = [
+        f
+        for f in rows
+        if f.period == period
+        and f.statement in allowed_stmts
+        and f.metric_raw
+        and f.value is not None
+        and f.value.is_finite()
+        and not getattr(f, "restated", False)
+    ]
+    # Exact normalized label match against canonical accounting concept phrases (no company hacks).
+    exact_hits: list[Fact] = []
+    for f in scoped_rows:
+        lbl = " ".join(re.findall(r"[a-z]+", (f.metric_raw or "").lower()))
+        lbl = re.sub(r"\s+\d+$", "", lbl).strip()
+        if lbl in phrases and _fact_semantic_compatible(desc, f) is None:
+            exact_hits.append(f)
+    if exact_hits:
+        uniq = {(f.value, f.currency, f.scale) for f in exact_hits}
+        if len(uniq) == 1:
+            return exact_hits[0], "recovered_raw_operand"
+        return None, "ambiguous_financial_metric"
+
+    # Secondary bounded fallback to raw lexical/semantic recovery scoped strictly to allowed_stmts.
+    fact, reason = recover_unclassified_fact(
+        scoped_rows,
+        f"{desc} {period}",
+        company,
+        embedding_provider=embedding_provider,
+    )
+    if fact is not None:
+        return fact, reason
+    return None, reason
+
+
+def recover_multihop_operands(
+    query: str,
+    parsed,
+    rows: list[Fact],
+    company: str = "",
+    *,
+    embedding_provider=None,
+) -> tuple[str | None, list[Fact], str]:
+    """Build a typed calculation program by recovering missing raw operands safely.
+
+    Caller MUST execute the returned program through run_program() so every
+    operand undergoes full independent PDF source, bbox, unit, period, basis,
+    and replay verification.
+    """
+    low = query.lower()
+    periods = list(getattr(parsed, "periods", []) or [])
+    if not periods:
+        yr = _extract_single_fy(query)
+        periods = [yr] if yr else []
+    if not periods:
+        return None, [], "missing_period"
+
+    # 1. Margin / ratio single-period formula templates
+    if len(periods) == 1:
+        p = periods[0]
+        formula_map: list[tuple[str, str, str, str]] = [
+            (
+                r"\boperating(?:\s+profit)?\s+margin\b",
+                "margin",
+                "operating_income",
+                "revenue",
+            ),
+            (r"\bgross(?:\s+profit)?\s+margin\b", "margin", "gross_profit", "revenue"),
+            (r"\bnet(?:\s+profit)?\s+margin\b", "margin", "net_income", "revenue"),
+            (r"\bcurrent\s+ratio\b", "ratio", "current_assets", "current_liabilities"),
+            (r"\bdebt[- ]to[- ]equity\b", "ratio", "total_debt", "equity"),
+        ]
+        for pat, op, num_m, den_m in formula_map:
+            if re.search(pat, low):
+                f_num, r1 = _resolve_concept_operand(
+                    num_m, p, rows, company, embedding_provider=embedding_provider
+                )
+                f_den, r2 = _resolve_concept_operand(
+                    den_m, p, rows, company, embedding_provider=embedding_provider
+                )
+                if f_num is None or f_den is None:
+                    return None, [], f"missing_operand:{num_m}={r1},{den_m}={r2}"
+                return (
+                    f"{op}({f_num.fact_id},{f_den.fact_id})",
+                    [f_num, f_den],
+                    "recovered_multihop",
+                )
+
+    # 2. Two-period percent_change / difference for one concept
+    metrics = list(getattr(parsed, "metrics", []) or [])
+    if (
+        len(metrics) == 1
+        and len(periods) == 2
+        and parsed.operation in {"percent_change", "difference"}
+    ):
+        m = metrics[0]
+        p_new, p_old = sorted(periods, reverse=True)
+        f_new, r1 = _resolve_concept_operand(
+            m, p_new, rows, company, embedding_provider=embedding_provider
+        )
+        f_old, r2 = _resolve_concept_operand(
+            m, p_old, rows, company, embedding_provider=embedding_provider
+        )
+        if f_new is None or f_old is None:
+            return None, [], f"missing_operand:{p_new}={r1},{p_old}={r2}"
+        op_fn = "percent_change" if parsed.operation == "percent_change" else "subtract"
+        return (
+            f"{op_fn}({f_new.fact_id},{f_old.fact_id})",
+            [f_new, f_old],
+            "recovered_multihop",
+        )
+
+    return None, [], "no_supported_formula"
+
+
 def classify_refusal_reason(
     query: str,
     rows: list[Fact],
@@ -453,7 +746,7 @@ def classify_refusal_reason(
     *,
     pages: list[str] | None = None,
 ) -> tuple[str, str]:
-    """Classify why a question could not be answered without inventing evidence."""
+    """Classify why a question could not be answered without falsely asserting absence."""
     period = _extract_single_fy(query)
     note_num = _extract_note_number(query)
     diag = diagnose_extraction(rows, disclosures, pages)
@@ -480,7 +773,35 @@ def classify_refusal_reason(
                 "missing_metadata",
                 "Matching period facts are missing currency or scale metadata.",
             )
+    # Only claim confirmed_absence when the requested fiscal year is absent from ALL rows
+    # OR full page text was checked and contains zero query content tokens.
+    present_periods = {f.period for f in rows if f.period}
+    if period and present_periods and period not in present_periods:
+        return (
+            "confirmed_absence",
+            f"Fiscal period {period} is not present in the filing's extracted reporting periods.",
+        )
+    if pages:
+        comp_toks = (
+            set(tokenize(rows[0].company))
+            if rows and getattr(rows[0], "company", None)
+            else set()
+        )
+        q_toks = {
+            t
+            for t in tokenize(query)
+            if not t.isdigit()
+            and t not in _GENERIC_CONCEPT_TOKENS
+            and t not in comp_toks
+        }
+        if q_toks:
+            corpus = " ".join(pages).lower()
+            if not any(t in corpus for t in q_toks):
+                return (
+                    "confirmed_absence",
+                    "Requested metric terminology does not appear anywhere in the document text.",
+                )
     return (
-        "absent_from_source",
-        "No grounded matching financial evidence found in parsed filing.",
+        "evidence_not_located",
+        "Required evidence could not be located or verified in structured statements or disclosures.",
     )

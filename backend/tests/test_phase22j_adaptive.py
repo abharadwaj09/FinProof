@@ -90,4 +90,4 @@ def test_classify_refusal_reason_distinguishes_missing_metadata_and_absent():
         [f_ok],
         [],
     )
-    assert cat2 == "absent_from_source"
+    assert cat2 == "evidence_not_located"

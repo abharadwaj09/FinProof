@@ -45,10 +45,20 @@ for (const width of [1280, 375]) {
       await expect(page.getByTestId(system + "-Numerical accuracy")).toHaveText(
         mock ? saved.metrics["Numerical accuracy"] : accuracy,
       );
+      const engineLabel: Record<string, string> = {
+        "A-extractive": "Plain extractive",
+        "B-extractive": "Table extractive",
+        C: "Unverified",
+        D: "FinProof",
+      };
+      const engineTab = page.locator(".runPicker button", {
+        hasText: engineLabel[system] ?? system,
+      });
+      if ((await engineTab.count()) > 0) await engineTab.first().click();
       const details = page
-        .locator("details")
+        .locator("details.missDetails")
         .filter({ hasText: new RegExp("^" + system + " ·") });
-      await details.locator("summary").click();
+      await expect(details).toBeVisible();
       await expect(details).toContainText(
         mock ? saved.timestamp : data.timestamp,
       );
@@ -63,7 +73,6 @@ for (const width of [1280, 375]) {
           );
         }
       }
-      await details.locator("summary").click();
     }
     await page.evaluate(async () => {
       await document.fonts.ready;

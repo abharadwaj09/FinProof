@@ -1,5 +1,5 @@
 {
-  "candidate_commit": "a5c74deea0b296ecbb1011e61402f109329bde14",
+  "candidate_commit": "d8ebbf78b16013fe5ad7b0b9b66f33d129364b30",
   "mode": "deterministic",
   "effective_config": {
     "LLM_PROVIDER": "none",
@@ -11,16 +11,16 @@
   "questions_sha256": "4e500252cb68e779a48f891d6dabccc48e252a645d630c63f6a29444a2764913",
   "ingest": {
     "ko": {
-      "document_id": "c8e77f7f-6c1b-4ae6-8f62-4f34b4fd8f52",
-      "ingest_s": 29.55
+      "document_id": "40979d59-d3bd-484c-9d88-db30116da469",
+      "ingest_s": 28.72
     },
     "cat": {
-      "document_id": "c4d8c81b-6c9a-49fb-b6e3-492e2257348c",
-      "ingest_s": 45.72
+      "document_id": "b7085343-7457-45eb-9460-1511f098e64d",
+      "ingest_s": 45.1
     },
     "nvs": {
-      "document_id": "fb4a95c1-cfdb-4ba4-a63f-cf6772a132c9",
-      "ingest_s": 50.16
+      "document_id": "8a9b3c60-4ec9-4bb4-9f28-ff66c7a7ddbd",
+      "ingest_s": 39.58
     }
   },
   "metrics": {
@@ -53,10 +53,10 @@
       "total": 29
     },
     "latency_ms": {
-      "p50": 529.0,
-      "p95": 1156.3,
-      "mean": 588.2,
-      "max": 1333.5
+      "p50": 500.0,
+      "p95": 1293.5,
+      "mean": 565.9,
+      "max": 1543.2
     }
   },
   "llm_requests": 0,
@@ -81,7 +81,7 @@
       "expected_pages_1idx": [
         64
       ],
-      "latency_ms": 410.9
+      "latency_ms": 209.7
     },
     {
       "id": "p19b-02",
@@ -103,7 +103,7 @@
       "expected_pages_1idx": [
         64
       ],
-      "latency_ms": 384.3
+      "latency_ms": 173.5
     },
     {
       "id": "p19b-03",
@@ -125,7 +125,7 @@
       "expected_pages_1idx": [
         60
       ],
-      "latency_ms": 705.2
+      "latency_ms": 169.3
     },
     {
       "id": "p19b-04",
@@ -147,7 +147,7 @@
       "expected_pages_1idx": [
         60
       ],
-      "latency_ms": 646.2
+      "latency_ms": 287.8
     },
     {
       "id": "p19b-05",
@@ -169,7 +169,7 @@
       "expected_pages_1idx": [
         170
       ],
-      "latency_ms": 385.3
+      "latency_ms": 203.5
     },
     {
       "id": "p19b-06",
@@ -191,7 +191,7 @@
       "expected_pages_1idx": [
         172
       ],
-      "latency_ms": 419.5
+      "latency_ms": 384.4
     },
     {
       "id": "p19b-07",
@@ -214,7 +214,7 @@
       "expected_pages_1idx": [
         64
       ],
-      "latency_ms": 594.7
+      "latency_ms": 239.9
     },
     {
       "id": "p19b-08",
@@ -237,7 +237,7 @@
       "expected_pages_1idx": [
         64
       ],
-      "latency_ms": 404.4
+      "latency_ms": 229.6
     },
     {
       "id": "p19b-09",
@@ -260,7 +260,7 @@
       "expected_pages_1idx": [
         60
       ],
-      "latency_ms": 532.3
+      "latency_ms": 522.8
     },
     {
       "id": "p19b-10",
@@ -283,7 +283,7 @@
       "expected_pages_1idx": [
         60
       ],
-      "latency_ms": 775.7
+      "latency_ms": 883.9
     },
     {
       "id": "p19b-11",
@@ -306,7 +306,7 @@
       "expected_pages_1idx": [
         170
       ],
-      "latency_ms": 464.1
+      "latency_ms": 408.5
     },
     {
       "id": "p19b-12",
@@ -329,7 +329,7 @@
       "expected_pages_1idx": [
         172
       ],
-      "latency_ms": 483.8
+      "latency_ms": 454.1
     },
     {
       "id": "p19b-13",
@@ -354,7 +354,7 @@
       "expected_pages_1idx": [
         64
       ],
-      "latency_ms": 426.1
+      "latency_ms": 343.2
     },
     {
       "id": "p19b-14",
@@ -378,7 +378,7 @@
       "expected_pages_1idx": [
         64
       ],
-      "latency_ms": 540.7
+      "latency_ms": 529.2
     },
     {
       "id": "p19b-15",
@@ -401,7 +401,7 @@
       "expected_pages_1idx": [
         67
       ],
-      "latency_ms": 334.6
+      "latency_ms": 308.1
     },
     {
       "id": "p19b-16",
@@ -426,7 +426,7 @@
       "expected_pages_1idx": [
         62
       ],
-      "latency_ms": 561.9
+      "latency_ms": 569.6
     },
     {
       "id": "p19b-17",
@@ -450,7 +450,7 @@
       "expected_pages_1idx": [
         60
       ],
-      "latency_ms": 712.6
+      "latency_ms": 793.8
     },
     {
       "id": "p19b-18",
@@ -475,7 +475,7 @@
       "expected_pages_1idx": [
         170
       ],
-      "latency_ms": 492.9
+      "latency_ms": 477.3
     },
     {
       "id": "p19b-19",
@@ -497,7 +497,7 @@
       "expected_pages_1idx": [
         90
       ],
-      "latency_ms": 342.9
+      "latency_ms": 425.5
     },
     {
       "id": "p19b-20",
@@ -519,7 +519,7 @@
       "expected_pages_1idx": [
         89
       ],
-      "latency_ms": 452.3
+      "latency_ms": 567.0
     },
     {
       "id": "p19b-21",
@@ -543,7 +543,7 @@
         66,
         90
       ],
-      "latency_ms": 571.7
+      "latency_ms": 646.5
     },
     {
       "id": "p19b-22",
@@ -566,7 +566,7 @@
         62,
         104
       ],
-      "latency_ms": 525.8
+      "latency_ms": 546.6
     },
     {
       "id": "p19b-23",
@@ -588,7 +588,7 @@
       "expected_pages_1idx": [
         216
       ],
-      "latency_ms": 676.3
+      "latency_ms": 589.6
     },
     {
       "id": "p19b-24",
@@ -610,7 +610,7 @@
       "expected_pages_1idx": [
         210
       ],
-      "latency_ms": 706.3
+      "latency_ms": 761.6
     },
     {
       "id": "p19b-25",
@@ -633,7 +633,7 @@
         66,
         71
       ],
-      "latency_ms": 518.8
+      "latency_ms": 552.5
     },
     {
       "id": "p19b-26",
@@ -655,7 +655,7 @@
       "expected_pages_1idx": [
         89
       ],
-      "latency_ms": 678.3
+      "latency_ms": 802.2
     },
     {
       "id": "p19b-27",
@@ -677,7 +677,7 @@
       "expected_pages_1idx": [
         105
       ],
-      "latency_ms": 1125.7
+      "latency_ms": 1164.3
     },
     {
       "id": "p19b-28",
@@ -701,7 +701,7 @@
         60,
         64
       ],
-      "latency_ms": 1333.5
+      "latency_ms": 1543.2
     },
     {
       "id": "p19b-29",
@@ -727,7 +727,7 @@
         60,
         64
       ],
-      "latency_ms": 1213.1
+      "latency_ms": 1533.5
     },
     {
       "id": "p19b-30",
@@ -745,7 +745,7 @@
       "evidence_recall": true,
       "cited_pages_1idx": [],
       "expected_pages_1idx": [],
-      "latency_ms": 909.3
+      "latency_ms": 1012.0
     },
     {
       "id": "p19b-31",
@@ -763,7 +763,7 @@
       "evidence_recall": true,
       "cited_pages_1idx": [],
       "expected_pages_1idx": [],
-      "latency_ms": 331.6
+      "latency_ms": 386.0
     },
     {
       "id": "p19b-32",
@@ -781,7 +781,7 @@
       "evidence_recall": true,
       "cited_pages_1idx": [],
       "expected_pages_1idx": [],
-      "latency_ms": 671.5
+      "latency_ms": 762.2
     },
     {
       "id": "p19b-33",
@@ -799,7 +799,7 @@
       "evidence_recall": true,
       "cited_pages_1idx": [],
       "expected_pages_1idx": [],
-      "latency_ms": 339.1
+      "latency_ms": 385.0
     },
     {
       "id": "p19b-34",
@@ -817,7 +817,7 @@
       "evidence_recall": true,
       "cited_pages_1idx": [],
       "expected_pages_1idx": [],
-      "latency_ms": 327.8
+      "latency_ms": 375.2
     }
   ]
 }

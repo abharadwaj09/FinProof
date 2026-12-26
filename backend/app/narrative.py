@@ -26,8 +26,8 @@ ClaimType = Literal[
 ]
 
 _NARRATIVE_TRIGGER = re.compile(
-    r"\b(?:reasons?|why\b|explain(?:ed|s|ing)?|explanation|drivers?|factors?|attribution|"
-    r"disclose[ds]?|disclosures?|what did\s+.+\s+(?:say|note|state|disclose)|commentary|narrative|"
+    r"\b(?:reasons?|why\b|describe|summarize|summary|explain(?:ed|s|ing)?|explanation|drivers?|factors?|attribution|"
+    r"disclose[ds]?|disclosures?|what\s+(?:did|does)\s+.+\s+(?:say|note|state|disclose|report\s+about)|commentary|narrative|"
     r"legal\s+proceedings?|litigation|lawsuits?|regulatory|compliance|contingenc(?:y|ies)|"
     r"consent\s+decree|cybersecurity|risk\s+factors?|penalt(?:y|ies)|basel(?:\s+iii)?|"
     r"section\s+\d+|rule\s+\d+[a-z0-9-]*|clause|exceptions?|qualifiers?|"
@@ -155,7 +155,74 @@ class NarrativeBundle(BaseModel):
     legal_disclaimer: str | None = None
 
 
+_EXPLICIT_NARRATIVE_RE = re.compile(
+    r"\b(?:describe|summarize|summary|explain|reasons?|why\b|drivers?|factors?|attribution|"
+    r"what\s+did\s+.{1,60}\s+(?:say|note|state|disclose|report\s+about)|"
+    r"what\s+does\s+.{1,60}\s+(?:say|note|state|disclose)|"
+    r"commentary|narrative|pending\s+litigation|risk\s+factors?|regulatory\s+risks?|"
+    r"contingenc(?:y|ies)|exceptions?|qualifiers?|clauses?|details?|terms|overview|"
+    r"legal\s+proceedings?|how\s+does\s+(?:the|this|that)\s+\w+\s+work|"
+    r"where\s+is\s+.{1,40}\s+included|what\s+are\s+the\s+(?:three|main|key|global|credit|terms|details))\b",
+    re.IGNORECASE,
+)
+_NUMERICAL_REQUEST_RE = re.compile(
+    r"\b(?:how\s+much|how\s+many|what\s+(?:was|were|is|are)\s+(?:the\s+|its\s+|their\s+|"
+    r"[a-z0-9&.,' -]{1,45}?\s+)?(?:amount|provision|expense|charge|penalty|penalties|fine|fines|"
+    r"accrual|reserve|settlement|remediation|loss|gain|cost|costs|fee|fees|revenue|revenues|"
+    r"sales|income|profit|margin|ratio|change|difference|growth|balance|debt|cash|assets|"
+    r"liabilities|equity|capex|expenditures?|receivables?|payables?|inventories?))\b",
+    re.IGNORECASE,
+)
+
+
+def is_explicit_narrative_request(question: str) -> bool:
+    """Return True when the user explicitly asks for narrative/explanation/disclosure text."""
+    return bool(_EXPLICIT_NARRATIVE_RE.search(question))
+
+
+def requests_numerical_value(question: str) -> bool:
+    """Return True when the question requests a quantitative figure or calculation."""
+    if _NUMERICAL_REQUEST_RE.search(question):
+        return True
+    return bool(
+        re.search(
+            r"\b(?:percent|percentage|margin|ratio|growth|difference|cagr)\b",
+            question,
+            re.IGNORECASE,
+        )
+        and not re.search(
+            r"\b(?:why|reasons?|explain|drivers?|describe|summarize)\b",
+            question,
+            re.IGNORECASE,
+        )
+    )
+
+
+def classify_answer_type(
+    question: str,
+) -> Literal["legal_advice_refusal", "narrative", "combined", "numerical"]:
+    """Centralized answer-type router preventing narrative answers to numerical questions."""
+    if legal_advice_refusal(question) is not None:
+        return "legal_advice_refusal"
+    quant_q, _ = split_quantitative_and_narrative(question)
+    if quant_q is not None and requests_narrative(question):
+        return "combined"
+    if is_explicit_narrative_request(question) and not re.search(
+        r"^\s*how\s+much\b", question, re.IGNORECASE
+    ):
+        return "narrative"
+    if requests_numerical_value(question):
+        return "numerical"
+    if requests_narrative(question):
+        return "narrative"
+    return "numerical"
+
+
 def requests_narrative(question: str) -> bool:
+    if requests_numerical_value(question) and not is_explicit_narrative_request(
+        question
+    ):
+        return False
     return bool(_NARRATIVE_TRIGGER.search(question))
 
 

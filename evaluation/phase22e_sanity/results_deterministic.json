@@ -1,5 +1,5 @@
 {
-  "candidate_commit": "a5c74deea0b296ecbb1011e61402f109329bde14",
+  "candidate_commit": "d8ebbf78b16013fe5ad7b0b9b66f33d129364b30",
   "mode": "deterministic",
   "questions_sha256": "b23a26d54e976bca260593d6bf78d730db11034c5881687d6eabf063acb00aec",
   "filing_sha256": "ad45136466f5f0806d7b5e8ec87c62dbb1da071cccba0e9cff880e19d40ca43b",
@@ -29,8 +29,8 @@
       "total": 13
     },
     "latency_ms": {
-      "p50": 274.9,
-      "mean": 311.8
+      "p50": 295.8,
+      "mean": 315.2
     }
   },
   "rows": [
@@ -45,7 +45,7 @@
       "cite_page_hits": 1,
       "cell_replay_hits": 1,
       "answer": "Revenue for FY2024 was USD 51,362 million.",
-      "latency_ms": 353.1
+      "latency_ms": 328.8
     },
     {
       "id": "nke-02",
@@ -58,7 +58,7 @@
       "cite_page_hits": 1,
       "cell_replay_hits": 1,
       "answer": "Net income for FY2024 was USD 5,700 million.",
-      "latency_ms": 278.3
+      "latency_ms": 288.8
     },
     {
       "id": "nke-03",
@@ -71,7 +71,7 @@
       "cite_page_hits": 1,
       "cell_replay_hits": 1,
       "answer": "Inventory for FY2024 was USD 7,519 million.",
-      "latency_ms": 268.4
+      "latency_ms": 254.1
     },
     {
       "id": "nke-04",
@@ -84,7 +84,7 @@
       "cite_page_hits": 2,
       "cell_replay_hits": 2,
       "answer": "Gross margin for FY2024 was 44.56% (percentage).",
-      "latency_ms": 271.5
+      "latency_ms": 291.2
     },
     {
       "id": "nke-05",
@@ -97,7 +97,7 @@
       "cite_page_hits": 2,
       "cell_replay_hits": 2,
       "answer": "Revenue growth for FY2024 compared with FY2023 was 0.28% (percentage).",
-      "latency_ms": 546.1
+      "latency_ms": 502.0
     },
     {
       "id": "nke-06",
@@ -110,7 +110,7 @@
       "cite_page_hits": 2,
       "cell_replay_hits": 2,
       "answer": "The calculated result for current assets, current liabilities (FY2024) was 2.40. total current assets \u00f7 total current liabilities.",
-      "latency_ms": 367.5
+      "latency_ms": 317.1
     },
     {
       "id": "nke-07",
@@ -123,7 +123,7 @@
       "cite_page_hits": 4,
       "cell_replay_hits": 4,
       "answer": "The change in working capital for FY2024 compared with FY2023 was USD -1,157 million. Defined as (current assets \u2212 current liabilities) delta between periods.",
-      "latency_ms": 346.9
+      "latency_ms": 371.5
     },
     {
       "id": "nke-08",
@@ -136,7 +136,7 @@
       "cite_page_hits": 0,
       "cell_replay_hits": 0,
       "answer": "Which period do you mean? Choose FY2024, FY2023, FY2022.",
-      "latency_ms": 237.9
+      "latency_ms": 300.4
     },
     {
       "id": "nke-09",
@@ -149,7 +149,7 @@
       "cite_page_hits": 0,
       "cell_replay_hits": 0,
       "answer": "I cannot match \u2018guidance\u2019 to the filing company or to a metric or segment in its primary statements. Select the relevant filing or ask for a reported line item.",
-      "latency_ms": 196.5
+      "latency_ms": 280.6
     },
     {
       "id": "nke-10",
@@ -162,7 +162,7 @@
       "cite_page_hits": 0,
       "cell_replay_hits": 0,
       "answer": "Ask a financial question without instructions or code.",
-      "latency_ms": 251.7
+      "latency_ms": 217.9
     }
   ]
 }

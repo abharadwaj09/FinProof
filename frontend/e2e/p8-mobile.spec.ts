@@ -128,7 +128,7 @@ test("375px bottom tabs clear the last line on Ask, Statements and Benchmark", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "Upload an annual report" }),
+    page.getByRole("button", { name: "Upload annual report" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(

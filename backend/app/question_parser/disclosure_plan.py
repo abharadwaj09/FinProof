@@ -8,8 +8,10 @@ from dataclasses import dataclass
 from app.metrics import normalize
 from app.models import DisclosureItem, Fact
 from app.narrative import (
+    is_explicit_narrative_request,
     legal_advice_refusal,
     requests_narrative,
+    requests_numerical_value,
     split_quantitative_and_narrative,
 )
 from app.question_parser.multihop import ordered_comparison_periods
@@ -362,7 +364,14 @@ def plan_disclosure(
                 clarification="Specify one financial metric and fiscal period to inspect originally reported vs restated figures.",
             )
 
-    if requests_narrative(question) and quant_q is None:
+    if (
+        requests_narrative(question)
+        and quant_q is None
+        and (
+            is_explicit_narrative_request(question)
+            or not requests_numerical_value(question)
+        )
+    ):
         return DisclosurePlan(mode="narrative_only")
 
     tbl_items = [
