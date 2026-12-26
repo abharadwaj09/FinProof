@@ -1,89 +1,88 @@
-@description('Azure region (must match your Azure for Students Allowed resource deployment regions policy).')
-param location string = resourceGroup().location
+@description('Region of the existing Container Apps environment and app (policy-approved: uaenorth).')
+param location string = 'uaenorth'
 
-@description('Base prefix for created Azure resources.')
-@minLength(3)
-@maxLength(24)
-param namePrefix string = 'finproof'
+@description('Name of the existing Container Apps managed environment.')
+param existingEnvironmentName string = 'finproof-env'
 
-@description('Full container image reference (default: free GitHub Container Registry image built from backend/Dockerfile).')
+@description('Name of the existing Container App to update in place.')
+param containerAppName string = 'finproof-backend'
+
+@description('Name of the existing Azure Container Registry (reused; never recreated).')
+param existingAcrName string = 'finproofacr'
+
+@description('Resource group of the existing Azure Container Registry.')
+param existingAcrResourceGroup string = resourceGroup().name
+
+@description('Versioned FinProof backend image pushed to the existing ACR (use login server discovered via az acr show).')
 param containerImage string
 
-@description('Optional registry server if pulling from a private registry (e.g. myregistry.azurecr.io or ghcr.io). Leave empty for public images.')
-param registryServer string = ''
-
-@description('Optional registry username when registryServer is set.')
-param registryUsername string = ''
-
-@secure()
-@description('Optional registry password or read-only PAT when registryServer is set.')
-param registryPassword string = ''
-
-@description('Create an optional Azure Container Registry (Basic tier ~$5/month). Keep false to use free GHCR and preserve student credits.')
-param enableAcr bool = false
-
 @allowed([
+  '0.25'
   '0.5'
   '1.0'
   '2.0'
-  '4.0'
 ])
-@description('vCPU allocation per replica. Recommended baseline: 1.0 vCPU.')
+@description('vCPU allocation per replica. Sparse baseline: 1.0 vCPU.')
 param cpuCores string = '1.0'
 
 @allowed([
+  '0.5Gi'
   '1Gi'
   '2Gi'
   '4Gi'
-  '8Gi'
 ])
-@description('Memory allocation per replica (must match Container Apps valid CPU/memory pairs). Recommended baseline: 2Gi.')
+@description('Memory allocation per replica (must match Container Apps Consumption pair). Sparse baseline: 2Gi.')
 param memorySize string = '2Gi'
 
 @minValue(0)
-@maxValue(3)
+@maxValue(1)
 @description('Minimum replicas (0 enables scale-to-zero to eliminate idle cost).')
 param minReplicas int = 0
 
 @minValue(1)
-@maxValue(5)
-@description('Maximum replicas (keep 1 for baseline without Redis so in-memory rate limits stay consistent).')
+@maxValue(2)
+@description('Maximum replicas (keep 1 without Redis so in-memory rate limits remain consistent).')
 param maxReplicas int = 1
+
+@minValue(1)
+@maxValue(50)
+@description('Conservative HTTP concurrency scaling rule threshold.')
+param httpConcurrentRequests int = 5
 
 @description('Explicit comma-separated CORS origins (must not contain "*").')
 param allowedOrigins string = 'https://finproof-one.vercel.app'
 
-@description('LLM provider mode. Baseline production default is "none" (zero API cost).')
 @allowed([
   'none'
   'gemini'
 ])
+@description('LLM provider mode. Baseline default is "none" (zero API cost).')
 param llmProvider string = 'none'
 
-@description('Enable optional dense retrieval (experimental ML mode only).')
+@description('Enable optional dense retrieval (experimental ML mode only; default false).')
 param enableDenseRetrieval bool = false
 
-@description('Enable optional reranker (experimental ML mode only).')
+@description('Enable optional reranker (experimental ML mode only; default false).')
 param enableReranker bool = false
 
-@description('Run demo seed on startup (keep false for existing Supabase DBs).')
+@description('Keep false for existing Supabase DBs to avoid startup seeding writes.')
 param seedOnStart bool = false
 
-@description('Storage backend: "supabase" for existing private bucket or "local" for ephemeral smoke tests.')
 @allowed([
   'supabase'
   'local'
 ])
+@description('Storage backend: "supabase" (existing private bucket) or "local" (ephemeral test only).')
 param storageBackend string = 'supabase'
 
-@description('Supabase project URL (https://<ref>.supabase.co). Required when storageBackend == "supabase".')
+@description('Supabase project URL (https://<ref>.supabase.co).')
 param supabaseUrl string = ''
 
 @description('Private Supabase bucket name.')
 param supabaseBucket string = ''
 
 @secure()
-@description('PostgreSQL connection string (e.g. Supabase pooler URI). Never commit real values.')
+@description('PostgreSQL connection string (Supabase pooler URI). Never commit real values.')
 param databaseUrl string
 
 @secure()
@@ -94,6 +93,13 @@ param supabaseServiceKey string = ''
 @description('Optional Redis URL for multi-replica rate limiting.')
 param redisUrl string = ''
 
+@description('Optional ACR repository-scoped pull token username (required on Express environments where system-assigned registry identity is unsupported).')
+param registryUsername string = ''
+
+@secure()
+@description('Optional ACR repository-scoped pull token password. Never commit real values.')
+param registryPassword string = ''
+
 @secure()
 @description('Optional Gemini API key (only used when llmProvider == "gemini").')
 param llmApiKey string = ''
@@ -101,10 +107,15 @@ param llmApiKey string = ''
 @description('Optional model identifier when llmProvider == "gemini".')
 param llmModel string = 'gemini-3.5-flash-lite'
 
-var appName = '${namePrefix}-api'
-var envName = '${namePrefix}-env'
-var lawName = '${namePrefix}-logs'
-var acrName = toLower(replace('${namePrefix}${uniqueString(resourceGroup().id)}acr', '-', ''))
+// Reuse existing resources — do NOT create Log Analytics, ACR, or Managed Environment.
+resource existingEnv 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
+  name: existingEnvironmentName
+}
+
+resource existingAcr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
+  name: existingAcrName
+  scope: resourceGroup(existingAcrResourceGroup)
+}
 
 var baseSecrets = [
   {
@@ -134,9 +145,9 @@ var llmSecrets = !empty(llmApiKey) ? [
   }
 ] : []
 
-var registrySecrets = (!empty(registryServer) && !empty(registryPassword)) ? [
+var registrySecrets = (!empty(registryUsername) && !empty(registryPassword)) ? [
   {
-    name: 'registry-password'
+    name: 'acr-pull-password'
     value: registryPassword
   }
 ] : []
@@ -144,138 +155,49 @@ var registrySecrets = (!empty(registryServer) && !empty(registryPassword)) ? [
 var allSecrets = concat(baseSecrets, supabaseSecrets, redisSecrets, llmSecrets, registrySecrets)
 
 var baseEnv = [
-  {
-    name: 'PORT'
-    value: '10000'
-  }
-  {
-    name: 'PYTHON_DOTENV_DISABLED'
-    value: '1'
-  }
-  {
-    name: 'TRUST_PROXY'
-    value: 'true'
-  }
-  {
-    name: 'ALLOWED_ORIGINS'
-    value: allowedOrigins
-  }
-  {
-    name: 'STORAGE_BACKEND'
-    value: storageBackend
-  }
-  {
-    name: 'MAX_UPLOAD_BYTES'
-    value: '26214400'
-  }
-  {
-    name: 'CALCULATION_MAX_DEPTH'
-    value: '12'
-  }
-  {
-    name: 'SEED_ON_START'
-    value: string(seedOnStart)
-  }
-  {
-    name: 'LLM_PROVIDER'
-    value: llmProvider
-  }
-  {
-    name: 'ENABLE_DENSE_RETRIEVAL'
-    value: string(enableDenseRetrieval)
-  }
-  {
-    name: 'ENABLE_RERANKER'
-    value: string(enableReranker)
-  }
-  {
-    name: 'DATABASE_URL'
-    secretRef: 'database-url'
-  }
+  { name: 'PORT', value: '10000' }
+  { name: 'PYTHON_DOTENV_DISABLED', value: '1' }
+  { name: 'TRUST_PROXY', value: 'true' }
+  { name: 'ALLOWED_ORIGINS', value: allowedOrigins }
+  { name: 'STORAGE_BACKEND', value: storageBackend }
+  { name: 'MAX_UPLOAD_BYTES', value: '26214400' }
+  { name: 'CALCULATION_MAX_DEPTH', value: '12' }
+  { name: 'SEED_ON_START', value: string(seedOnStart) }
+  { name: 'LLM_PROVIDER', value: llmProvider }
+  { name: 'ENABLE_DENSE_RETRIEVAL', value: string(enableDenseRetrieval) }
+  { name: 'ENABLE_RERANKER', value: string(enableReranker) }
+  { name: 'DATABASE_URL', secretRef: 'database-url' }
 ]
 
 var supabaseEnv = storageBackend == 'supabase' ? concat([
-  {
-    name: 'SUPABASE_URL'
-    value: supabaseUrl
-  }
-  {
-    name: 'SUPABASE_BUCKET'
-    value: supabaseBucket
-  }
+  { name: 'SUPABASE_URL', value: supabaseUrl }
+  { name: 'SUPABASE_BUCKET', value: supabaseBucket }
 ], !empty(supabaseServiceKey) ? [
-  {
-    name: 'SUPABASE_SERVICE_KEY'
-    secretRef: 'supabase-service-key'
-  }
+  { name: 'SUPABASE_SERVICE_KEY', secretRef: 'supabase-service-key' }
 ] : []) : []
 
 var redisEnv = !empty(redisUrl) ? [
-  {
-    name: 'REDIS_URL'
-    secretRef: 'redis-url'
-  }
+  { name: 'REDIS_URL', secretRef: 'redis-url' }
 ] : []
 
 var llmEnv = llmProvider != 'none' ? concat([
-  {
-    name: 'LLM_MODEL'
-    value: llmModel
-  }
+  { name: 'LLM_MODEL', value: llmModel }
 ], !empty(llmApiKey) ? [
-  {
-    name: 'LLM_API_KEY'
-    secretRef: 'llm-api-key'
-  }
+  { name: 'LLM_API_KEY', secretRef: 'llm-api-key' }
 ] : []) : []
 
-resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
-  name: lawName
+// Update existing finproof-backend in place.
+// Express environments do not support system-assigned identity for ACR pull
+// (ExpressRegistrySystemIdentityNotSupported); use a least-privilege read-only
+// ACR repository-scoped pull token while keeping adminUserEnabled=false.
+resource finproofBackend 'Microsoft.App/containerApps@2024-03-01' = {
+  name: containerAppName
   location: location
-  properties: {
-    sku: {
-      name: 'PerGB2018'
-    }
-    retentionInDays: 30
-  }
-}
-
-resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' = if (enableAcr) {
-  name: take(acrName, 50)
-  location: location
-  sku: {
-    name: 'Basic'
+  identity: {
+    type: 'SystemAssigned'
   }
   properties: {
-    adminUserEnabled: false
-  }
-}
-
-resource containerAppEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
-  name: envName
-  location: location
-  properties: {
-    appLogsConfiguration: {
-      destination: 'log-analytics'
-      logAnalyticsConfiguration: {
-        customerId: logAnalytics.properties.customerId
-        sharedKey: logAnalytics.listKeys().primarySharedKey
-      }
-    }
-    workloadProfiles: [
-      {
-        name: 'Consumption'
-        workloadProfileType: 'Consumption'
-      }
-    ]
-  }
-}
-
-resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
-  name: appName
-  location: location
-  properties: {
-    managedEnvironmentId: containerAppEnv.id
+    managedEnvironmentId: existingEnv.id
     workloadProfileName: 'Consumption'
     configuration: {
       activeRevisionsMode: 'Single'
@@ -286,18 +208,18 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
         allowInsecure: false
       }
       secrets: allSecrets
-      registries: (!empty(registryServer) && !empty(registryUsername) && !empty(registryPassword)) ? [
+      registries: (!empty(registryUsername) && !empty(registryPassword)) ? [
         {
-          server: registryServer
+          server: existingAcr.properties.loginServer
           username: registryUsername
-          passwordSecretRef: 'registry-password'
+          passwordSecretRef: 'acr-pull-password'
         }
       ] : []
     }
     template: {
       containers: [
         {
-          name: 'finproof-api'
+          name: containerAppName
           image: containerImage
           resources: {
             cpu: json(cpuCores)
@@ -322,7 +244,7 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
                 path: '/health'
                 port: 10000
               }
-              initialDelaySeconds: 10
+              initialDelaySeconds: 15
               periodSeconds: 30
               timeoutSeconds: 5
               failureThreshold: 3
@@ -349,7 +271,7 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             name: 'http-concurrency'
             http: {
               metadata: {
-                concurrentRequests: '10'
+                concurrentRequests: string(httpConcurrentRequests)
               }
             }
           }
@@ -359,7 +281,7 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
   }
 }
 
-output appUrl string = 'https://${apiApp.properties.configuration.ingress.fqdn}'
-output containerAppName string = apiApp.name
-output managedEnvironmentName string = containerAppEnv.name
-output acrLoginServer string = enableAcr ? acr.properties.loginServer : ''
+output appUrl string = 'https://${finproofBackend.properties.configuration.ingress.fqdn}'
+output containerAppName string = finproofBackend.name
+output acrLoginServer string = existingAcr.properties.loginServer
+output principalId string = finproofBackend.identity.principalId
