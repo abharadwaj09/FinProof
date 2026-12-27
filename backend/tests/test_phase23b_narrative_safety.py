@@ -110,6 +110,18 @@ def test_revenue_recognition_narrative_requires_matching_policy_topic():
     assert not _is_relevant_narrative(unrelated, unrelated_quote, question, question)
 
 
+def test_product_sales_policy_question_accepts_goods_or_services_policy_excerpt():
+    question = "When does Apple recognize revenue from product sales?"
+    quote = (
+        "The Company recognizes revenue when control of the promised goods or "
+        "services is transferred to the customer."
+    )
+    policy = _item(
+        subsection_title="Revenue Recognition", evidence_type="policy_narrative"
+    )
+    assert _is_relevant_narrative(policy, quote, question, question)
+
+
 def test_legal_topic_guard_uses_item_section_and_regulatory_qualifiers():
     question = (
         "What did Zenith Corp disclose under Item 3 Legal Proceedings "

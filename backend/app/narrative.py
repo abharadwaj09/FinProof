@@ -555,6 +555,7 @@ def _is_relevant_narrative(
         return False
     return not (
         re.search(r"\bproducts?\b", focus, re.IGNORECASE)
+        and not re.search(r"\bproduct\s+sales\b", focus, re.IGNORECASE)
         and "products" not in text_plus
         and "services" in text_plus
     )

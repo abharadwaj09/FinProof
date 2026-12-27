@@ -37,9 +37,13 @@ _COMPONENT_SHARE_DENOMINATOR = (
     r"(?:total\s+)?(?:net\s+sales|revenues?|inventor(?:y|ies)|"
     r"income\s+before\s+income\s+taxes?)"
 )
+_TOTAL_SHARE_DENOMINATOR = (
+    r"(?:total\s+(?:net\s+sales|revenues?|inventor(?:y|ies))|"
+    r"income\s+before\s+income\s+taxes?)"
+)
 _COMBINED_COMPONENT_SHARE = re.compile(
     r"\b(?:what\s+)?(?:percent(?:age)?(?:\s+share)?|share)\s+of\s+(?:the\s+)?"
-    + _COMPONENT_SHARE_DENOMINATOR
+    + _TOTAL_SHARE_DENOMINATOR
     + r"\b|\b(?:iphone|mac|ipad|wearables?|services?|finished\s+goods|"
     r"raw\s+materials|goods\s+in\s+process|foreign)\b.{0,60}"
     r"(?:\b(?:percent(?:age)?|share)\b|%)\s+of\s+(?:the\s+)?"
