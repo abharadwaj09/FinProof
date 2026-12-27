@@ -45,6 +45,7 @@ jobs:
           SEED_ON_START: "false"
         run: |
           python -m pytest -q evaluation/custom_tests
+          python -m pytest -q evaluation/financebench/test_prepare.py
           python -m evaluation.custom_tests.check
           python -m evaluation.custom_tests.check_v2
           python -c "from evaluation.multi_company.run import preflight; preflight('test'); preflight('stretch')"
