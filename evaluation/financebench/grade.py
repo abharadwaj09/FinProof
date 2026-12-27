@@ -158,9 +158,7 @@ def apply_question_currency_scale(
     )
 
 
-def compare_magnitude_quantities(
-    gold: ParsedQuantity, pred: ParsedQuantity
-) -> dict:
+def compare_magnitude_quantities(gold: ParsedQuantity, pred: ParsedQuantity) -> dict:
     """Report magnitude agreement separately from sign convention agreement."""
     gold_magnitude = ParsedQuantity(
         value=abs(gold.value),
