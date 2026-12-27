@@ -118,6 +118,7 @@ test("mobile evidence opens and returns to conversation", async ({ page }) => {
   );
   await capture(page, "analyst");
   await page.locator(".chip").click();
+  await page.getByRole("button", { name: "Expand" }).click();
   await aligned(page, "404,548");
   await capture(page, "assets");
   await page.getByLabel("Close evidence").click();

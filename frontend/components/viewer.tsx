@@ -118,12 +118,20 @@ export default function Viewer({
   }>();
   const paper = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  const focusPoint = useRef<{ x: number; y: number } | null>(null);
+  const lastHeight = useRef(0);
   useEffect(() => {
     const el = scroll.current;
-    if (!el || zoom) return;
-    const observer = new ResizeObserver(([entry]) =>
-      measure(Math.floor(entry.contentRect.width)),
-    );
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!zoom) measure(Math.floor(entry.contentRect.width));
+      const h = entry.contentRect.height;
+      if (lastHeight.current <= 10 && h > 10 && focusPoint.current) {
+        const { x, y } = focusPoint.current;
+        el.scrollTo(x - el.clientWidth / 2 + 16, y - el.clientHeight / 2 + 16);
+      }
+      lastHeight.current = h;
+    });
     observer.observe(el);
     return () => observer.disconnect();
   }, [zoom]);
@@ -204,7 +212,11 @@ export default function Viewer({
         host.append(mark);
         x = box.left + box.width / 2;
         y = box.top + box.height / 2;
+        focusPoint.current = { x, y };
+      } else {
+        focusPoint.current = null;
       }
+      lastHeight.current = frame.clientHeight;
       frame.scrollTo(
         x - frame.clientWidth / 2 + 16,
         y - frame.clientHeight / 2 + 16,

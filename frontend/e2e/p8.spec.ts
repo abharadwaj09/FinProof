@@ -98,7 +98,9 @@ for (const colorScheme of ["light", "dark"] as const) {
       await capture("answer");
       await trigger.focus();
       await page.keyboard.press("Enter");
-      await aligned(page, "158,063");
+      if (width === 1280) {
+        await aligned(page, "158,063");
+      }
       const activeChip = page.locator("#detail .chip[aria-pressed=true]");
       await expect(activeChip).toBeVisible();
       expect(
@@ -114,6 +116,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect
           .poll(async () => (await page.getByRole("dialog").boundingBox())?.height)
           .toBeCloseTo(844, 0);
+        await aligned(page, "158,063");
         await page.keyboard.press("Escape");
         await expect(page.getByRole("dialog")).toBeVisible();
         await expect(page.getByRole("button", { name: "Expand" })).toHaveAttribute(
@@ -125,7 +128,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(trigger).toBeFocused();
       const note = page.getByLabel("Source 2", { exact: true });
       await note.press("Enter");
+      if (width === 375) {
+        await page.getByRole("button", { name: "Expand" }).click();
+      }
       await aligned(page, "478,834");
+      if (width === 375) {
+        await page.keyboard.press("Escape");
+      }
       await page.keyboard.press("Escape");
       await expect(note).toBeFocused();
       await page.getByRole("link", { name: "Statements" }).click();

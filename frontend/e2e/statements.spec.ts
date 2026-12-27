@@ -75,6 +75,14 @@ for (const width of [1280, 375]) {
     await cell("total_assets", "FY2026").getByRole("button").click();
     await expect(page.getByText(/Printed page 34/)).toBeVisible();
     await expect(page.getByTestId("page")).toHaveText("Page 37 of 123");
+    if (width === 375) {
+      const excerpt = page.locator(".mobileExcerpt");
+      await expect(excerpt).toBeVisible();
+      await expect(excerpt.locator("tr.highlighted")).toContainText("404,548");
+      await page.getByRole("button", { name: "Expand" }).click();
+      await expect(page.locator(".pdfScroll")).toBeVisible();
+      await expect(page.getByTestId("highlight")).toBeVisible();
+    }
     await aligned(page, "404,548");
     await capture(page, "evidence");
     await page.getByLabel("Close evidence").click();
