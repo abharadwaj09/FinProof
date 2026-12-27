@@ -38,3 +38,10 @@ def test_wrong_issuer_is_still_rejected_with_boilerplate():
         )
         is not None
     )
+
+
+def test_historical_registrant_alias_matches_current_issuer_name():
+    assert (
+        scope_problem("What was Block's revenue in FY2020?", "Square, Inc.")
+        is None
+    )
