@@ -374,8 +374,7 @@ def scope_problem(question, company, entity=None, peer_companies=None):
     # the original text first. Do this only when the current issuer is named.
     normalized_raw = normalize(raw)
     current_company_named = any(
-        re.search(rf"\b(?:the\s+)?{re.escape(name)}\b", normalized_raw)
-        for name in names
+        re.search(rf"\b(?:the\s+)?{re.escape(name)}\b", normalized_raw) for name in names
     )
     if current_company_named:
         raw = re.sub(
