@@ -74,6 +74,7 @@ def validate_pdf(path: Path) -> int:
     # Read bounded upload bytes from memory so a failing open/repair in MuPDF
     # cannot hold an OS file lock on TemporaryDirectory cleanup on Windows.
     data = path.read_bytes()
+    page_limit = max_pdf_pages()
     try:
         with _pdf_lock, pymupdf.open(stream=data, filetype="pdf") as pdf:
             if pdf.needs_pass:
@@ -82,7 +83,6 @@ def validate_pdf(path: Path) -> int:
                 )
             if not pdf.is_pdf or pdf.is_repaired:
                 raise ValueError("Invalid PDF structure")
-            page_limit = max_pdf_pages()
             if pdf.page_count > page_limit:
                 raise UploadError(
                     413,
