@@ -110,3 +110,19 @@ def test_read_jsonl_reports_line_number_for_invalid_json(tmp_path: Path):
 
     with pytest.raises(ValueError, match=r"bad.jsonl:2: invalid JSON"):
         read_jsonl(source)
+
+
+def test_manifest_ignores_duplicate_metadata_for_unreferenced_document():
+    unused_a = document("UNUSED_2023_10K", "Unused")
+    unused_b = {**unused_a, "doc_period": 2022}
+    result = manifest([question()], [document(), unused_a, unused_b])
+
+    assert result["counts"]["unique_documents"] == 1
+    assert [row["doc_name"] for row in result["documents"]] == ["ACME_2024_10K"]
+
+
+def test_manifest_rejects_conflicting_metadata_for_referenced_document():
+    conflicting = {**document(), "doc_link": "https://example.org/other.pdf"}
+
+    with pytest.raises(ValueError, match="conflicting duplicate document metadata"):
+        manifest([question()], [document(), conflicting])
