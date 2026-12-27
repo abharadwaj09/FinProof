@@ -52,7 +52,7 @@ def read_jsonl(path: Path) -> list[dict]:
             except json.JSONDecodeError as exc:
                 raise ValueError(f"{path}:{line_number}: invalid JSON: {exc}") from exc
             if not isinstance(row, dict):
-                raise ValueError(f"{path}:{line_number}: expected a JSON object")
+                raise TypeError(f"{path}:{line_number}: expected a JSON object")
             rows.append(row)
     if not rows:
         raise ValueError(f"{path}: no JSONL records found")
@@ -64,7 +64,7 @@ def _issuer_split(companies: set[str]) -> tuple[list[str], list[str]]:
     ranked = sorted(
         companies,
         key=lambda name: hashlib.sha256(
-            f"{SPLIT_SEED}:{name.casefold()}".encode("utf-8")
+            f"{SPLIT_SEED}:{name.casefold()}".encode()
         ).digest(),
     )
     test_count = max(1, math.ceil(len(ranked) * 0.20))
