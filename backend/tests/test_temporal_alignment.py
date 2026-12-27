@@ -159,3 +159,73 @@ def test_annual_alignment_does_not_override_scope(annual_evidence, field, value)
     checks, _ = _verify("ratio(average(F1,F2),F3)", annual_evidence)
     assert not next(c for c in checks if c.name == "scope").passed
     assert status(checks) == "insufficient_evidence"
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "add(F3,subtract(F2,F1))",
+        "add(subtract(F2,F1),F3)",
+        "add(F3,subtract(F8,F3))",  # ordinary same-year income formula
+        "ratio(average(F9,F10),add(F3,subtract(F2,F1)))",
+        "multiply(const(365,days),ratio(average(F9,F10),add(F3,subtract(F2,F1))))",
+        (
+            "subtract(add(multiply(const(365,days),ratio(average(F1,F2),F3)),"
+            "multiply(const(365,days),ratio(average(F7,F6),F8))),"
+            "multiply(const(365,days),ratio(average(F9,F10),"
+            "add(F3,subtract(F2,F1)))))"
+        ),
+    ],
+)
+def test_verified_purchases_and_cash_conversion_cycle(annual_evidence, program):
+    checks, _ = _verify(program, annual_evidence)
+    assert status(checks) == "verified", checks
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "add(F3,subtract(F1,F2))",  # reversed inventory movement
+        "add(F3,subtract(F2,F5))",  # nonconsecutive inventory
+        "add(F4,subtract(F2,F1))",  # flow from the wrong fiscal year
+        "add(F8,subtract(F2,F1))",  # revenue is not cost of revenue
+        "add(F3,subtract(F6,F7))",  # receivables are not inventory
+        "ratio(average(F6,F7),add(F3,subtract(F2,F1)))",  # not payable days
+        (
+            "add(multiply(const(360,days),ratio(average(F1,F2),F3)),"
+            "multiply(const(365,days),ratio(average(F9,F10),"
+            "add(F3,subtract(F2,F1)))))"
+        ),
+    ],
+)
+def test_purchases_temporal_proof_is_not_generic_mixed_period_math(
+    annual_evidence, program
+):
+    checks, _ = _verify(program, annual_evidence)
+    assert not next(c for c in checks if c.name == "period").passed
+    assert status(checks) == "insufficient_evidence"
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("scope", "standalone"),
+        ("company", "Other Corp"),
+        ("reporting_basis", "IFRS"),
+        ("restated", True),
+    ],
+)
+def test_purchases_does_not_bypass_scope(annual_evidence, field, value):
+    facts, _ = annual_evidence
+    setattr(facts["F1"], field, value)
+    checks, _ = _verify("add(F3,subtract(F2,F1))", annual_evidence)
+    assert not next(c for c in checks if c.name == "scope").passed
+    assert status(checks) == "insufficient_evidence"
+
+
+def test_purchases_rejects_nonpositive_derived_flow(annual_evidence):
+    facts, _ = annual_evidence
+    facts["F1"].value = Decimal("200")
+    checks, _ = _verify("add(F3,subtract(F2,F1))", annual_evidence)
+    assert not next(c for c in checks if c.name == "period").passed
+    assert status(checks) == "insufficient_evidence"
