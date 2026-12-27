@@ -26,7 +26,7 @@ from .diagnostics import (
 )
 from .disclosures import FootnoteFactProxy, ensure_disclosures_indexed
 from .documents import DB, Problem, SessionID, owned, readable
-from .footnotes import Footnote, links
+from .footnotes import Footnote, attach_indexed_note_links, links
 from .hybrid_retrieval import FastEmbedProvider
 from .metrics import normalize, taxonomy
 from .models import (
@@ -125,33 +125,7 @@ def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
         )
         .order_by(DisclosureItem.pdf_page_index, DisclosureItem.disclosure_id)
     ).all()
-    by_note: dict[str, tuple[FactDisclosureLink, DisclosureItem]] = {}
-    for lnk, item in linked_rows:
-        key = f"Note {item.note_number}" if item.note_number else item.disclosure_id
-        by_note.setdefault(key, (lnk, item))
-    for note in notes:
-        if note.marker in by_note:
-            lnk, item = by_note.pop(note.marker)
-            note.note_title = item.note_title
-            note.link_type = lnk.link_type
-            note.disclosure_id = item.disclosure_id
-            note.bbox = item.bbox
-            if note.pdf_page_index is None:
-                note.pdf_page_index = item.pdf_page_index
-            if not note.excerpt:
-                note.excerpt = item.text[:260]
-    for marker, (lnk, item) in by_note.items():
-        notes.append(
-            Footnote(
-                marker=marker,
-                pdf_page_index=item.pdf_page_index,
-                excerpt=item.text[:260],
-                note_title=item.note_title,
-                link_type=lnk.link_type,
-                disclosure_id=item.disclosure_id,
-                bbox=item.bbox,
-            )
-        )
+    notes = attach_indexed_note_links(notes, linked_rows, fact.document_id)
     return Detail.model_validate(
         {**vars(fact), "value": str(fact.value), "footnotes": notes}
     )

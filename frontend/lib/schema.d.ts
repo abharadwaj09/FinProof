@@ -669,6 +669,8 @@ export interface components {
             disclosure_id?: string | null;
             /** Bbox */
             bbox?: number[] | null;
+            /** Relation Status */
+            relation_status?: "indexed_reference" | "topic_candidate" | "unresolved_marker";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
