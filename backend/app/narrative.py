@@ -97,8 +97,45 @@ _NON_DRIVER_RE = re.compile(
     re.IGNORECASE,
 )
 _CAUSAL_RE = re.compile(
-    r"\b(?:primarily due to|driven by|attributable to|resulted from|because of|due to|partially offset by|reflect(?:s|ed|ing)?)\b",
+    r"\b(?:primarily due to|driven by|attributable to|resulted from|because of|due to|partially offset by|reflect(?:s|ed|ing)?|given\s+(?:our|the|a|an))\b",
     re.IGNORECASE,
+)
+
+# Verbatim presence proves that a quote exists in the PDF, not that it answers
+# the question. These topic guards require a matching subject in the cited
+# excerpt or its local heading before narrative evidence can be accepted.
+_NARRATIVE_TOPIC_GUARDS = (
+    (
+        re.compile(r"\b(?:guidance|outlook|forecast)\b", re.IGNORECASE),
+        re.compile(
+            r"\b(?:guidance|outlook|forecast|strong\s+start|raised?\s+full[- ]year)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        re.compile(r"\b(?:revenue|revenues|sales)\b", re.IGNORECASE),
+        re.compile(r"\b(?:revenue|revenues|sales|net\s+sales)\b", re.IGNORECASE),
+    ),
+    (
+        re.compile(r"\boperating\s+(?:income|profit)\b", re.IGNORECASE),
+        re.compile(r"\boperating\s+(?:income|profit)\b", re.IGNORECASE),
+    ),
+    (
+        re.compile(r"\bnet\s+(?:income|earnings)\b", re.IGNORECASE),
+        re.compile(r"\bnet\s+(?:income|earnings)\b", re.IGNORECASE),
+    ),
+    (
+        re.compile(r"\bgross\s+(?:profit|margin)\b", re.IGNORECASE),
+        re.compile(r"\bgross\s+(?:profit|margin)\b", re.IGNORECASE),
+    ),
+    (
+        re.compile(r"\b(?:litigation|lawsuits?|legal\s+proceedings?)\b", re.IGNORECASE),
+        re.compile(r"\b(?:litigation|lawsuits?|legal\s+proceedings?)\b", re.IGNORECASE),
+    ),
+    (
+        re.compile(r"\b(?:income\s+tax|tax\s+expense|tax\s+benefit)\b", re.IGNORECASE),
+        re.compile(r"\b(?:income\s+tax|tax\s+expense|tax\s+benefit|taxes)\b", re.IGNORECASE),
+    ),
 )
 _NEGATED_CAUSAL_RE = re.compile(
     r"\b(?:was\s+not\s+(?:due|attributable)\s+to|were\s+not\s+(?:due|attributable)\s+to|"
@@ -429,7 +466,26 @@ def _is_relevant_narrative(
         if pair_matches and not any(target_yr in pair for pair in pair_matches):
             return False
 
-    text_plus = ((item.subsection_title or "") + " " + quote).lower()
+    topic_context = " ".join(
+        part
+        for part in (
+            item.note_title or "",
+            item.subsection_title or "",
+            quote,
+        )
+        if part
+    )
+    for question_topic, evidence_topic in _NARRATIVE_TOPIC_GUARDS:
+        if question_topic.search(focus) and not evidence_topic.search(topic_context):
+            return False
+
+    text_plus = (
+        (item.note_title or "")
+        + " "
+        + (item.subsection_title or "")
+        + " "
+        + quote
+    ).lower()
     if (
         re.search(r"\boperating income\b", focus, re.IGNORECASE)
         and "operating income" not in text_plus
@@ -471,6 +527,8 @@ def verify_narrative_claims(
                 verified = False
                 if (
                     0 <= claim.pdf_page_index < pdf.page_count
+                    and (claim.document_id is None or claim.document_id == doc.document_id)
+                    and (claim.company is None or claim.company.casefold() == doc.company.casefold())
                     and not _INJECTION_RE.search(claim.quote)
                     and not _INJECTION_RE.search(claim.text)
                 ):
