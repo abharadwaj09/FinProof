@@ -1099,9 +1099,8 @@ def verify(
             return None
         has_calls = any(isinstance(child, Call) for child in node.args)
         stock_flow = annual_stock_flow(node, facts)
-        day_combination = (
-            node.op in {"add", "subtract", "average"}
-            and all(d == ("days", None) for d in child_dims)
+        day_combination = node.op in {"add", "subtract", "average"} and all(
+            d == ("days", None) for d in child_dims
         )
         compat = False
         if has_calls:
