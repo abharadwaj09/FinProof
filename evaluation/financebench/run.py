@@ -82,7 +82,13 @@ def peak_rss_mb() -> float | None:
     return round(usage / divisor, 2)
 
 
-def verify_baseline_integrity() -> dict:
+def verify_baseline_integrity(*, require_backend_match: bool = True) -> dict:
+    """Verify the pinned baseline is available and identify the evaluated code.
+
+    The default mode is strict and only accepts the original application baseline.
+    Candidate evaluations may opt out of exact backend identity, but their source
+    delta is recorded so post-baseline results cannot be mislabeled as baseline.
+    """
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=REPO_ROOT,
@@ -90,21 +96,52 @@ def verify_baseline_integrity() -> dict:
         text=True,
         check=True,
     ).stdout.strip()
+    baseline = subprocess.run(
+        ["git", "rev-parse", "--verify", f"{BASELINE_COMMIT}^{{commit}}"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if baseline.returncode != 0 or baseline.stdout.strip() != BASELINE_COMMIT:
+        raise RuntimeError(
+            f"Pinned baseline commit {BASELINE_COMMIT} is unavailable; "
+            "fetch the full Git history before running FinanceBench."
+        )
     diff = subprocess.run(
-        ["git", "diff", BASELINE_COMMIT, "--", "backend/app"],
+        ["git", "diff", "--no-ext-diff", BASELINE_COMMIT, head, "--", "backend/app"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    if diff.strip():
+    dirty = subprocess.run(
+        ["git", "status", "--porcelain", "--", "backend/app"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    if dirty.strip():
         raise RuntimeError(
-            f"backend/app differs from required baseline {BASELINE_COMMIT}!"
+            "backend/app contains uncommitted changes; commit or discard them "
+            "before running a reproducible FinanceBench evaluation."
+        )
+    matches = not diff.strip()
+    if require_backend_match and not matches:
+        raise RuntimeError(
+            f"backend/app differs from required baseline {BASELINE_COMMIT}! "
+            "Use --allow-backend-changes only for a separately labeled "
+            "post-baseline candidate evaluation."
         )
     return {
         "required_baseline_commit": BASELINE_COMMIT,
         "head_commit": head,
-        "backend_app_matches_baseline": True,
+        "backend_app_matches_baseline": matches,
+        "evaluation_mode": "baseline" if matches else "post_baseline_candidate",
+        "backend_app_diff_sha256": sha256(diff.encode("utf-8")).hexdigest()
+        if diff
+        else None,
     }
 
 
@@ -422,12 +459,22 @@ def main() -> None:
         default=base / "results" / "held-out-predictions.json",
     )
     parser.add_argument("--poll-timeout", type=float, default=180.0)
+    parser.add_argument(
+        "--allow-backend-changes",
+        action="store_true",
+        help=(
+            "Run a post-baseline candidate evaluation. The artifact records the "
+            "backend source-diff hash and is not labeled as the original baseline."
+        ),
+    )
     args = parser.parse_args()
 
     if args.output.exists():
         parser.error(f"Output already exists (create-only): {args.output}")
 
-    integrity = verify_baseline_integrity()
+    integrity = verify_baseline_integrity(
+        require_backend_match=not args.allow_backend_changes
+    )
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     pdf_manifest = json.loads(args.pdf_manifest.read_text(encoding="utf-8"))
     blind_questions = load_blind_questions(args.questions, manifest, args.split)
@@ -442,6 +489,7 @@ def main() -> None:
         "schema_version": 1,
         "dataset": "Patronus AI FinanceBench open-source sample",
         "split": args.split,
+        "evaluation_mode": integrity["evaluation_mode"],
         "split_label": (
             "public, pre-registered, issuer-held-out (not blind)"
             if args.split == "held_out"

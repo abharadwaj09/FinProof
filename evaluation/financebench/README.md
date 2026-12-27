@@ -59,6 +59,16 @@ The deterministic issuer-disjoint split is computed by SHA-256 of a fixed seed a
 
 The initial baseline must run against the unchanged FinProof application code at `1cc29fcb`, with:
 
+The runner enforces this exact match by default. Its integrity check compares the committed `backend/app` tree with the pinned baseline commit, verifies that the baseline commit is available, and rejects uncommitted backend changes. This strict default protects the original baseline protocol.
+
+For a deliberately post-baseline evaluation (for example, after PR #31 narrative-grounding changes), pass `--allow-backend-changes`. This does **not** weaken or rewrite the original baseline: the sealed artifact records `evaluation_mode=post_baseline_candidate` and a SHA-256 hash of the backend source diff. Use a separate create-only output path and report these results as post-baseline/post-tuning, never as the original baseline.
+
+Example:
+
+```powershell
+python -m evaluation.financebench.run --allow-backend-changes --output evaluation/financebench/results/post-pr31-held-out-predictions.json
+```
+
 - `LLM_PROVIDER=none`.
 - Dense retrieval and reranking disabled.
 - A disposable SQLite database and local file storage.
