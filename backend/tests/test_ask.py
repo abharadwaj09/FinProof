@@ -54,6 +54,14 @@ def test_apple_end_to_end(client, monkeypatch):
         ("operating margin FY2026", "33.01%"),
         ("revenue CAGR FY2024 to FY2026", "10.66%"),
         ("revenue growth FY2026 vs FY2025", "15.06%"),
+        (
+            "What was Apple's total net sales in 2026, and how did it compare with 2025?",
+            "15.06%",
+        ),
+        (
+            "What was the year-over-year percentage change in total net sales from FY2025 to FY2026?",
+            "15.06%",
+        ),
         ("difference in revenue FY2026 and FY2025", "62,673,000,000 USD"),
         ("ratio of operating income to revenue FY2026", "0.33009"),
     ]:
@@ -71,6 +79,18 @@ def test_apple_end_to_end(client, monkeypatch):
             and detail["raw_text"] == data["operands"][0]["raw_text"]
         )
         assert client.get(url, headers=other).status_code == 404
+    for question in (
+        "When does Apple recognize revenue from product sales?",
+        "What is Apple's revenue recognition policy?",
+    ):
+        narrative = post(question).json()
+        assert narrative["status"] == "verified", narrative
+        assert narrative["narrative_status"] == "supported", narrative
+        assert narrative["narrative_claims"]
+        assert all(claim["verified"] for claim in narrative["narrative_claims"])
+        assert narrative["citations"]
+        assert narrative["result"] is None and narrative["formula"] is None
+
     for phrase in ["latest", "most recent", "this year"]:
         result = post(f"{phrase} sales").json()
         assert "Using FY2026, the latest period in this filing" in result["answer"]

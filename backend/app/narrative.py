@@ -27,6 +27,9 @@ ClaimType = Literal[
 
 _NARRATIVE_TRIGGER = re.compile(
     r"\b(?:reasons?|why\b|describe|summarize|summary|explain(?:ed|s|ing)?|explanation|drivers?|factors?|attribution|"
+    r"revenue\s+recognition|recognition\s+of\s+revenue|recognition\s+policy|accounting\s+polic(?:y|ies)|"
+    r"recogniz(?:e|es|ed|ing)\s+revenue|recognis(?:e|es|ed|ing)\s+revenue|"
+    r"when\s+(?:does|do|is|are)\s+.{1,60}\s+recogniz\w*|"
     r"disclose[ds]?|disclosures?|what\s+(?:did|does)\s+.+\s+(?:say|note|state|disclose|report\s+about)|commentary|narrative|"
     r"legal\s+proceedings?|litigation|lawsuits?|regulatory|compliance|contingenc(?:y|ies)|"
     r"consent\s+decree|cybersecurity|risk\s+factors?|penalt(?:y|ies)|basel(?:\s+iii)?|"
@@ -117,6 +120,19 @@ _NARRATIVE_TOPIC_GUARDS = (
         re.compile(r"\b(?:revenue|revenues|sales|net\s+sales)\b", re.IGNORECASE),
     ),
     (
+        re.compile(
+            r"\b(?:revenue\s+recognition|recognition\s+of\s+revenue|recognition\s+policy|"
+            r"recogniz(?:e|es|ed|ing)\s+revenue|recognis(?:e|es|ed|ing)\s+revenue)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:revenue\s+recognition|recognition\s+of\s+revenue|"
+            r"recogniz(?:e|s|ed|ing)\s+revenue|recognis(?:e|s|ed|ing)\s+revenue|"
+            r"revenue\s+is\s+recogniz\w*|revenue\s+is\s+recognis\w*)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
         re.compile(r"\boperating\s+(?:income|profit)\b", re.IGNORECASE),
         re.compile(r"\boperating\s+(?:income|profit)\b", re.IGNORECASE),
     ),
@@ -202,6 +218,9 @@ class NarrativeBundle(BaseModel):
 
 _EXPLICIT_NARRATIVE_RE = re.compile(
     r"\b(?:describe|summarize|summary|explain|reasons?|why\b|drivers?|factors?|attribution|"
+    r"revenue\s+recognition|recognition\s+of\s+revenue|recognition\s+policy|accounting\s+polic(?:y|ies)|"
+    r"recogniz(?:e|es|ed|ing)\s+revenue|recognis(?:e|es|ed|ing)\s+revenue|"
+    r"when\s+(?:does|do|is|are)\s+.{1,60}\s+recogniz\w*|"
     r"what\s+did\s+.{1,60}\s+(?:say|note|state|disclose|report\s+about)|"
     r"what\s+does\s+.{1,60}\s+(?:say|note|state|disclose)|"
     r"commentary|narrative|pending\s+litigation|risk\s+factors?|regulatory\s+risks?|"

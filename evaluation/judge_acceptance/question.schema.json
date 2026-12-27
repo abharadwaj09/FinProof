@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FinProof independent judge-acceptance question",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "question_id",
+    "issuer",
+    "source_url",
+    "retrieved_at",
+    "pdf_sha256",
+    "pdf_page_count",
+    "category",
+    "question",
+    "expected_outcome",
+    "gold_answer",
+    "evidence"
+  ],
+  "properties": {
+    "question_id": {"type": "string", "pattern": "^JQ-[0-9]{3}$"},
+    "issuer": {"type": "string", "minLength": 1},
+    "source_url": {"type": "string", "format": "uri"},
+    "retrieved_at": {"type": "string", "format": "date-time"},
+    "pdf_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "pdf_page_count": {"type": "integer", "minimum": 1},
+    "layout_tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "simple_table",
+          "multi_level_header",
+          "wrapped_row_label",
+          "merged_cells",
+          "cross_page_table",
+          "footnote_schedule",
+          "narrative_only",
+          "scanned_page"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "numeric_lookup",
+        "two_period_comparison",
+        "multi_hop_numeric",
+        "table_footnote",
+        "narrative_policy",
+        "combined_numeric_narrative",
+        "abstention"
+      ]
+    },
+    "question": {"type": "string", "minLength": 8, "maxLength": 2000},
+    "expected_outcome": {"type": "string", "enum": ["answer", "abstain"]},
+    "gold_answer": {"type": ["string", "null"]},
+    "acceptable_numeric_values": {"type": "array", "items": {"type": "string"}},
+    "absolute_tolerance": {"type": ["string", "null"]},
+    "expected_currency": {"type": ["string", "null"]},
+    "expected_unit": {"type": ["string", "null"]},
+    "expected_periods": {"type": "array", "items": {"type": "string"}},
+    "expected_formula": {"type": ["string", "null"]},
+    "abstention_reason": {"type": ["string", "null"]},
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["page_index", "evidence_kind", "description"],
+        "properties": {
+          "page_index": {"type": "integer", "minimum": 0},
+          "evidence_kind": {
+            "type": "string",
+            "enum": [
+              "statement_cell",
+              "note_table_cell",
+              "narrative_passage",
+              "legal_clause"
+            ]
+          },
+          "description": {"type": "string", "minLength": 1},
+          "row_label": {"type": ["string", "null"]},
+          "column_label": {"type": ["string", "null"]},
+          "bbox": {
+            "type": ["array", "null"],
+            "items": {"type": "number"},
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "quote": {"type": ["string", "null"]},
+          "section": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "reviewer_notes": {"type": ["string", "null"]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"expected_outcome": {"const": "abstain"}}},
+      "then": {
+        "properties": {
+          "abstention_reason": {"type": "string", "minLength": 5}
+        }
+      }
+    }
+  ]
+}

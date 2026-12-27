@@ -5,6 +5,9 @@ import pymupdf
 from app.narrative import (
     NarrativeClaim,
     _is_relevant_narrative,
+    classify_answer_type,
+    is_explicit_narrative_request,
+    requests_narrative,
     verify_narrative_claims,
 )
 
@@ -77,6 +80,28 @@ def test_narrative_source_verification_rejects_wrong_document_or_company(tmp_pat
     assert not wrong_document[0].verified
     assert not wrong_company[0].verified
     assert matching[0].verified
+
+
+def test_revenue_recognition_policy_questions_route_to_narrative():
+    for question in (
+        "When does Apple recognize revenue from product sales?",
+        "What is Apple's revenue recognition policy?",
+    ):
+        assert is_explicit_narrative_request(question)
+        assert requests_narrative(question)
+        assert classify_answer_type(question) == "narrative"
+
+
+def test_revenue_recognition_narrative_requires_matching_policy_topic():
+    question = "What is Apple's revenue recognition policy?"
+    quote = (
+        "We recognize revenue when control of the promised goods or services "
+        "is transferred to the customer."
+    )
+    policy = _item(subsection_title="Revenue Recognition", evidence_type="policy_narrative")
+    unrelated = _item(subsection_title="Legal Proceedings")
+    assert _is_relevant_narrative(policy, quote, question, question)
+    assert not _is_relevant_narrative(unrelated, quote, question, question)
 
 
 def test_legal_topic_guard_uses_item_section_and_regulatory_qualifiers():

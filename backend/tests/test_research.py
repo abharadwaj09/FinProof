@@ -121,3 +121,20 @@ def test_synonyms_count_once_in_concept_similarity():
     from app.retrieval import rank
 
     assert rank("turnover", ["revenue sales unrelated", "sales"]) == [1, 0]
+
+
+
+def test_revenue_recognition_search_prefers_policy_over_legal_and_tax_mentions():
+    pages = [
+        "Legal Proceedings\nThe company is defending litigation that references revenue "
+        "recognition practices and customer claims.",
+        "Note 1\nSummary of Significant Accounting Policies\nRevenue Recognition\n"
+        "We recognize revenue when control of promised goods and services transfers "
+        "to the customer.",
+        "Income Taxes\nThe tax authorities are reviewing the company's revenue and "
+        "deductions in an ongoing examination.",
+    ]
+    results = search(pages, "Apple revenue recognition policy")
+    assert results
+    assert results[0].pdf_page_index == 1
+    assert "Revenue Recognition" in results[0].text
