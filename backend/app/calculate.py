@@ -200,6 +200,13 @@ def _step_label(
     def arg_name(ref: str) -> str:
         if ref in prior:
             return prior[ref].step_id.upper()
+        if ref.startswith("const(") and ref.endswith(")"):
+            inner = ref[6:-1]
+            parts_c = inner.split(",", 1)
+            if len(parts_c) == 2:
+                val, unit = parts_c
+                return f"{val} {unit}" if unit != "scalar" else val
+            return ref
         f = facts[ref]
         raw_slug = re.sub(r"[^a-zA-Z0-9 ]+", " ", f.metric_raw).strip()
         name = (f.metric_normalized or raw_slug or ref).replace("_", " ")
@@ -327,6 +334,9 @@ def execute(
         if outcome.unit == "pp":
             with localcontext(rounding=ROUND_HALF_EVEN):
                 answer = f"{outcome.value:.2f} percentage points"
+        elif outcome.unit == "days":
+            with localcontext(rounding=ROUND_HALF_EVEN):
+                answer = f"{outcome.value:.2f} days"
         elif kind == "percent":
             with localcontext(rounding=ROUND_HALF_EVEN):
                 answer = f"{outcome.value:.2f}% (percentage)"
