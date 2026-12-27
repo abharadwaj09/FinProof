@@ -225,7 +225,7 @@ def test_purchases_does_not_bypass_scope(annual_evidence, field, value):
 
 def test_purchases_rejects_nonpositive_derived_flow(annual_evidence):
     facts, _ = annual_evidence
-    facts["F1"].value = Decimal("200")
+    facts["F1"].value = Decimal(200)
     checks, _ = _verify("add(F3,subtract(F2,F1))", annual_evidence)
     assert not next(c for c in checks if c.name == "period").passed
     assert status(checks) == "insufficient_evidence"
