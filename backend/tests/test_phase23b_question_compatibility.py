@@ -24,14 +24,17 @@ def test_financial_analyst_perspective_boilerplate_is_not_an_unknown_entity():
 
 
 def test_former_name_is_not_accepted_without_current_company_reference():
-    assert scope_problem(
-        "What was Square's revenue in FY2016?", "Block, Inc."
-    ) is not None
+    assert (
+        scope_problem("What was Square's revenue in FY2016?", "Block, Inc.") is not None
+    )
 
 
 def test_wrong_issuer_is_still_rejected_with_boilerplate():
-    assert scope_problem(
-        "Considering the data, what was Coca-Cola revenue in FY2024? "
-        "Round your answer to two decimal places.",
-        "PepsiCo, Inc.",
-    ) is not None
+    assert (
+        scope_problem(
+            "Considering the data, what was Coca-Cola revenue in FY2024? "
+            "Round your answer to two decimal places.",
+            "PepsiCo, Inc.",
+        )
+        is not None
+    )
