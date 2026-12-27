@@ -1,0 +1,80 @@
+from types import SimpleNamespace
+
+import pymupdf
+
+from app.narrative import (
+    NarrativeClaim,
+    _is_relevant_narrative,
+    verify_narrative_claims,
+)
+
+
+def _item(*, subsection_title, evidence_type="mda_narrative"):
+    return SimpleNamespace(
+        evidence_type=evidence_type,
+        subsection_title=subsection_title,
+        note_title=None,
+        text="",
+    )
+
+
+def test_narrative_causal_answer_rejects_verbatim_but_off_topic_excerpt():
+    question = "As of FY2023Q1, why did PepsiCo raise full year guidance for FY2023?"
+    unrelated = _item(subsection_title="Foreign exchange translation")
+    quote = "Foreign currency translation reflected movements in exchange rates."
+
+    assert not _is_relevant_narrative(unrelated, quote, question, question)
+
+
+def test_narrative_causal_answer_accepts_topic_matched_guidance_excerpt():
+    question = "As of FY2023Q1, why did PepsiCo raise full year guidance for FY2023?"
+    relevant = _item(subsection_title="Full-Year Guidance")
+    quote = (
+        "Given our strong start to the year, we now expect full-year 2023 "
+        "organic revenue to increase 8 percent."
+    )
+
+    assert _is_relevant_narrative(relevant, quote, question, question)
+
+
+def _claim(*, document_id="doc-1", company="PepsiCo", bbox):
+    quote = "Given our strong start to the year."
+    return NarrativeClaim(
+        claim_id="claim-1",
+        document_id=document_id,
+        company=company,
+        claim_type="management_attribution",
+        text=quote,
+        quote=quote,
+        source_section="mda",
+        disclosure_id="disclosure-1",
+        pdf_page_index=0,
+        bbox=bbox,
+        verified=False,
+    )
+
+
+def test_narrative_source_verification_rejects_wrong_document_or_company(tmp_path):
+    quote = "Given our strong start to the year."
+    pdf = pymupdf.open()
+    page = pdf.new_page()
+    page.insert_text((72, 72), quote)
+    bbox = list(page.search_for(quote)[0])
+    path = tmp_path / "narrative.pdf"
+    pdf.save(path)
+    pdf.close()
+
+    document = SimpleNamespace(document_id="doc-1", company="PepsiCo")
+    wrong_document = verify_narrative_claims(
+        [_claim(document_id="doc-2", bbox=bbox)], document, path
+    )
+    wrong_company = verify_narrative_claims(
+        [_claim(company="Frito-Lay", bbox=bbox)], document, path
+    )
+    matching = verify_narrative_claims(
+        [_claim(bbox=bbox)], document, path
+    )
+
+    assert not wrong_document[0].verified
+    assert not wrong_company[0].verified
+    assert matching[0].verified
