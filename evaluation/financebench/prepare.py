@@ -149,6 +149,12 @@ def build_manifest(
             errors.append(f"{qid}: missing company")
         else:
             question_companies.add(company)
+            metadata = document_map.get(doc_name) if isinstance(doc_name, str) else None
+            if metadata and metadata.get("company") != company:
+                errors.append(
+                    f"{qid}: question company {company!r} does not match "
+                    f"document metadata company {metadata.get('company')!r}"
+                )
         if isinstance(doc_name, str):
             question_docs[doc_name] += 1
             doc_questions[doc_name].append(qid)
