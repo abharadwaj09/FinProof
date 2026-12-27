@@ -573,7 +573,7 @@ def test_apple_multihop_vertical_slice_and_apple_v2_fixes(client, monkeypatch):
         assert len(data["operands"]) == n_operands
         assert len(data["citations"]) == n_operands
         assert len(data["steps"]) == n_steps
-        assert len(data["checks"]) == 7 and all(c["passed"] for c in data["checks"])
+        assert len(data["checks"]) == 8 and all(c["passed"] for c in data["checks"])
         # Verify final step matches result identically and all fact citations are readable only by owner
         assert data["steps"][-1]["value"] == data["result"]["value"]
         for cite in data["citations"]:
