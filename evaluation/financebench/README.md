@@ -22,7 +22,7 @@ Citation: Islam et al., *FinanceBench: A New Benchmark for Financial Question An
 
 ## Important schema observation
 
-The upstream README documents an evidence field named `evidence_doc_name` and metadata field `comany_sector_gics`. In the pinned JSONL records inspected for this adapter, the actual fields are `evidence.doc_name` and `gics_sector`. The adapter accepts the documented evidence alias when present, but validates the actual pinned schema and checks that each evidence document matches the question's `doc_name`.
+The upstream README documents an evidence field named `evidence_doc_name` and metadata field `comany_sector_gics`. In the pinned JSONL records inspected for this adapter, the actual fields are `evidence.doc_name` and `gics_sector`. The adapter accepts the documented evidence alias when present, but validates the actual pinned schema and checks that each evidence document matches the question's `doc_name`. The metadata file has 361 rows and one duplicate name for a document not referenced by the 150 questions; unused duplicate metadata is ignored, while conflicting metadata for a question-referenced document is rejected.
 
 Evidence page numbers are **zero-indexed physical PDF page indices**, not printed page numbers. Never compare them directly to a one-indexed page label without converting.
 
