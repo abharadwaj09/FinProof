@@ -107,7 +107,7 @@ def search(pages, query):
             text = page[start : start + 720].strip()
             if text:
                 chunks.append(Passage(pdf_page_index=index, text=text))
-                headings.append(_section_heading_at(page, start))
+                headings.append(_section_heading_at(page, start + len(text)))
             if len(chunks) >= 5000:
                 break
         if len(chunks) >= 5000:

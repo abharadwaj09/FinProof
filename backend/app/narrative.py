@@ -29,7 +29,7 @@ _NARRATIVE_TRIGGER = re.compile(
     r"\b(?:reasons?|why\b|describe|summarize|summary|explain(?:ed|s|ing)?|explanation|drivers?|factors?|attribution|"
     r"revenue\s+recognition|recognition\s+of\s+revenue|recognition\s+policy|accounting\s+polic(?:y|ies)|"
     r"recogniz(?:e|es|ed|ing)\s+revenue|recognis(?:e|es|ed|ing)\s+revenue|"
-    r"when\s+(?:does|do|is|are)\s+.{1,60}\s+recogniz\w*|"
+    r"when\s+(?:does|do|is|are)\s+.{1,60}\s+recogn(?:iz|is)\w*|"
     r"disclose[ds]?|disclosures?|what\s+(?:did|does)\s+.+\s+(?:say|note|state|disclose|report\s+about)|commentary|narrative|"
     r"legal\s+proceedings?|litigation|lawsuits?|regulatory|compliance|contingenc(?:y|ies)|"
     r"consent\s+decree|cybersecurity|risk\s+factors?|penalt(?:y|ies)|basel(?:\s+iii)?|"
@@ -161,6 +161,19 @@ _NARRATIVE_TOPIC_GUARDS = (
         ),
     ),
 )
+_REVENUE_RECOGNITION_POLICY_QUESTION_RE = re.compile(
+    r"\b(?:revenue\s+recognition|recognition\s+of\s+revenue|recognition\s+policy|"
+    r"recogniz(?:e|es|ed|ing)\s+revenue|recognis(?:e|es|ed|ing)\s+revenue)\b",
+    re.IGNORECASE,
+)
+_REVENUE_RECOGNITION_POLICY_EVIDENCE_RE = re.compile(
+    r"\b(?:recogniz(?:e|es|ed|ing)\s+revenue|recognis(?:e|es|ed|ing)\s+revenue|"
+    r"revenue\s+is\s+recogniz\w*|revenue\s+is\s+recognis\w*|"
+    r"control\s+of\s+(?:the\s+)?(?:promised\s+)?(?:goods|products|services)|"
+    r"performance\s+obligations?)\b",
+    re.IGNORECASE,
+)
+
 _NEGATED_CAUSAL_RE = re.compile(
     r"\b(?:was\s+not\s+(?:due|attributable)\s+to|were\s+not\s+(?:due|attributable)\s+to|"
     r"not\s+(?:primarily\s+)?driven\s+by|did\s+not\s+materially\s+(?:affect|impact|change))\b",
@@ -512,6 +525,11 @@ def _is_relevant_narrative(
     for question_topic, evidence_topic in _NARRATIVE_TOPIC_GUARDS:
         if question_topic.search(focus) and not evidence_topic.search(topic_context):
             return False
+    if (
+        _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(focus)
+        and not _REVENUE_RECOGNITION_POLICY_EVIDENCE_RE.search(quote)
+    ):
+        return False
 
     text_plus = (
         (item.note_title or "") + " " + (item.subsection_title or "") + " " + quote
