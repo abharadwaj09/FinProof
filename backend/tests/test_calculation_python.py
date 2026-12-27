@@ -190,7 +190,6 @@ def test_python_timeout_fails_closed(facts, monkeypatch):
     assert replay.value is None
 
 
-
 def test_replay_preserves_safe_source_attribution(facts):
     first, second = facts["F1"], facts["F2"]
     first.source_kind = "footnote"
