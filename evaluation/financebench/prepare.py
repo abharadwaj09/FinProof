@@ -82,20 +82,35 @@ def build_manifest(
     enforce_canonical: bool = True,
 ) -> dict:
     errors: list[str] = []
-    document_map: dict[str, dict] = {}
+    question_doc_names = {
+        row.get("doc_name")
+        for row in question_rows
+        if isinstance(row.get("doc_name"), str)
+    }
+    document_groups: dict[str, list[dict]] = defaultdict(list)
     for index, row in enumerate(document_rows, start=1):
         name = row.get("doc_name")
         if not isinstance(name, str) or not name:
             errors.append(f"document metadata row {index}: missing doc_name")
             continue
-        if name in document_map:
-            errors.append(f"duplicate document metadata: {name}")
-        document_map[name] = row
+        document_groups[name].append(row)
         link = row.get("doc_link")
         if not isinstance(link, str) or urlparse(link).scheme != "https":
             errors.append(f"{name}: doc_link must be an HTTPS URL")
         if not row.get("company") or not row.get("doc_type"):
             errors.append(f"{name}: missing company or doc_type")
+
+    document_map: dict[str, dict] = {}
+    for name in question_doc_names:
+        candidates = document_groups.get(name, [])
+        if not candidates:
+            errors.append(f"missing document metadata for {name}")
+            continue
+        signatures = {json.dumps(row, sort_keys=True) for row in candidates}
+        if len(signatures) > 1:
+            errors.append(f"conflicting duplicate document metadata for referenced document: {name}")
+            continue
+        document_map[name] = candidates[0]
 
     question_ids: set[str] = set()
     question_counts: Counter[str] = Counter()
