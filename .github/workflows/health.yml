@@ -3,24 +3,18 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '23 * * * *'
+    - cron: '23 */6 * * *'
 permissions:
   contents: read
 concurrency:
-  group: finproof-service-health
+  group: finproof-service-health-${{ github.event.schedule || github.run_id }}
   cancel-in-progress: false
 jobs:
-  probe:
+  probe-render:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 * * * *'
+    name: Probe Render (hourly)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - service: Render
-            origin: https://finproof.onrender.com
-          - service: Azure Container Apps
-            origin: https://finproof-backend.greenpebble-206bceae.uaenorth.azurecontainerapps.io
-    name: Probe ${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,4 +23,19 @@ jobs:
       - name: Install probe dependency
         run: python -m pip install 'httpx>=0.28,<1'
       - name: Check liveness and database readiness
-        run: python scripts/check_service.py "${{ matrix.origin }}"
+        run: python scripts/check_service.py "https://finproof.onrender.com"
+
+  probe-azure:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 */6 * * *'
+    name: Probe Azure Container Apps (every six hours)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install probe dependency
+        run: python -m pip install 'httpx>=0.28,<1'
+      - name: Check liveness and database readiness
+        run: python scripts/check_service.py "https://finproof-backend.greenpebble-206bceae.uaenorth.azurecontainerapps.io"
