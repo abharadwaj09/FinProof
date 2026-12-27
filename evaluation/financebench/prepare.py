@@ -104,7 +104,6 @@ def build_manifest(
     evidence_pages: dict[str, set[int]] = defaultdict(set)
     evidence_count = 0
     doc_questions: dict[str, list[str]] = defaultdict(list)
-    type_companies: dict[str, set[str]] = defaultdict(set)
 
     for index, row in enumerate(question_rows, start=1):
         qid = str(row.get("financebench_id", ""))
@@ -133,8 +132,6 @@ def build_manifest(
             errors.append(f"{qid}: missing company")
         else:
             question_companies.add(company)
-            if qtype in QUESTION_TYPES:
-                type_companies[qtype].add(company)
         if isinstance(doc_name, str):
             question_docs[doc_name] += 1
             doc_questions[doc_name].append(qid)
@@ -185,7 +182,7 @@ def build_manifest(
     if errors:
         raise ValueError("FinanceBench validation failed:\n- " + "\n- ".join(errors))
 
-    development_companies, test_companies = _issuer_split(question_companies)
+    _, test_companies = _issuer_split(question_companies)
     test_company_set = set(test_companies)
     development_questions = [
         row
@@ -266,7 +263,6 @@ def build_manifest(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    root = Path(__file__).resolve().parents[2]
     private = Path(__file__).resolve().parent / "private_data"
     parser.add_argument(
         "--questions",
