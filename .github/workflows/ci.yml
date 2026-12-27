@@ -2,15 +2,20 @@ name: Test CI
 
 on:
   push:
-    branches: [main, "p*"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: finproof-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   backend-and-eval:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,6 +52,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,6 +75,7 @@ jobs:
 
   windows-compatibility:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -101,6 +108,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: [backend-and-eval, frontend]
     steps:
       - uses: actions/checkout@v4
@@ -139,12 +147,18 @@ jobs:
           (cd frontend && npx next start -p 3000) &
           web_pid=$!
           trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          ready=false
           for _ in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8000/health/ready >/dev/null && curl -fsS http://localhost:3000/ >/dev/null; then
+              ready=true
               break
             fi
             sleep 1
           done
+          if [[ "$ready" != true ]]; then
+            echo "Backend or frontend did not become ready within 60 seconds."
+            exit 1
+          fi
           (cd frontend && npx playwright test)
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -152,3 +166,13 @@ jobs:
           name: playwright-test-results
           path: frontend/test-results/
           retention-days: 7
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [backend-and-eval, frontend, windows-compatibility, e2e]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build production backend image
+        run: docker build -f backend/Dockerfile -t finproof:ci .
