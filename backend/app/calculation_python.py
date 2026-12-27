@@ -60,7 +60,7 @@ class PythonExecution:
     error: str | None = None
 
 
-def _safe_fact_comment(fact) -> str:
+def _safe_fact_comment(fact, document_number: int | None = None) -> str:
     metric = getattr(fact, "metric_normalized", None)
     if not isinstance(metric, str) or not re.fullmatch(r"[a-z0-9_]{1,80}", metric):
         metric = "financial_fact"
@@ -77,18 +77,29 @@ def _safe_fact_comment(fact) -> str:
         or getattr(fact, "source_kind", None) == "footnote"
         else "statement"
     )
-    suffix = f" page_{page}" if page is not None else ""
-    return f"  # {metric} {period} {source}{suffix}"
+    parts = [f"doc_{document_number}"] if document_number is not None else []
+    if source == "footnote":
+        parts.append(source)
+        note = getattr(fact, "note_number", None)
+        if isinstance(note, str) and re.fullmatch(r"[A-Za-z0-9.]{1,12}", note):
+            parts.append(f"Note {note}")
+        parts.extend([metric, period])
+    else:
+        parts.extend([metric, period, source])
+    if page is not None:
+        parts.append(f"page_{page}")
+    return "  # " + " ".join(parts)
 
 
-def _fact_assignment(name: str, fact) -> str:
+def _fact_assignment(name: str, fact, document_number: int | None = None) -> str:
     value = getattr(fact, "value", None)
     scale = getattr(fact, "scale", None)
     if not isinstance(value, Decimal) or not value.is_finite():
         raise ValueError("A finite Decimal source value is required.")
     if type(scale) is not int or not 1 <= scale <= _SAFE_SCALE_MAX:
         raise ValueError("A positive bounded integer source scale is required.")
-    return f'    {name} = Decimal("{value}") * {scale}{_safe_fact_comment(fact)}'
+    comment = _safe_fact_comment(fact, document_number)
+    return f'    {name} = Decimal("{value}") * {scale}{comment}'
 
 
 def _base_lines(facts: list[tuple[str, object]]) -> list[str]:
@@ -97,7 +108,19 @@ def _base_lines(facts: list[tuple[str, object]]) -> list[str]:
         "",
         "with localcontext(Context(prec=34, rounding=ROUND_HALF_EVEN)):",
     ]
-    lines.extend(_fact_assignment(name, fact) for name, fact in facts)
+    document_numbers: dict[str, int] = {}
+    for _, fact in facts:
+        document_id = getattr(fact, "document_id", None)
+        if isinstance(document_id, str) and document_id not in document_numbers:
+            document_numbers[document_id] = len(document_numbers) + 1
+    multi_document = len(document_numbers) > 1
+    for name, fact in facts:
+        number = (
+            document_numbers.get(getattr(fact, "document_id", None))
+            if multi_document
+            else None
+        )
+        lines.append(_fact_assignment(name, fact, number))
     return lines
 
 

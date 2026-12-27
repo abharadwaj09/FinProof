@@ -371,7 +371,10 @@ function Response({
                     <code>{code}</code>
                   </pre>
                   <p className="sub my-2">Exact server stdout:</p>
-                  <pre className="max-w-full overflow-x-auto bg-muted p-3">
+                  <pre
+                    className="max-w-full overflow-x-auto bg-muted p-3"
+                    aria-label="Python execution output"
+                  >
                     <code>{a.python_output ?? "No numeric output"}</code>
                   </pre>
                   <p className="sub my-2">

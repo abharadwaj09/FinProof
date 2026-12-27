@@ -188,3 +188,27 @@ def test_python_timeout_fails_closed(facts, monkeypatch):
     assert replay.error is not None
     assert "2-second" in replay.error
     assert replay.value is None
+
+
+
+def test_replay_preserves_safe_source_attribution(facts):
+    first, second = facts["F1"], facts["F2"]
+    first.source_kind = "footnote"
+    first.note_number = "7"
+    second.document_id = "other_document"
+    tree = parse("subtract(F2,F1)")
+    code = generate_calculation_python(tree, facts)
+    assert "# doc_1 revenue FY2026 statement page_1" in code
+    assert "# doc_2 footnote Note 7 revenue FY2024 page_1" in code
+    assert "other_document" not in code
+    replay = execute_python(code)
+    assert replay.error is None
+    assert replay.value == Decimal(20)
+
+    first.note_number = "7\nimport os"
+    first.metric_normalized = "revenue\nprint(999)"
+    code = generate_calculation_python(tree, facts)
+    assert "# doc_2 footnote financial_fact FY2024 page_1" in code
+    assert "import os" not in code
+    assert "print(999)" not in code
+    assert execute_python(code).value == Decimal(20)
