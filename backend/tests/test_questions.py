@@ -52,7 +52,7 @@ def test_refusal(text):
 def test_length(text):
     with pytest.raises(UploadError):
         clean(text)
-    assert clean("a" * 500) == "a" * 500
+    assert clean("a" * 2000) == "a" * 2000
     assert clean(" sale\x00s\tFY2026 ") == "sales FY2026"
 
 
