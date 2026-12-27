@@ -525,10 +525,9 @@ def _is_relevant_narrative(
     for question_topic, evidence_topic in _NARRATIVE_TOPIC_GUARDS:
         if question_topic.search(focus) and not evidence_topic.search(topic_context):
             return False
-    if (
-        _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(focus)
-        and not _REVENUE_RECOGNITION_POLICY_EVIDENCE_RE.search(quote)
-    ):
+    if _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(
+        focus
+    ) and not _REVENUE_RECOGNITION_POLICY_EVIDENCE_RE.search(quote):
         return False
 
     text_plus = (

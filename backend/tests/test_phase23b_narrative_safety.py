@@ -98,16 +98,16 @@ def test_revenue_recognition_narrative_requires_matching_policy_topic():
         "We recognize revenue when control of the promised goods or services "
         "is transferred to the customer."
     )
-    policy = _item(subsection_title="Revenue Recognition", evidence_type="policy_narrative")
+    policy = _item(
+        subsection_title="Revenue Recognition", evidence_type="policy_narrative"
+    )
     unrelated = _item(subsection_title="Legal Proceedings")
     unrelated_quote = (
         "The company is defending litigation involving revenue recognition disputes "
         "with customers."
     )
     assert _is_relevant_narrative(policy, quote, question, question)
-    assert not _is_relevant_narrative(
-        unrelated, unrelated_quote, question, question
-    )
+    assert not _is_relevant_narrative(unrelated, unrelated_quote, question, question)
 
 
 def test_legal_topic_guard_uses_item_section_and_regulatory_qualifiers():

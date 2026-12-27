@@ -123,7 +123,6 @@ def test_synonyms_count_once_in_concept_similarity():
     assert rank("turnover", ["revenue sales unrelated", "sales"]) == [1, 0]
 
 
-
 def test_revenue_recognition_search_prefers_policy_over_legal_and_tax_mentions():
     pages = [
         (

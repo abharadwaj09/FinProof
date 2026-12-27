@@ -51,7 +51,6 @@ def test_historical_registrant_alias_matches_only_with_explicit_rename_context()
     )
 
 
-
 def test_single_metric_pronoun_comparison_has_an_unambiguous_antecedent():
     question = (
         "What was Apple's total net sales in 2026, and how did it compare with 2025?"

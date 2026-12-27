@@ -250,21 +250,14 @@ def rank(query, passages, limit=5, headings=None):
     n = len(counts)
     mean = sum(d.total() for d in counts) / n or 1
     df = Counter(w for d in counts for w in d)
-    weights = {
-        w: math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5))
-        for w in set(words)
-    }
-    query_phrases = [
-        " ".join(words[index : index + 2])
-        for index in range(len(words) - 1)
-    ]
+    weights = {w: math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5)) for w in set(words)}
+    query_phrases = [" ".join(words[index : index + 2]) for index in range(len(words) - 1)]
     scores = []
     for i, d in enumerate(counts):
         heading = headings[i] or ""
         searchable = f"{heading} {passages[i]}"
         if required_aliases and not any(
-            re.search(alias, searchable, re.IGNORECASE)
-            for alias in required_aliases
+            re.search(alias, searchable, re.IGNORECASE) for alias in required_aliases
         ):
             continue
         norm = 1.2 * (0.25 + 0.75 * d.total() / mean)
@@ -285,10 +278,7 @@ def rank(query, passages, limit=5, headings=None):
             continue
         cosine = overlap / math.sqrt(len(v) * len(q)) if overlap and v else 0.0
         score = (
-            bm
-            + cosine * sum(weights.values())
-            + heading_overlap * 2.0
-            + phrase_bonus
+            bm + cosine * sum(weights.values()) + heading_overlap * 2.0 + phrase_bonus
         )
         scores.append((score, i))
     return [i for _, i in sorted(scores, key=lambda pair: (-pair[0], pair[1]))[:limit]]
