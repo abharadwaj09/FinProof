@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: finproof-ci-${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  group: finproof-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
