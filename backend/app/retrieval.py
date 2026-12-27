@@ -251,7 +251,9 @@ def rank(query, passages, limit=5, headings=None):
     mean = sum(d.total() for d in counts) / n or 1
     df = Counter(w for d in counts for w in d)
     weights = {w: math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5)) for w in set(words)}
-    query_phrases = [" ".join(words[index : index + 2]) for index in range(len(words) - 1)]
+    query_phrases = [
+        " ".join(words[index : index + 2]) for index in range(len(words) - 1)
+    ]
     scores = []
     for i, d in enumerate(counts):
         heading = headings[i] or ""
