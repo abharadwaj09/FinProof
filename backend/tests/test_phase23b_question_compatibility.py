@@ -88,7 +88,5 @@ def test_component_percentage_share_still_uses_disclosure_planning():
 
 
 def test_generic_expense_share_is_not_misrouted_to_component_disclosures():
-    question = (
-        "What were R&D plus SG&A expenses as a percentage of revenue in FY2026?"
-    )
+    question = "What were R&D plus SG&A expenses as a percentage of revenue in FY2026?"
     assert not is_disclosure_question(question)
