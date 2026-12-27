@@ -126,3 +126,8 @@ def test_manifest_rejects_conflicting_metadata_for_referenced_document():
 
     with pytest.raises(ValueError, match="conflicting duplicate document metadata"):
         manifest([question()], [document(), conflicting])
+
+
+def test_manifest_rejects_question_company_mismatching_document_metadata():
+    with pytest.raises(ValueError, match="does not match document metadata company"):
+        manifest([question(company="Wrong issuer")], [document(company="Acme")])
