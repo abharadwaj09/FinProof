@@ -344,8 +344,6 @@ def company_names(company):
     full = normalize_name(cleaned)
     base = _SUFFIX.sub("", full).strip()
     names = {name for name in (full, base) if name}
-    for name in tuple(names):
-        names.update(_HISTORICAL_ISSUER_ALIASES.get(name, set()))
     # Also allow "and" <-> "&" equivalence when "&" was normalized to space
     if "&" in cleaned:
         and_variant = normalize_name(cleaned.replace("&", " and "))
@@ -393,6 +391,21 @@ def leading_brand_alias(company: str) -> str | None:
 
 def scope_problem(question, company, entity=None, peer_companies=None):
     names = company_names(company)
+    # Accept only the explicitly stated, curated Block/Square rename pair.
+    # A bare historical name remains a scope mismatch (see regression test).
+    alias_match = re.search(
+        r"\\b(?P<subject>block|square)(?:['’]s)?\\s*"
+        r"\\(\\s*formerly\\s+known\\s+as\\s+(?P<alias>block|square)\\s*\\)",
+        question,
+        re.IGNORECASE,
+    )
+    if alias_match:
+        subject = normalize_name(alias_match.group("subject"))
+        alias = normalize_name(alias_match.group("alias"))
+        if alias in _HISTORICAL_ISSUER_ALIASES.get(subject, set()) and (
+            subject in names or alias in names
+        ):
+            names.update({subject, alias})
     if entity and not names.intersection(company_names(entity)):
         return (
             "The requested company does not match this filing. Select its own report."
