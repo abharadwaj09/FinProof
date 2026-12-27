@@ -1,6 +1,8 @@
 import pymupdf
+import pytest
 
 from app import pipeline
+from app.config import max_pdf_pages
 
 
 def make_text_pdf(page_count: int) -> bytes:
@@ -31,3 +33,15 @@ def test_upload_rejects_pdf_above_configured_page_limit(client, monkeypatch):
         client.get("/documents", headers={"X-Session-Id": "page-limit-review"}).json()
         == []
     )
+
+
+@pytest.mark.parametrize(("configured", "expected"), [("500", 500), ("1500", 1000)])
+def test_pdf_page_limit_is_bounded(monkeypatch, configured, expected):
+    monkeypatch.setenv("MAX_PDF_PAGES", configured)
+    assert max_pdf_pages() == expected
+
+
+def test_pdf_page_limit_rejects_nonpositive_configuration(monkeypatch):
+    monkeypatch.setenv("MAX_PDF_PAGES", "0")
+    with pytest.raises(ValueError, match="MAX_PDF_PAGES must be positive"):
+        max_pdf_pages()
