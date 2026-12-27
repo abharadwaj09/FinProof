@@ -11,6 +11,32 @@ from .rules import PHRASE, STATEMENT, YEAR
 _SUFFIX = re.compile(
     r" (?:inc|incorporated|corporation|corp|limited|ltd|plc|llc|co|ag|sa|s a|nv|n v|se|gmbh|company)$"
 )
+# Verified issuer rename aliases. Keep this registry narrow and sourced; never
+# trust a user-supplied "formerly known as" phrase as proof of company identity.
+_HISTORICAL_ISSUER_ALIASES = {
+    "block": {"square"},
+    "square": {"block"},
+}
+
+_INSTRUCTION_CLAUSES = (
+    re.compile(
+        r"\\banswer\\s+in\\s+units\\s+of\\s+(?:percent(?:s|age)?|usd\\s+(?:millions?|billions?|thousands?))\\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\\bround\\s+(?:(?:your\\s+)?answer\\s+)?to\\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|\\d+)\\s+decimal\\s+places?\\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\\bapproach\\s+the\\s+question\\s+by\\s+assuming\\b.*$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\\bbase\\s+your\\s+judgments?\\b.*$",
+        re.IGNORECASE,
+    ),
+)
+
 _GENERIC_BRAND_PREFIX = frozenset(
     {
         "american",
@@ -295,6 +321,10 @@ _LANGUAGE = frozenset(
         "lease",
         "prepaid",
         "consecutive",
+        "unadjusted",
+        "taking",
+        "into",
+        "account",
     ]
 )
 
@@ -314,6 +344,8 @@ def company_names(company):
     full = normalize_name(cleaned)
     base = _SUFFIX.sub("", full).strip()
     names = {name for name in (full, base) if name}
+    for name in tuple(names):
+        names.update(_HISTORICAL_ISSUER_ALIASES.get(name, set()))
     # Also allow "and" <-> "&" equivalence when "&" was normalized to space
     if "&" in cleaned:
         and_variant = normalize_name(cleaned.replace("&", " and "))
@@ -370,22 +402,25 @@ def scope_problem(question, company, entity=None, peer_companies=None):
         return (
             "I cannot establish the requested company or segment in these statements."
         )
-    # Normalize() removes punctuation, so strip the parenthetical alias from
-    # the original text first. Do this only when the current issuer is named.
-    normalized_raw = normalize(raw)
+    # Remove recognizable instruction clauses before scope checking. Do not add
+    # their words to the global allow-list, where they could hide company names.
+    for instruction in _INSTRUCTION_CLAUSES:
+        raw = instruction.sub(" ", raw)
+    # Normalize possessives before checking whether the filing issuer appears.
+    normalized_raw = normalize(re.sub(r"['’]s\\b", "", raw, flags=re.IGNORECASE))
     current_company_named = any(
-        re.search(rf"\b(?:the\s+)?{re.escape(name)}\b", normalized_raw)
+        re.search(rf"\\b(?:the\\s+)?{re.escape(name)}\\b", normalized_raw)
         for name in names
     )
     if current_company_named:
         raw = re.sub(
-            r"\(\s*formerly\s+known\s+as\s+[^)]*\)",
+            r"\\(\\s*formerly\\s+known\\s+as\\s+[^)]*\\)",
             " ",
             raw,
             flags=re.IGNORECASE,
         )
-    text = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
-    text = re.sub(r"^(?:the)\s+", "", text)
+    text = normalize(re.sub(r"['’]s\\b", "", raw, flags=re.IGNORECASE))
+    text = re.sub(r"^(?:the)\\s+", "", text)
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(rf"\b(?:the\s+)?{re.escape(name)}\b", " ", text)
     # Conservative leading-brand fallback (e.g., "Cisco" for "Cisco Systems, Inc.")
@@ -416,7 +451,9 @@ def scope_problem(question, company, entity=None, peer_companies=None):
             " ", STATEMENT.sub(" ", YEAR.sub(" ", normalized_segment))
         ),
     )
-    extra = [word for word in rest.split() if word not in _LANGUAGE]
+    extra = [
+        word for word in rest.split() if word not in _LANGUAGE and not word.isdigit()
+    ]
     if extra:
         return (
             f"I cannot match ‘{' '.join(extra)}’ to the filing company or to a metric "
