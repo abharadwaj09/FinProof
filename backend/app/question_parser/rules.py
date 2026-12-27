@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.metrics import aliases, normalize
 
 from .expression import ExprNode, unsupported_exclusion_or_inclusion_error
-from .multihop import plan_multihop
+from .multihop import plan_multihop, strip_working_capital_day_concepts
 
 Operation = Literal[
     "lookup", "percent_change", "margin", "ratio", "difference", "cagr", "multi_hop"
@@ -127,7 +127,7 @@ class RuleParser:
     def parse(self, question: str, catalog: Catalog) -> Parsed:
         text = normalize(question)
         periods = requested_periods(text, catalog)
-        labels = STATEMENT.sub(" ", text)
+        labels = strip_working_capital_day_concepts(STATEMENT.sub(" ", text))
         # Normalize prepositional segment phrasing like "revenue came from services".
         labels = re.sub(
             r"\b(sales|net sales|revenue|revenues) (?:came|derived|generated) from (products?|services?)\b",

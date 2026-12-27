@@ -5,7 +5,7 @@ import unicodedata
 
 from app.metrics import normalize
 
-from .multihop import MULTIHOP_CONCEPT
+from .multihop import MULTIHOP_CONCEPT, strip_working_capital_day_phrases
 from .rules import PHRASE, STATEMENT, YEAR
 
 _SUFFIX = re.compile(
@@ -475,6 +475,7 @@ def scope_problem(question, company, entity=None, peer_companies=None):
         r"\1 from \2",
         text,
     )
+    normalized_segment = strip_working_capital_day_phrases(normalized_segment)
     rest = PHRASE.sub(
         " ",
         MULTIHOP_CONCEPT.sub(

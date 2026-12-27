@@ -77,9 +77,15 @@ It must not be substituted automatically for a reported purchases figure.
 
 Company, document, scope, accounting basis, statement roles, source cells,
 units, independent arithmetic, and day-count convention remain checked.
-Unsupported expressions or ambiguous period alignments are refused. This
-extends the verifier's permitted expression shapes only; natural-language
-planning and external benchmark coverage are not established by this change.
+Unsupported expressions or ambiguous period alignments are refused. The deterministic question planner supports named annual DIO, DSO, DPO and
+cash conversion cycle requests with explicit fiscal-year selection. It uses
+opening/closing balance averages, defaults to the 365-day convention unless
+360 is requested, and requires the user to select cost of revenue or estimated
+purchases for payable days. DSO uses total reported revenue rather than
+unavailable credit sales. Mixed bases, reported purchases, quarterly or
+multi-year comparisons and unsupported qualifiers cause clarification. The
+formula and its definition note are deterministic; a model cannot override
+these conventions. External benchmark coverage remains unmeasured.
 
 ## Server Python replay
 

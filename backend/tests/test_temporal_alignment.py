@@ -9,7 +9,10 @@ import pytest
 from app.calculation_engine.evaluator import Result, evaluate
 from app.calculation_engine.parser import parse
 from app.models import Fact
+from app.question_parser.rules import Catalog, RuleParser
+from app.resolution import resolve
 from app.verification.checks import status, verify
+from app.verification.question import question_check
 
 
 @pytest.fixture
@@ -229,3 +232,24 @@ def test_purchases_rejects_nonpositive_derived_flow(annual_evidence):
     checks, _ = _verify("add(F3,subtract(F2,F1))", annual_evidence)
     assert not next(c for c in checks if c.name == "period").passed
     assert status(checks) == "insufficient_evidence"
+
+
+def test_annual_ccc_semantic_verifier_rejects_changed_day_basis(annual_evidence):
+    facts, _ = annual_evidence
+    rows = list(facts.values())
+    catalog = Catalog(
+        tuple(sorted({f.metric_normalized for f in rows})),
+        tuple(sorted({f.period for f in rows}, reverse=True)),
+    )
+    question = "Calculate CCC in FY2026 using estimated purchases and 365 days"
+    parsed = RuleParser().parse(question, catalog)
+    plan = resolve(question, parsed, rows, "Example Corp")
+    assert plan.formula and len(plan.ids) == 8, plan
+    assert question_check(question, "Example Corp", rows, plan.ids, plan.formula).passed
+    # The 360-day program is structurally valid, but it is not the requested calculation.
+    substituted = plan.formula.replace("const(365,days)", "const(360,days)")
+    assert not question_check(
+        question, "Example Corp", rows, plan.ids, substituted
+    ).passed
+    checks, _ = _verify(plan.formula, annual_evidence)
+    assert status(checks) == "verified", checks

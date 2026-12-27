@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .expression import ExprNode, LeafRef, has_double_counting
+from .expression import ConstNode, ExprNode, LeafRef, has_double_counting
 
 _YEAR = re.compile(r"\b(?:fy\s*)?((?:19|20)\d\d)\b")
 
@@ -80,6 +80,220 @@ class MultiHopPlan:
     needs_clarification: bool = False
     reason: str | None = None
     definition_note: str | None = None
+
+
+# Match complete named metrics. Payable days and cash conversion cycle have
+# competing denominator conventions, so do not pick one silently.
+WORKING_CAPITAL_DAY_CONCEPTS = {
+    "days_inventory_outstanding": re.compile(
+        r"\b(?:days inventory outstanding|inventory days|dio)\b"
+    ),
+    "days_sales_outstanding": re.compile(
+        r"\b(?:days sales outstanding|receivable days|dso)\b"
+    ),
+    "days_payable_outstanding": re.compile(
+        r"\b(?:days payable outstanding|payable days|dpo)\b"
+    ),
+    "cash_conversion_cycle": re.compile(r"\b(?:cash conversion cycle|ccc)\b"),
+}
+WORKING_CAPITAL_DAY_FAMILIES = frozenset(WORKING_CAPITAL_DAY_CONCEPTS)
+_DAY_SCOPE_PHRASES = re.compile(
+    r"\b(?:estimated purchases|purchases estimate|"
+    r"(?:(?:360|365)\s+days?)(?:\s+(?:basis|convention|year))?|"
+    r"cogs|cost of goods sold|cost of sales|cost of revenue|as denominator for)\b"
+)
+
+
+def strip_working_capital_day_phrases(text: str) -> str:
+    """Recognize these scoped financial phrases only in a named day metric."""
+    if not any(p.search(text) for p in WORKING_CAPITAL_DAY_CONCEPTS.values()):
+        return text
+    return _DAY_SCOPE_PHRASES.sub(" ", strip_working_capital_day_concepts(text))
+
+
+def strip_working_capital_day_concepts(text: str) -> str:
+    for pattern in WORKING_CAPITAL_DAY_CONCEPTS.values():
+        text = pattern.sub(" ", text)
+    return text
+
+
+def _plan_working_capital_days(
+    text: str,
+    metrics: list[str],
+    periods: list[str],
+    catalog_metrics: set[str],
+    catalog_periods: tuple[str, ...],
+) -> MultiHopPlan | None:
+    families = [
+        name
+        for name, pattern in WORKING_CAPITAL_DAY_CONCEPTS.items()
+        if pattern.search(text)
+    ]
+    if not families:
+        return None
+    # The DPO qualifier is expected in an explicit CCC denominator convention.
+    family = (
+        "cash_conversion_cycle" if "cash_conversion_cycle" in families else families[0]
+    )
+    needs_payable = family in {"cash_conversion_cycle", "days_payable_outstanding"}
+    expected = {
+        "cash_conversion_cycle": {
+            "inventory",
+            "receivables",
+            "payables",
+            "revenue",
+            "cost_of_revenue",
+        },
+        "days_inventory_outstanding": {"inventory", "cost_of_revenue"},
+        "days_sales_outstanding": {"receivables", "revenue"},
+        "days_payable_outstanding": {"payables", "cost_of_revenue"},
+    }[family]
+
+    def clarify(reason: str) -> MultiHopPlan:
+        return MultiHopPlan(
+            family=family,
+            metrics=sorted(expected),
+            periods=periods,
+            needs_clarification=True,
+            reason=reason,
+        )
+
+    if set(families) - {family, "days_payable_outstanding"} or (
+        len(families) > 1 and family != "cash_conversion_cycle"
+    ):
+        return clarify("Which single annual day metric should I calculate?")
+    if re.search(
+        r"\b(?:compare|comparison|growth|change|quarter\w*|q[1-4]|monthly|"
+        r"actual days|calendar days|credit sales|reported purchases|"
+        r"closing balance only|ending balance only)\b",
+        text,
+    ):
+        return clarify(
+            "Only single-year calculations using annual flows and opening/closing balance averages are supported."
+        )
+    if "reported" in text.split() and not re.search(
+        r"\b(?:calculate|compute|derive)\b", text
+    ):
+        return clarify(
+            "Do you want a calculated annual measure or a reported line item?"
+        )
+    if len(periods) != 1:
+        return clarify("Which single fiscal year should I calculate?")
+    p = periods[0]
+    opening = f"FY{int(p[2:]) - 1}"
+    if p not in catalog_periods or opening not in catalog_periods:
+        return clarify(
+            "The requested fiscal year and its preceding annual balance period must both be available."
+        )
+
+    bases = set(re.findall(r"\b(\d{2,3})\b", text))
+    if len(bases) > 1 or bases - {"360", "365"}:
+        return clarify("Which day-count basis should I use: 360 or 365 days?")
+    basis = next(iter(bases), "365")
+    purchase = bool(re.search(r"\b(?:estimated purchases|purchases estimate)\b", text))
+    cogs = r"(?:cogs|cost of goods sold|cost of sales|cost of revenue)"
+    cost_basis = bool(
+        re.search(
+            rf"\b{cogs}\s+(?:for|as denominator for)\s+(?:dpo|payable days|days payable outstanding)\b",
+            text,
+        )
+        or (
+            family == "days_payable_outstanding"
+            and re.search(rf"\b(?:using|use|based on)\s+{cogs}\b", text)
+        )
+    )
+    if family == "days_sales_outstanding" and re.search(rf"\b{cogs}\b", text):
+        return clarify("Receivable days require the matching annual revenue flow.")
+    if purchase and re.search(rf"\b{cogs}\b", text):
+        return clarify(
+            "Specify only one payable-days denominator: estimated purchases or cost of revenue."
+        )
+    if needs_payable and (purchase == cost_basis):
+        return clarify(
+            "Should payable days use estimated purchases (cost of revenue plus inventory movement) or cost of revenue directly?"
+        )
+    if not needs_payable and re.search(r"\bpurchases\b", text):
+        return clarify("Purchases are not a supported denominator for this day metric.")
+    if needs_payable and purchase:
+        expected.add("inventory")
+    if set(metrics) - expected:
+        return clarify(
+            "The requested metric or qualifier does not match this annual day calculation."
+        )
+    missing = sorted(expected - catalog_metrics)
+    if missing:
+        return clarify(
+            "Missing required extracted metrics: " + ", ".join(missing) + "."
+        )
+
+    def stock(metric: str, period: str) -> LeafRef:
+        return LeafRef(metric=metric, period=period, statement="balance")
+
+    def avg(metric: str) -> ExprNode:
+        return ExprNode(op="average", args=[stock(metric, opening), stock(metric, p)])
+
+    def flow(metric: str) -> LeafRef:
+        return LeafRef(metric=metric, period=p, statement="income")
+
+    def days(numerator: ExprNode, denominator: LeafRef | ExprNode) -> ExprNode:
+        return ExprNode(
+            op="multiply",
+            args=[
+                ConstNode(value=basis, unit="days"),
+                ExprNode(op="ratio", args=[numerator, denominator]),
+            ],
+        )
+
+    cost = flow("cost_of_revenue")
+    payable_denominator: LeafRef | ExprNode = cost
+    if purchase:
+        payable_denominator = ExprNode(
+            op="add",
+            args=[
+                cost,
+                ExprNode(
+                    op="subtract",
+                    args=[stock("inventory", p), stock("inventory", opening)],
+                ),
+            ],
+        )
+    if family == "days_inventory_outstanding":
+        expression = days(avg("inventory"), cost)
+    elif family == "days_sales_outstanding":
+        expression = days(avg("receivables"), flow("revenue"))
+    elif family == "days_payable_outstanding":
+        expression = days(avg("payables"), payable_denominator)
+    else:
+        expression = ExprNode(
+            op="subtract",
+            args=[
+                ExprNode(
+                    op="add",
+                    args=[
+                        days(avg("inventory"), cost),
+                        days(avg("receivables"), flow("revenue")),
+                    ],
+                ),
+                days(avg("payables"), payable_denominator),
+            ],
+        )
+    convention = f"{basis}-day convention" + ("" if bases else " (default)")
+    note = f"{convention}; average of opening and closing annual balances."
+    if family in {"cash_conversion_cycle", "days_sales_outstanding"}:
+        note += " Receivable days use reported total revenue."
+    if needs_payable:
+        note += (
+            " Payable days use estimated purchases (cost of revenue + closing inventory - opening inventory), not a reported purchases line."
+            if purchase
+            else " Payable days use cost of revenue directly."
+        )
+    return MultiHopPlan(
+        family=family,
+        metrics=sorted(expected),
+        periods=[p, opening],
+        expression=expression,
+        definition_note=note,
+    )
 
 
 def _add_chain(nodes: list[ExprNode | LeafRef]) -> ExprNode:
@@ -245,6 +459,11 @@ def plan_multihop(
     catalog_periods: tuple[str, ...],
 ) -> MultiHopPlan | None:
     catalog_metrics = set(catalog_metrics_tuple)
+    day_plan = _plan_working_capital_days(
+        text, metrics, periods, catalog_metrics, catalog_periods
+    )
+    if day_plan is not None:
+        return day_plan
     include_mkt = bool(
         re.search(
             r"\b(?:with|including|plus)\s+(?:current\s+)?(?:marketable securities|short[- ]term investments)\b",
