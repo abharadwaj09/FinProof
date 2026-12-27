@@ -662,9 +662,7 @@ def test_working_capital_ratio_uses_current_ratio_not_working_capital_difference
 
 
 def test_working_capital_ratio_requires_one_fiscal_period():
-    parsed = RuleParser().parse(
-        "What is the working capital ratio?", SYNTH_CAT
-    )
+    parsed = RuleParser().parse("What is the working capital ratio?", SYNTH_CAT)
 
     assert parsed.needs_clarification
     assert "one fiscal period" in (parsed.reason or "")
