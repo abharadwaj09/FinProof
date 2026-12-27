@@ -204,9 +204,7 @@ def build_manifest(
     _, test_companies = _issuer_split(question_companies)
     test_company_set = set(test_companies)
     development_questions = [
-        row
-        for row in question_rows
-        if row.get("company") not in test_company_set
+        row for row in question_rows if row.get("company") not in test_company_set
     ]
     test_questions = [
         row for row in question_rows if row.get("company") in test_company_set
@@ -296,9 +294,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(__file__).resolve().parent
-        / "results"
-        / "baseline-manifest.json",
+        default=Path(__file__).resolve().parent / "results" / "baseline-manifest.json",
     )
     parser.add_argument(
         "--allow-noncanonical",
