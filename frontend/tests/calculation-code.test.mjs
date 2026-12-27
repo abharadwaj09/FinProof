@@ -527,3 +527,72 @@ test("Multi-document Python export includes sanitized document labels and execut
   ).trim();
   assert.equal(out, "-12.61 percentage points");
 });
+
+test("Typed const() nodes emit deterministic Decimal code and reject invalid constants", () => {
+  const py = findPython();
+  assert.ok(py, "Python interpreter required for parity test");
+
+  const daysAnswer = {
+    status: "verified",
+    formula: "multiply(const(365,days),ratio(f1,f2))",
+    parsed: { operation: "multi_hop" },
+    result: { value: "91.25", unit: "days", representation: "number" },
+    operands: [
+      { fact_id: "f1", value: "25", scale: 1000000, period: "FY2026", metric_normalized: "payables" },
+      { fact_id: "f2", value: "100", scale: 1000000, period: "FY2026", metric_normalized: "cost_of_revenue" },
+    ],
+    citations: [],
+  };
+  const daysCode = calculationCode(daysAnswer);
+  assert.ok(daysCode && daysCode.includes('Decimal("365")'));
+  assert.ok(daysCode.includes('print(f"{result:.2f} days")'));
+  assert.equal(
+    execFileSync(py, ["-c", `${daysCode}\n    assert str(result) == "91.25"`], { encoding: "utf8" }).trim(),
+    "91.25 days",
+  );
+
+  const retentionAnswer = {
+    status: "verified",
+    formula: "subtract(const(1,scalar),ratio(f1,f2))",
+    parsed: { operation: "multi_hop" },
+    result: { value: "0.75", unit: "ratio", representation: "fraction" },
+    operands: [
+      { fact_id: "f1", value: "25", scale: 1000000, period: "FY2026", metric_normalized: "dividends" },
+      { fact_id: "f2", value: "100", scale: 1000000, period: "FY2026", metric_normalized: "net_income" },
+    ],
+    citations: [],
+  };
+  const retCode = calculationCode(retentionAnswer);
+  assert.ok(retCode && retCode.includes('Decimal("1")'));
+  assert.equal(
+    execFileSync(py, ["-c", `${retCode}\n    assert str(result) == "0.75"`], { encoding: "utf8" }).trim(),
+    "0.75",
+  );
+
+  const days360Code = calculationCode({
+    ...daysAnswer,
+    formula: "multiply(const(360,days),ratio(f1,f2))",
+    result: { value: "90", unit: "days", representation: "number" },
+  });
+  assert.ok(days360Code && days360Code.includes('Decimal("360")'));
+  assert.equal(
+    execFileSync(py, ["-c", `${days360Code}\n    assert result == Decimal("90")`], { encoding: "utf8" }).trim(),
+    "90.00 days",
+  );
+
+  // Reject disallowed constants, invalid unit pairs, and bare numeric literals
+  for (const badFormula of [
+    "multiply(365,ratio(f1,f2))",
+    "multiply(const(364,days),ratio(f1,f2))",
+    "multiply(const(1,days),ratio(f1,f2))",
+    "subtract(const(365,scalar),ratio(f1,f2))",
+    "subtract(const(2,scalar),ratio(f1,f2))",
+    "percent_change(const(1,scalar),f1)",
+  ]) {
+    assert.equal(
+      calculationCode({ ...daysAnswer, formula: badFormula }),
+      null,
+      `Expected null for ${badFormula}`,
+    );
+  }
+});

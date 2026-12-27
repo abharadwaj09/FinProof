@@ -6,7 +6,13 @@ from decimal import ROUND_HALF_EVEN, Context, Decimal, DecimalException, localco
 
 from app.models import Fact
 
-from .parser import Call
+from .parser import Call, Const
+
+CONST_VALUES: dict[tuple[str, str], tuple[Decimal, str, str]] = {
+    ("1", "scalar"): (Decimal(1), "number", "scalar"),
+    ("360", "days"): (Decimal(360), "number", "days"),
+    ("365", "days"): (Decimal(365), "number", "days"),
+}
 
 
 @dataclass(frozen=True)
@@ -43,17 +49,27 @@ def apply(node: Call, args: list[Result], facts: dict[str, Fact]) -> Result | Fa
     op = node.op
     mismatch = Failure("unit_mismatch", "The operation does not accept these units.")
     if op == "multiply":
+        if {a.unit, b.unit} == {"days", "ratio"}:
+            return Result(x * y, "number", "days")
         if a.result_type == "ratio" or b.result_type == "ratio":
             target = b if a.result_type == "ratio" else a
+            if target.unit == "scalar":
+                return mismatch
             return Result(x * y, target.result_type, target.unit)
         if b.unit == "count" and a.unit.endswith("/share"):
             return Result(x * y, "currency", a.unit.removesuffix("/share"))
         if a.unit == "count" and b.unit.endswith("/share"):
             return Result(x * y, "currency", b.unit.removesuffix("/share"))
         return mismatch
+    if op == "subtract" and a.unit == "scalar" and b.result_type == "ratio":
+        return Result(x - y, "ratio", "ratio")
     if any(v.unit != a.unit or v.result_type != a.result_type for v in args):
         return mismatch
+    if a.unit == "scalar":
+        return mismatch
     if op in ("margin", "ratio") and (a.result_type != "currency" or "/" in a.unit):
+        return mismatch
+    if op in ("divide", "percent_change", "cagr") and a.unit == "days":
         return mismatch
     if op in ("add", "subtract", "average"):
         total = sum((v.value for v in args), Decimal(0))
@@ -99,8 +115,18 @@ class EvalStep:
     result: Result
 
 
+def const_operand(node: Const) -> Result | Failure:
+    spec = CONST_VALUES.get((node.value, node.unit))
+    if spec is None:
+        return Failure("invalid_constant", "Unsupported constant.")
+    value, result_type, unit = spec
+    return Result(value, result_type, unit)
+
+
 def evaluate(tree: Call, facts: dict[str, Fact]) -> Result | Failure:
     def visit(node):
+        if isinstance(node, Const):
+            return const_operand(node)
         if isinstance(node, str):
             if node not in facts:
                 return Failure("unknown_fact", "A requested fact is unavailable.")
@@ -126,7 +152,12 @@ def evaluate_steps(tree: Call, facts: dict[str, Fact]) -> list[EvalStep] | Failu
     """Return ordered bottom-up intermediate + root evaluation steps."""
     steps: list[EvalStep] = []
 
-    def walk(node: Call | str) -> tuple[Result, str, tuple[str, ...]] | Failure:
+    def walk(node: Call | Const | str) -> tuple[Result, str, tuple[str, ...]] | Failure:
+        if isinstance(node, Const):
+            val = const_operand(node)
+            if isinstance(val, Failure):
+                return val
+            return val, node.token, ()
         if isinstance(node, str):
             if node not in facts:
                 return Failure("unknown_fact", "A requested fact is unavailable.")

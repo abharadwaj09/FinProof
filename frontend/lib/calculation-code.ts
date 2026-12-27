@@ -1,6 +1,7 @@
 import type { Answer } from "./api";
 
-type AstNode = string | { op: string; args: AstNode[] };
+type ConstAstNode = { kind: "const"; value: "1" | "360" | "365"; unit: "scalar" | "days" };
+type AstNode = string | ConstAstNode | { op: string; args: AstNode[] };
 
 const ALLOWED_OPS = new Set([
   "add",
@@ -12,6 +13,12 @@ const ALLOWED_OPS = new Set([
   "average",
   "ratio",
   "margin",
+]);
+
+const ALLOWED_CONSTANTS = new Map<string, ConstAstNode>([
+  ["1:scalar", { kind: "const", value: "1", unit: "scalar" }],
+  ["360:days", { kind: "const", value: "360", unit: "days" }],
+  ["365:days", { kind: "const", value: "365", unit: "days" }],
 ]);
 
 function varName(index: number): string {
@@ -33,6 +40,15 @@ function parseFormula(program: string, knownIds: Set<string>): AstNode | null {
     if (clean[pos] !== "(") {
       if (/^\d+$/.test(tok) || !knownIds.has(tok)) return null;
       return tok;
+    }
+    if (tok === "const") {
+      pos++;
+      const valTok = clean[pos++];
+      if (clean[pos++] !== ",") return null;
+      const unitTok = clean[pos++];
+      if (clean[pos++] !== ")") return null;
+      if (!valTok || !unitTok) return null;
+      return ALLOWED_CONSTANTS.get(`${valTok}:${unitTok}`) ?? null;
     }
     if (!ALLOWED_OPS.has(tok)) return null;
     pos++;
@@ -72,6 +88,9 @@ function emitExpr(
 ): string | null {
   if (typeof node === "string") {
     return varByFact.get(node) ?? null;
+  }
+  if (!("op" in node)) {
+    return `Decimal("${node.value}")`;
   }
   const refs: string[] = [];
   for (const child of node.args) {
@@ -229,7 +248,7 @@ export function calculationCode(answer: Answer): string | null {
   ];
 
   let expression: string | null = null;
-  if (op === "multi_hop" || facts.length > 2) {
+  if (op === "multi_hop" || facts.length > 2 || answer.formula?.includes("const(")) {
     if (!answer.formula) return null;
     const knownIds = new Set(varByFact.keys());
     const tree = parseFormula(answer.formula, knownIds);
@@ -277,13 +296,16 @@ export function calculationCode(answer: Answer): string | null {
   const isPercentagePoints =
     answer.result.representation === "percentage_points" ||
     answer.result.unit === "pp";
+  const isDays = answer.result.unit === "days";
   lines.push(
     `    result = ${expression}`,
     isPercentagePoints
       ? '    print(f"{result:.2f} percentage points")'
-      : answer.result.representation === "percentage"
-        ? '    print(f"{result:.2f}%")'
-        : "    print(result)",
+      : isDays
+        ? '    print(f"{result:.2f} days")'
+        : answer.result.representation === "percentage"
+          ? '    print(f"{result:.2f}%")'
+          : "    print(result)",
   );
   return lines.join("\n");
 }

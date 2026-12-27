@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .metrics import normalize, taxonomy
 from .models import Fact
-from .question_parser.expression import ExprNode, LeafRef
+from .question_parser.expression import ConstNode, ExprNode, LeafRef
 from .question_parser.rules import STATEMENT, STATEMENTS, Parsed
 from .question_parser.scope import scope_problem
 
@@ -88,8 +88,12 @@ def _resolve_expression(
     ordered_ids: list[str] = []
     fcf_note: str | None = None
 
-    def compile_node(node: ExprNode | LeafRef) -> tuple[str | None, str | None]:
+    def compile_node(
+        node: ExprNode | LeafRef | ConstNode,
+    ) -> tuple[str | None, str | None]:
         nonlocal fcf_note
+        if isinstance(node, ConstNode):
+            return f"const({node.value},{node.unit})", None
         if isinstance(node, LeafRef):
             key = (node.metric, node.period, node.statement)
             if key not in bound:

@@ -3,8 +3,15 @@
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Context, Decimal, DecimalException, localcontext
 
-from app.calculation_engine.parser import Call
+from app.calculation_engine.parser import Call, Const
 from app.models import Fact
+
+# Independent constant table (do not import evaluator's mapping).
+_CONST_SPECS: dict[tuple[str, str], tuple[Decimal, tuple[str, str | None]]] = {
+    ("1", "scalar"): (Decimal(1), ("scalar", None)),
+    ("360", "days"): (Decimal(360), ("days", None)),
+    ("365", "days"): (Decimal(365), ("days", None)),
+}
 
 
 @dataclass(frozen=True)
@@ -23,20 +30,34 @@ def _step_dimension(
 ) -> tuple[str, str | None]:
     a, b = children[:2]
     if op == "multiply":
-        if a[0] == "ratio":
+        if {a[0], b[0]} == {"days", "ratio"}:
+            return ("days", None)
+        if a[0] == "ratio" and b[0] != "scalar":
             return b
-        if b[0] == "ratio":
+        if b[0] == "ratio" and a[0] != "scalar":
             return a
         if {a[0], b[0]} == {"per_share", "count"}:
             return ("monetary", a[1] if a[0] == "per_share" else b[1])
         raise ValueError("Incompatible multiply dimensions")
+    if op == "subtract" and a[0] == "scalar" and b[0] == "ratio":
+        return ("ratio", None)
     if len(set(children)) != 1:
         raise ValueError("Incompatible operand dimensions")
+    if a[0] == "scalar":
+        raise ValueError("Scalar constant cannot be used with this operation")
     if op == "subtract" and a[0] in {"percent", "percentage_points"}:
         return ("percentage_points", None)
     if op in {"divide", "ratio"}:
+        if a[0] == "days":
+            raise ValueError("Days cannot be divided directly")
+        if op == "ratio" and a[0] != "monetary":
+            raise ValueError("Ratio requires monetary operands")
         return ("ratio", None)
     if op in {"percent_change", "margin", "cagr"}:
+        if a[0] == "days":
+            raise ValueError("Days cannot be used in percentage operations")
+        if op == "margin" and a[0] != "monetary":
+            raise ValueError("Margin requires monetary operands")
         return ("percent", None)
     return a
 
@@ -48,6 +69,12 @@ def recompute_steps(
     steps: list[RecomputedStep] = []
 
     def walk(expr) -> tuple[Decimal, str, tuple[str, ...], tuple[str, str | None]]:
+        if isinstance(expr, Const):
+            spec = _CONST_SPECS.get((expr.value, expr.unit))
+            if spec is None:
+                raise ValueError("Unsupported constant")
+            val, dim = spec
+            return val, f"const({expr.value},{expr.unit})", (), dim
         if isinstance(expr, str):
             source = facts[expr]
             return (

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pymupdf
 
-from app.calculation_engine.parser import Call
+from app.calculation_engine.parser import Call, Const
 from app.metrics import parse_value
 from app.models import Fact
 from app.pipeline import _pdf_lock
@@ -781,22 +781,37 @@ def valid_scope(
     )
 
 
+_CONST_DIMENSIONS: dict[tuple[str, str], tuple[str, str | None]] = {
+    ("1", "scalar"): ("scalar", None),
+    ("360", "days"): ("days", None),
+    ("365", "days"): ("days", None),
+}
+
+
 def dimension(op, children):
     if None in children:
         return None
     a, b = children[:2]
     if op == "multiply":
-        if a[0] == "ratio":
+        if {a[0], b[0]} == {"days", "ratio"}:
+            return ("days", None)
+        if a[0] == "ratio" and b[0] != "scalar":
             return b
-        if b[0] == "ratio":
+        if b[0] == "ratio" and a[0] != "scalar":
             return a
         if {a[0], b[0]} == {"per_share", "count"}:
             return ("monetary", a[1] if a[0] == "per_share" else b[1])
         return None
+    if op == "subtract" and a[0] == "scalar" and b[0] == "ratio":
+        return ("ratio", None)
     if len(set(children)) != 1:
+        return None
+    if a[0] == "scalar":
         return None
     if op == "subtract" and a[0] in {"percent", "percentage_points"}:
         return ("percentage_points", None)
+    if op in {"divide", "percent_change", "cagr"} and a[0] == "days":
+        return None
     if op in {"ratio", "margin"} and a[0] != "monetary":
         return None
     if op in {"divide", "ratio"}:
@@ -815,10 +830,14 @@ def expected_units(dimension):
         "percent": ("percent", "%"),
         "percentage_points": ("percent", "pp"),
         "count": ("number", "count"),
+        "days": ("number", "days"),
+        "scalar": ("number", "scalar"),
     }[kind]
 
 
 def _skeleton(node, facts: dict[str, Fact]):
+    if isinstance(node, Const):
+        return ("const", node.value, node.unit)
     if isinstance(node, str):
         f = facts[node]
         return ("leaf", f.metric_normalized, f.statement)
@@ -1015,6 +1034,24 @@ def verify(
     allow_restated: bool = False,
 ) -> list[Check]:
     keys = list(dict.fromkeys(tree.references()))
+    if not keys:
+        return [
+            Check(
+                "operand_exists",
+                False,
+                "Calculation must reference at least one financial fact.",
+            )
+        ] + [
+            Check(name, False, "Unavailable operand.")
+            for name in (
+                "source_text",
+                "units",
+                "period",
+                "scope",
+                "recomputation",
+                "plausibility",
+            )
+        ]
     missing = [key for key in keys if key not in facts]
     checks = [
         Check(
@@ -1044,10 +1081,17 @@ def verify(
 
     def inspect(node):
         nonlocal periods, scopes
+        if isinstance(node, Const):
+            return _CONST_DIMENSIONS.get((node.value, node.unit))
         if isinstance(node, str):
             f = facts[node]
             return f.fact_type, f.currency
+        child_dims = [inspect(child) for child in node.args]
         inputs = [facts[key] for key in node.references()]
+        if not inputs:
+            periods = False
+            scopes = False
+            return None
         has_calls = any(isinstance(child, Call) for child in node.args)
         compat = False
         if has_calls:
@@ -1056,6 +1100,15 @@ def verify(
                 all(isinstance(child, Call) for child in node.args)
                 and len(set(child_skels)) == 1
             )
+            # Combining independently verified day-count sub-expressions (e.g. DIO + DSO - DPO)
+            # is valid across distinct metrics/statements when all children produce days.
+            if (
+                not compat
+                and node.op in {"add", "subtract"}
+                and all(isinstance(child, Call) for child in node.args)
+                and all(d == ("days", None) for d in child_dims)
+            ):
+                compat = True
         if len({getattr(f, "document_id", "") for f in inputs}) > 1:
             periods &= _valid_cross_doc_period(
                 node.op, inputs, child_calls=has_calls, compatible_children=compat
@@ -1068,17 +1121,37 @@ def verify(
                 allow_restated=allow_restated,
             )
         else:
-            periods &= valid_period(
-                node.op, inputs, child_calls=has_calls, compatible_children=compat
+            # A closed Const combined with a single Call introduces no new facts,
+            # periods, scopes, or statements beyond what the child Call already verified.
+            is_single_call_with_const = (
+                len(node.args) == 2
+                and sum(isinstance(child, Const) for child in node.args) == 1
+                and sum(isinstance(child, Call) for child in node.args) == 1
+                and None not in child_dims
+                and (
+                    (
+                        node.op == "multiply"
+                        and {child_dims[0][0], child_dims[1][0]} == {"days", "ratio"}
+                    )
+                    or (
+                        node.op == "subtract"
+                        and child_dims[0][0] == "scalar"
+                        and child_dims[1][0] == "ratio"
+                    )
+                )
             )
-            scopes &= valid_scope(
-                node.op,
-                inputs,
-                child_calls=has_calls,
-                compatible_children=compat,
-                allow_restated=allow_restated,
-            )
-        return dimension(node.op, [inspect(child) for child in node.args])
+            if not is_single_call_with_const:
+                periods &= valid_period(
+                    node.op, inputs, child_calls=has_calls, compatible_children=compat
+                )
+                scopes &= valid_scope(
+                    node.op,
+                    inputs,
+                    child_calls=has_calls,
+                    compatible_children=compat,
+                    allow_restated=allow_restated,
+                )
+        return dimension(node.op, child_dims)
 
     output = inspect(tree)
     units = output is not None and all(

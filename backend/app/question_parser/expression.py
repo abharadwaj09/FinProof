@@ -18,10 +18,21 @@ ExprOp = Literal[
     "margin",
 ]
 StatementName = Literal["income", "balance", "cash_flow"]
+ConstValue = Literal["1", "360", "365"]
+ConstUnit = Literal["scalar", "days"]
+
+ALLOWED_CONSTANTS: frozenset[tuple[ConstValue, ConstUnit]] = frozenset(
+    {
+        ("1", "scalar"),
+        ("360", "days"),
+        ("365", "days"),
+    }
+)
 
 MAX_EXPR_DEPTH = 6
 MAX_EXPR_NODES = 15
 MAX_EXPR_OPERANDS = 8
+MAX_EXPR_CONSTANTS = 8
 
 COMPONENT_PARENTS: dict[str, frozenset[str]] = {
     "revenue": frozenset({"product_revenue", "service_revenue"}),
@@ -75,6 +86,22 @@ COMPONENT_PARENTS: dict[str, frozenset[str]] = {
 }
 
 
+class ConstNode(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    kind: Literal["const"] = "const"
+    value: ConstValue
+    unit: ConstUnit
+
+    @model_validator(mode="after")
+    def validate_constant_pair(self) -> ConstNode:
+        if (self.value, self.unit) not in ALLOWED_CONSTANTS:
+            raise ValueError(
+                f"Constant ({self.value!r}, {self.unit!r}) is not allowed. "
+                "Allowed constants: const(1, scalar), const(360, days), const(365, days)."
+            )
+        return self
+
+
 class LeafRef(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     kind: Literal["leaf"] = "leaf"
@@ -88,15 +115,24 @@ class ExprNode(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     kind: Literal["call"] = "call"
     op: ExprOp
-    args: list[ExprNode | LeafRef] = Field(min_length=2, max_length=MAX_EXPR_OPERANDS)
+    args: list[ExprNode | LeafRef | ConstNode] = Field(
+        min_length=2, max_length=MAX_EXPR_OPERANDS
+    )
 
     @model_validator(mode="after")
     def validate_bounds(self) -> ExprNode:
-        stats = {"nodes": 0, "operands": 0}
+        stats = {"nodes": 0, "operands": 0, "constants": 0}
 
-        def walk(node: ExprNode | LeafRef, depth: int) -> None:
+        def walk(node: ExprNode | LeafRef | ConstNode, depth: int) -> None:
             if depth > MAX_EXPR_DEPTH:
                 raise ValueError(f"Expression exceeds max depth {MAX_EXPR_DEPTH}.")
+            if isinstance(node, ConstNode):
+                stats["constants"] += 1
+                if stats["constants"] > MAX_EXPR_CONSTANTS:
+                    raise ValueError(
+                        f"Expression exceeds max constants {MAX_EXPR_CONSTANTS}."
+                    )
+                return
             if isinstance(node, LeafRef):
                 stats["operands"] += 1
                 if stats["operands"] > MAX_EXPR_OPERANDS:
@@ -110,7 +146,7 @@ class ExprNode(BaseModel):
             if node.op != "average" and len(node.args) != 2:
                 raise ValueError(f"Operation '{node.op}' requires exactly 2 arguments.")
             if node.op in {"percent_change", "cagr"} and any(
-                isinstance(child, ExprNode) for child in node.args
+                isinstance(child, (ExprNode, ConstNode)) for child in node.args
             ):
                 raise ValueError(f"Operation '{node.op}' requires direct fact leaves.")
             for child in node.args:
@@ -123,7 +159,9 @@ class ExprNode(BaseModel):
 ExprNode.model_rebuild()
 
 
-def iter_leaves(node: ExprNode | LeafRef) -> list[LeafRef]:
+def iter_leaves(node: ExprNode | LeafRef | ConstNode) -> list[LeafRef]:
+    if isinstance(node, ConstNode):
+        return []
     if isinstance(node, LeafRef):
         return [node]
     leaves: list[LeafRef] = []

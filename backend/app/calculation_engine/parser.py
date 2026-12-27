@@ -15,6 +15,13 @@ OPERATIONS = {
     "ratio",
     "margin",
 }
+ALLOWED_CONSTANTS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("1", "scalar"),
+        ("360", "days"),
+        ("365", "days"),
+    }
+)
 
 
 class ProgramError(ValueError):
@@ -24,16 +31,28 @@ class ProgramError(ValueError):
 
 
 @dataclass(frozen=True)
+class Const:
+    value: str
+    unit: str
+
+    @property
+    def token(self) -> str:
+        return f"const({self.value},{self.unit})"
+
+
+@dataclass(frozen=True)
 class Call:
     op: str
-    args: tuple["Call | str", ...]
+    args: tuple["Call | Const | str", ...]
 
     def references(self) -> tuple[str, ...]:
-        return tuple(
-            key
-            for arg in self.args
-            for key in (arg.references() if isinstance(arg, Call) else (arg,))
-        )
+        refs: list[str] = []
+        for arg in self.args:
+            if isinstance(arg, Call):
+                refs.extend(arg.references())
+            elif isinstance(arg, str):
+                refs.append(arg)
+        return tuple(refs)
 
 
 def parse(program: str, max_depth: int = 12) -> Call:
@@ -67,6 +86,32 @@ def parse(program: str, max_depth: int = 12) -> Call:
             return name
         if depth >= max_depth:
             raise ProgramError("depth_limit", "Program exceeds the nesting limit.")
+        if name == "const":
+            pos += 1
+            val_tok = peek()
+            pos += 1
+            if peek() != ",":
+                raise ProgramError(
+                    "invalid_constant", "Expected const(value, unit) format."
+                )
+            pos += 1
+            unit_tok = peek()
+            pos += 1
+            if peek() != ")":
+                raise ProgramError(
+                    "invalid_constant", "Expected a closing parenthesis for const()."
+                )
+            pos += 1
+            if (
+                not isinstance(val_tok, str)
+                or not isinstance(unit_tok, str)
+                or (val_tok, unit_tok) not in ALLOWED_CONSTANTS
+            ):
+                raise ProgramError(
+                    "invalid_constant",
+                    "Only const(1, scalar), const(360, days), and const(365, days) are allowed.",
+                )
+            return Const(val_tok, unit_tok)
         if name not in OPERATIONS:
             raise ProgramError("unknown_operation", "Unknown operation.")
         pos += 1
@@ -84,7 +129,7 @@ def parse(program: str, max_depth: int = 12) -> Call:
                 "arity", "Expected two arguments, or at least two for average."
             )
         if name in {"cagr", "percent_change"} and any(
-            isinstance(a, Call) for a in args
+            isinstance(a, (Call, Const)) for a in args
         ):
             raise ProgramError(
                 "period_operands", "Growth operations require direct fact IDs."
