@@ -1,0 +1,115 @@
+# FinanceBench external evaluation for FinProof
+
+**Status:** Phase 23B baseline preparation  
+**FinProof application baseline:** `1cc29fcbfdcd1fae6cf91ade9a84c4bde7500e83`  
+**Upstream dataset revision:** `cc39aeb4afdf33909ee1412188bf89035950c2eb`  
+**Purpose:** Evaluate FinProof on externally authored financial questions and source filings without tuning against the evaluation set.
+
+## What this sample contains
+
+The pinned Patronus AI sample contains:
+
+- 150 annotated questions.
+- 84 unique source documents.
+- 32 companies.
+- 50 metrics-generated, 50 domain-relevant and 50 novel-generated questions.
+- 189 evidence-page annotations.
+- 112 10-K, 15 10-Q, 9 8-K and 14 earnings-document question associations.
+
+The 150 questions are all marked `OPEN_SOURCE`. The source repository describes the sample as open-source, but its GitHub repository metadata has no declared license and no LICENSE file was present at the pinned revision. **Do not commit or redistribute the raw JSONL files or downloaded PDFs in FinProof.** Confirm usage/redistribution rights with the dataset authors before packaging or sharing them. This project stores only the adapter, protocol, checksums and aggregate results.
+
+Citation: Islam et al., *FinanceBench: A New Benchmark for Financial Question Answering* (2023), [arXiv:2311.11944](https://arxiv.org/abs/2311.11944). Cite the authors and upstream repository in any report or presentation.
+
+## Important schema observation
+
+The upstream README documents an evidence field named `evidence_doc_name` and metadata field `comany_sector_gics`. In the pinned JSONL records inspected for this adapter, the actual fields are `evidence.doc_name` and `gics_sector`. The adapter accepts the documented evidence alias when present, but validates the actual pinned schema and checks that each evidence document matches the question's `doc_name`. The metadata file has 361 rows and one duplicate name for a document not referenced by the 150 questions; unused duplicate metadata is ignored, while conflicting metadata for a question-referenced document is rejected.
+
+Evidence page numbers are **zero-indexed physical PDF page indices**, not printed page numbers. Never compare them directly to a one-indexed page label without converting.
+
+## Acquisition (keep files local and ignored)
+
+From the repository root, create the private local data folder:
+
+```powershell
+New-Item -ItemType Directory -Force evaluation/financebench/private_data | Out-Null
+$base = "https://raw.githubusercontent.com/patronus-ai/financebench/cc39aeb4afdf33909ee1412188bf89035950c2eb/data"
+Invoke-WebRequest "$base/financebench_open_source.jsonl" -OutFile "evaluation/financebench/private_data/financebench_open_source.jsonl"
+Invoke-WebRequest "$base/financebench_document_information.jsonl" -OutFile "evaluation/financebench/private_data/financebench_document_information.jsonl"
+```
+
+Download the source PDFs listed in the document-information file into:
+
+`evaluation/financebench/private_data/pdfs/<doc_name>.pdf`
+
+Use the source links provided by the dataset authors. Keep a record of the final URL, retrieval date, HTTP status, PDF SHA-256 and PDF page count. Check each file begins with the PDF signature and do not accept HTML error pages as PDFs. Respect source-site rate limits and terms. Do not upload the benchmark PDFs to a shared or production FinProof account.
+
+The sample references 84 distinct documents. Some links may be redirects or investor-relations landing pages; review those individually rather than blindly trusting the URL. The adapter's preparation step does not download or execute anything from those links.
+
+## Step 1 — Validate and freeze the input manifest
+
+```powershell
+python -m evaluation.financebench.prepare
+```
+
+Default inputs are the two JSONL files under `private_data/`. The script validates row counts, unique IDs, question categories, company/document joins, evidence pages and schema fields. It computes SHA-256 hashes and writes a create-only manifest under the ignored `results/` directory.
+
+The deterministic issuer-disjoint split is computed by SHA-256 of a fixed seed and normalized company name. The split is recorded in the manifest before running FinProof. It is a **public, pre-registered holdout**, not a secret dataset; it must not be described as a blind or private benchmark.
+
+## Step 2 — Required evaluation protocol
+
+The initial baseline must run against the unchanged FinProof application code at `1cc29fcb`, with:
+
+- `LLM_PROVIDER=none`.
+- Dense retrieval and reranking disabled.
+- A disposable SQLite database and local file storage.
+- One isolated session per benchmark document.
+- The actual source PDF uploaded through the normal `POST /documents` route.
+- Questions sent through the normal `POST /ask` route.
+- No gold answer, justification, evidence text or evidence page supplied to FinProof.
+- Predictions sealed to a new, create-only result file before grading.
+- No production endpoints, production credentials or production data.
+
+All 150 questions should be retained in the manifest. The final run is complete only if every required source PDF is present, passes integrity checks and every question receives a recorded prediction or explicit execution error. A partial run must be labelled partial and must not be compared as the full 150-question score.
+
+## Scoring — keep task types separate
+
+FinanceBench answers are not all simple numbers. In the pinned sample, all 50 metrics-generated gold answers are numeric-only. Domain-relevant and novel-generated answers often contain narrative explanations, multiple figures or qualitative conclusions.
+
+Report separate metrics:
+
+1. **Metrics-generated numeric score:** exact/declared-tolerance numeric match, unit match and answer coverage.
+2. **Domain-relevant and novel-generated:** numeric-only answers may be automatically graded; narrative answers require a documented human rubric/review. Do not use string similarity as a substitute for correctness.
+3. **Citation page precision and recall:** compare returned `pdf_page_index` values to the annotated zero-indexed evidence page set. Report citation bounding-box presence separately. Page agreement alone does not prove cell-level precision.
+4. **Verification safety:** count verified answers unsupported by annotated evidence, wrong-period/wrong-unit answers and incorrect refusals.
+5. **Coverage and refusal:** answerable questions refused, correct abstentions, and errors.
+6. **Latency and resources:** ingestion time, query p50/p95, peak RSS and API usage.
+
+FinanceBench evidence annotations are references for offline scoring only. They are never model context. The annotated evidence may not exhaust every valid supporting page, so label page recall as agreement with the provided annotations, not absolute evidence recall.
+
+Publish denominators, category breakdowns, missing-document counts, error counts and examples of misses. Preserve raw predictions and the first-pass report unmodified. If any tuning uses this public sample, label subsequent runs post-tuning and do not present them as independent held-out results.
+
+## Limitations and caveats
+
+- The sample is public and may have appeared in other model evaluations.
+- It is not a hidden test set.
+- It is primarily public-company filings and does not by itself establish legal-document QA coverage.
+- Some questions require analyst judgment or qualitative interpretation.
+- Evidence page annotations are zero-indexed and may not be exhaustive.
+- No performance result should be claimed until the full PDF-backed run has been executed and manually reviewed.
+
+## Reproduction
+
+The preparation utility is:
+
+```powershell
+python -m evaluation.financebench.prepare --questions <path> --documents <path> --output <new-output-dir>
+```
+
+The output directory is create-only to protect first-pass artifacts. The source PDFs and raw question data are intentionally excluded from Git.
+
+## Upstream references
+
+- [FinanceBench repository](https://github.com/patronus-ai/financebench)
+- [FinanceBench paper](https://arxiv.org/abs/2311.11944)
+- [Pinned question data](https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/data/financebench_open_source.jsonl)
+- [Pinned document metadata](https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/data/financebench_document_information.jsonl)

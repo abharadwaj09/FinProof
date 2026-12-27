@@ -1,7 +1,6 @@
 name: Test CI
 
-# Pull requests are validated by pull_request. Keep push CI on main only so
-# feature-branch pushes do not create a second, competing run for the same PR.
+# PRs are validated once per pull request; branch pushes are validated only on main.
 on:
   push:
     branches: [main]
@@ -12,9 +11,7 @@ on:
 permissions:
   contents: read
 
-# Keep one active run per PR: a newer commit supersedes the older PR run.
-# Non-PR runs use unique run IDs, so main commits/manual runs never cancel
-# one another just because they share a branch or commit.
+# Supersede only older runs for the same PR. Main/manual runs are independent.
 concurrency:
   group: finproof-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -24,7 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Baseline-integrity tests compare against the pinned historical commit.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -52,6 +52,7 @@ jobs:
           SEED_ON_START: "false"
         run: |
           python -m pytest -q evaluation/custom_tests
+          python -m pytest -q evaluation/financebench
           python -m evaluation.custom_tests.check
           python -m evaluation.custom_tests.check_v2
           python -c "from evaluation.multi_company.run import preflight; preflight('test'); preflight('stretch')"

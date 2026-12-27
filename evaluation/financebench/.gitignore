@@ -1,0 +1,5 @@
+# FinanceBench source data and PDFs are locally acquired; never commit them.
+private_data/
+results/
+*.pdf
+*.jsonl
