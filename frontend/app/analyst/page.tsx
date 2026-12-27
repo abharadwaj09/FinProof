@@ -349,7 +349,7 @@ function Response({
                     <FpIcon name="expand-more" size={16} />
                   </summary>
                   <p className="sub my-2">
-                    This exact code was generated and executed on the server in a restricted Python runtime, then cross-checked against FinProof's calculation engine. Output unit:{" "}
+                    This exact code was generated and executed on the server in a restricted Python runtime, then cross-checked against the FinProof calculation engine. Output unit:{" "}
                     {a.result?.unit === "pp"
                       ? "percentage points (pp)"
                       : a.result?.unit}

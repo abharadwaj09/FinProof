@@ -300,7 +300,7 @@ def execute(
         try:
             python_code = generate_calculation_python(tree, facts, outcome.unit)
             replay = execute_python(python_code)
-        except Exception:
+        except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError, RecursionError):
             replay = None
         if replay is None:
             python_replay_status = "execution_error"

@@ -100,7 +100,7 @@ def test_calculate_apple(client, monkeypatch):
         patch.setattr(
             calculate_module,
             "execute_python",
-            lambda code: PythonExecution("999", Decimal("999")),
+            lambda code: PythonExecution("999", Decimal(999)),
         )
         mismatch = post(margin).json()
         assert mismatch["result"] is None

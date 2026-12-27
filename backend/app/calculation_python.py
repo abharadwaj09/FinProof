@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 
 from app.calculation_engine.parser import Call, Const
 
@@ -235,7 +235,7 @@ def _validate_expression(node: ast.AST, available: set[str]) -> None:
         return
     if isinstance(node, ast.BinOp):
         if not isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
-            raise ValueError("Unsupported Python arithmetic operator.")
+            raise TypeError("Unsupported Python arithmetic operator.")
         if isinstance(node.op, ast.Pow):
             exponent = node.right
             if not (
@@ -293,7 +293,7 @@ def _validate_python(code: str) -> None:
 
     imported, block = tree.body
     if not isinstance(imported, ast.ImportFrom):
-        raise ValueError("Only a decimal import is permitted.")
+        raise TypeError("Only a decimal import is permitted.")
     if (
         imported.module != "decimal"
         or imported.level != 0
@@ -377,7 +377,7 @@ def execute_python(code: str) -> PythonExecution:
     """Run only the generated AST subset in an isolated, time-bounded process."""
     try:
         _validate_python(code)
-    except (ValueError, RecursionError) as exc:
+    except (ValueError, TypeError, RecursionError) as exc:
         return PythonExecution(None, None, str(exc))
 
     env = {
@@ -413,7 +413,7 @@ def execute_python(code: str) -> PythonExecution:
             None, None, "Server Python replay failed in the restricted runtime."
         )
     output = completed.stdout
-    numeric_output = output[:-1] if output.endswith("\n") else output
+    numeric_output = output.removesuffix("\n")
     if (
         not output.endswith("\n")
         or len(output) > _MAX_OUTPUT_CHARS
@@ -428,7 +428,7 @@ def execute_python(code: str) -> PythonExecution:
         )
     try:
         value = Decimal(numeric_output)
-    except Exception:
+    except (DecimalException, ValueError):
         return PythonExecution(
             None, None, "Server Python replay returned an invalid Decimal."
         )
