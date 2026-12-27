@@ -108,7 +108,9 @@ def build_manifest(
             continue
         signatures = {json.dumps(row, sort_keys=True) for row in candidates}
         if len(signatures) > 1:
-            errors.append(\n                f"conflicting duplicate document metadata for referenced document: {name}"\n            )
+            errors.append(
+                f"conflicting duplicate document metadata for referenced document: {name}"
+            )
             continue
         document_map[name] = candidates[0]
 
@@ -170,7 +172,9 @@ def build_manifest(
                 )
             page = item.get("evidence_page_num")
             if isinstance(page, bool) or not isinstance(page, int) or page < 0:
-                errors.append(\n                    f"{qid}: evidence page must be a zero-based non-negative integer"\n                )
+                errors.append(
+                    f"{qid}: evidence page must be a zero-based non-negative integer"
+                )
             elif isinstance(doc_name, str):
                 evidence_pages[doc_name].add(page)
             if not item.get("evidence_text") or not item.get("evidence_text_full_page"):
