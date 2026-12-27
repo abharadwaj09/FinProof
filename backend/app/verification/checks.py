@@ -1219,11 +1219,7 @@ def status(checks: list[Check]) -> str:
         return "insufficient_evidence"
     return (
         "verified_with_caveats"
-        if any(
-            not check.passed
-            for check in checks
-            if check.name == "plausibility"
-        )
+        if any(not check.passed for check in checks if check.name == "plausibility")
         else "verified"
     )
 
