@@ -5,6 +5,7 @@ import pymupdf
 from app.narrative import (
     NarrativeClaim,
     _is_relevant_narrative,
+    _pick_grounded_excerpt,
     classify_answer_type,
     is_explicit_narrative_request,
     requests_narrative,
@@ -140,3 +141,51 @@ def test_legal_topic_guard_uses_item_section_and_regulatory_qualifiers():
     }
 
     assert _is_relevant_narrative(item, quote, question, question)
+
+
+def test_recognition_timing_selects_rule_instead_of_amount():
+    item = _item(
+        subsection_title="Revenue",
+        evidence_type="footnote_narrative",
+    )
+    item.text = (
+        "The entity recognises revenue based on the amount billed for goods. "
+        "Revenue from goods sold is recognised when the customer obtains control. "
+        "Service revenue is recognised over time as services are delivered."
+    )
+    for question in (
+        "When does the entity recognise revenue from goods?",
+        "When is revenue from products recognized?",
+    ):
+        assert classify_answer_type(question) == "narrative"
+        quote, _ = _pick_grounded_excerpt(item, question)
+        assert "customer obtains control" in quote
+        assert _is_relevant_narrative(item, quote, question, question)
+
+
+def test_recognition_timing_rejects_measurement_only_and_wrong_scope():
+    item = _item(
+        subsection_title="Revenue Recognition",
+        evidence_type="footnote_narrative",
+    )
+    question = "When is revenue from product sales recognized?"
+    for quote in (
+        "The entity recognizes revenue based on the gross amount billed for products.",
+        "Revenue from services is recognized over time as services are delivered.",
+        "Litigation regarding revenue recognition remains pending in court.",
+    ):
+        assert not _is_relevant_narrative(item, quote, question, question)
+
+
+def test_recognition_active_and_passive_forms_in_policy_evidence():
+    item = _item(
+        subsection_title="Revenue",
+        evidence_type="footnote_narrative",
+    )
+    question = "What is the revenue recognition policy?"
+    for quote in (
+        "The company recognizes revenue when control of goods transfers.",
+        "The entity recognises revenue upon delivery of goods.",
+        "Revenue allocated to hardware is recognized when control transfers.",
+    ):
+        assert _is_relevant_narrative(item, quote, question, question)
