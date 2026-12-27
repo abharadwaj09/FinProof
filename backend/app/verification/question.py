@@ -2,10 +2,11 @@
 
 import re
 
-from app.calculation_engine.parser import Call, ProgramError, parse
+from app.calculation_engine.parser import Call, Const, ProgramError, parse
 from app.config import calculation_depth
 from app.metrics import normalize, taxonomy
 from app.question_parser.expression import (
+    ConstNode,
     ExprNode,
     LeafRef,
     has_double_counting,
@@ -36,11 +37,19 @@ from .checks import Check
 
 
 def _match_ast(
-    tree: Call | str,
-    expr: ExprNode | LeafRef,
+    tree: Call | Const | str,
+    expr: ExprNode | LeafRef | ConstNode,
     selected: dict[str, object],
     family: str | None,
 ) -> tuple[bool, str | None]:
+    if isinstance(expr, ConstNode):
+        if (
+            not isinstance(tree, Const)
+            or tree.value != expr.value
+            or tree.unit != expr.unit
+        ):
+            return False, "The calculation constant does not match the question."
+        return True, None
     if isinstance(expr, LeafRef):
         if not isinstance(tree, str):
             return False, "The calculation structure does not match the question."
