@@ -276,13 +276,17 @@ def test_bbox_and_grade_predictions_separation():
 
 def test_verify_baseline_integrity_distinguishes_baseline_and_candidate():
     info = verify_baseline_integrity(require_backend_match=False)
-    assert info["required_baseline_commit"] == "1cc29fcbfdcd1fae6cf91ade9a84c4bde7500e83"
+    assert (
+        info["required_baseline_commit"] == "1cc29fcbfdcd1fae6cf91ade9a84c4bde7500e83"
+    )
     assert info["head_commit"]
     assert info["backend_app_matches_baseline"] is (
         info["backend_app_diff_sha256"] is None
     )
     assert info["evaluation_mode"] == (
-        "baseline" if info["backend_app_matches_baseline"] else "post_baseline_candidate"
+        "baseline"
+        if info["backend_app_matches_baseline"]
+        else "post_baseline_candidate"
     )
 
     if info["backend_app_matches_baseline"]:
