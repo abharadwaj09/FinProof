@@ -71,9 +71,7 @@ def test_narrative_source_verification_rejects_wrong_document_or_company(tmp_pat
     wrong_company = verify_narrative_claims(
         [_claim(company="Frito-Lay", bbox=bbox)], document, path
     )
-    matching = verify_narrative_claims(
-        [_claim(bbox=bbox)], document, path
-    )
+    matching = verify_narrative_claims([_claim(bbox=bbox)], document, path)
 
     assert not wrong_document[0].verified
     assert not wrong_company[0].verified
