@@ -5,17 +5,28 @@ on:
     - cron: '23 * * * *'
 permissions:
   contents: read
+concurrency:
+  group: finproof-service-health
+  cancel-in-progress: false
 jobs:
   probe:
-    if: vars.FINPROOF_HEALTH_ORIGIN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: Render
+            origin: https://finproof.onrender.com
+          - service: Azure Container Apps
+            origin: https://finproof-backend.greenpebble-206bceae.uaenorth.azurecontainerapps.io
+    name: Probe ${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install 'httpx>=0.28,<1'
-      - env:
-          ORIGIN: ${{ vars.FINPROOF_HEALTH_ORIGIN }}
-        run: python scripts/check_service.py "$ORIGIN"
+      - name: Install probe dependency
+        run: python -m pip install 'httpx>=0.28,<1'
+      - name: Check liveness and database readiness
+        run: python scripts/check_service.py "${{ matrix.origin }}"
