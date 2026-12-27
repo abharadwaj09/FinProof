@@ -475,7 +475,9 @@ def plan_multihop(
             )
 
     # 3. Working capital & change in working capital
-    if re.search(r"\bworking capital\b", text):
+    if re.search(r"\bworking capital\b", text) and not re.search(
+        r"\bworking capital ratio\b", text
+    ):
         if (
             "current_assets" not in catalog_metrics
             or "current_liabilities" not in catalog_metrics
@@ -683,8 +685,16 @@ def plan_multihop(
             definition_note=f"{debt_grp} ÷ shareholders' equity",
         )
 
-    # 6a. Current ratio
-    if re.search(r"\bcurrent ratio\b", text) and len(periods) == 1:
+    # 6a. Current ratio (also called working capital ratio)
+    if re.search(r"\b(?:current ratio|working capital ratio)\b", text):
+        if len(periods) != 1:
+            return MultiHopPlan(
+                family="current_ratio",
+                metrics=["current_assets", "current_liabilities"],
+                periods=periods,
+                needs_clarification=True,
+                reason="Specify one fiscal period for the current (working capital) ratio.",
+            )
         p = periods[0]
         if (
             "current_assets" not in catalog_metrics
@@ -710,7 +720,7 @@ def plan_multihop(
                     ),
                 ],
             ),
-            definition_note="total current assets ÷ total current liabilities",
+            definition_note="total current assets ÷ total current liabilities (working capital ratio)",
         )
 
     # 6. Quick ratio
