@@ -7,8 +7,8 @@ import pytest
 
 from evaluation.financebench.download import select_documents, validate_pdf_file
 from evaluation.financebench.grade import (
-    classify_taxonomy,
     apply_question_currency_scale,
+    classify_taxonomy,
     compare_magnitude_quantities,
     compare_quantities,
     grade_predictions,
@@ -362,7 +362,7 @@ def test_question_scale_aware_gold_handles_explicit_usd_millions():
         }
     )
 
-    assert adjusted.value == Decimal("59268000000")
+    assert adjusted.value == Decimal(59268000000)
     assert adjusted.scale_label == "question:million"
     assert pred is not None
     assert compare_quantities(adjusted, pred)["exact_with_unit"] is True
@@ -385,7 +385,7 @@ def test_question_scale_reports_capex_magnitude_and_sign_separately():
         }
     )
 
-    assert adjusted.value == Decimal("4600000000")
+    assert adjusted.value == Decimal(4600000000)
     assert pred is not None
     signed = compare_quantities(adjusted, pred)
     magnitude = compare_magnitude_quantities(adjusted, pred)
@@ -401,5 +401,5 @@ def test_question_scale_is_not_applied_twice_when_gold_has_scale_suffix():
         gold, "Revenue in USD millions?"
     )
 
-    assert adjusted.value == Decimal("10000000")
+    assert adjusted.value == Decimal(10000000)
     assert adjusted.scale_label == "million"
