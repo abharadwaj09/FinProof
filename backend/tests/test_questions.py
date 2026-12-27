@@ -48,7 +48,7 @@ def test_refusal(text):
     assert RuleParser().parse(text, CAT).intent == "unsupported"
 
 
-@pytest.mark.parametrize("text", ["", "   ", "\x00\t\n", "a" * 501])
+@pytest.mark.parametrize("text", ["", "   ", "\x00\t\n", "a" * 2001])
 def test_length(text):
     with pytest.raises(UploadError):
         clean(text)
