@@ -56,6 +56,7 @@ from .verification.question import disclosure_question_check, question_check
 
 TAXONOMY_VERSION = sha256(repr(taxonomy).encode()).hexdigest()
 PARSER_VERSION = "ask-v4"
+MAX_QUESTION_CHARS = 2000
 KNOWN = set().union(*taxonomy.values())
 router = APIRouter(
     tags=["Questions"], responses={404: {"model": Problem}, 422: {"model": Problem}}
@@ -576,8 +577,12 @@ def sentence(parsed, data, question, definition_note=None):
 
 
 def clean(text):
-    if len(text) > 500:
-        raise UploadError(422, "question_too_long", "Use at most 500 characters.")
+    if len(text) > MAX_QUESTION_CHARS:
+        raise UploadError(
+            422,
+            "question_too_long",
+            f"Use at most {MAX_QUESTION_CHARS:,} characters.",
+        )
     text = "".join(
         " " if c.isspace() else c
         for c in text
