@@ -27,6 +27,7 @@ def test_upload_rejects_pdf_above_configured_page_limit(client, monkeypatch):
     assert response.json()["code"] == "too_many_pages"
     assert response.json()["message"] == "Upload a PDF with at most 5 pages."
     assert not list(pipeline.upload_dir().iterdir())
-    assert client.get(
-        "/documents", headers={"X-Session-Id": "page-limit-review"}
-    ).json() == []
+    assert (
+        client.get("/documents", headers={"X-Session-Id": "page-limit-review"}).json()
+        == []
+    )
