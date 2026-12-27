@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import ROUND_HALF_EVEN, Context, DecimalException, localcontext
 
 from app.calculation_engine.parser import Call, Const
 from app.models import Fact
@@ -43,7 +44,7 @@ def _year(fact: Fact) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def annual_stock_flow(node: Call, facts: dict[str, Fact]) -> StockFlowAlignment:
+def _direct_annual_stock_flow(node: Call, facts: dict[str, Fact]) -> StockFlowAlignment:
     """Identify a direct annual flow and an average of opening/closing stocks."""
     if node.op not in {"ratio", "divide"} or len(node.args) != 2:
         return StockFlowAlignment(False)
@@ -98,6 +99,92 @@ def annual_stock_flow(node: Call, facts: dict[str, Fact]) -> StockFlowAlignment:
     ):
         return invalid
     return StockFlowAlignment(True, FiscalAnchor(closing.period, end, start))
+
+
+def annual_purchases(node: Call, facts: dict[str, Fact]) -> StockFlowAlignment:
+    """Prove COGS + (closing inventory - opening inventory) for one FY.
+
+    Purchases here is a derived estimate, not an independently reported line.
+    Limit the special temporal/scope exception to this exact documented shape.
+    """
+    if node.op != "add" or len(node.args) != 2:
+        return StockFlowAlignment(False)
+    flow, delta = node.args
+    if isinstance(delta, str):
+        flow, delta = delta, flow
+    if not (
+        isinstance(flow, str)
+        and isinstance(delta, Call)
+        and delta.op == "subtract"
+        and len(delta.args) == 2
+        and all(isinstance(arg, str) for arg in delta.args)
+    ):
+        return StockFlowAlignment(False)
+    closing, opening = delta.args
+    assert isinstance(closing, str) and isinstance(opening, str)
+    cost = facts[flow]
+    first, last = facts[opening], facts[closing]
+    if (
+        cost.metric_normalized != "cost_of_revenue"
+        or first.metric_normalized != "inventory"
+        or last.metric_normalized != "inventory"
+    ):
+        return StockFlowAlignment(False)
+    invalid = StockFlowAlignment(True)
+    if (
+        cost.statement != "income"
+        or first.period_end_date is None
+        or last.period_end_date is None
+        or first.period_end_date >= last.period_end_date
+        or any(
+            f.scale <= 0 or not f.value.is_finite() or f.value < 0
+            for f in (cost, first, last)
+        )
+        or cost.value == 0
+    ):
+        return invalid
+    aligned = _direct_annual_stock_flow(
+        Call("ratio", (Call("average", (opening, closing)), flow)), facts
+    )
+    if aligned.anchor is None:
+        return invalid
+    try:
+        with localcontext(Context(prec=34, rounding=ROUND_HALF_EVEN)):
+            purchases = cost.value * cost.scale + (
+                last.value * last.scale - first.value * first.scale
+            )
+    except DecimalException:
+        return invalid
+    if not purchases.is_finite() or purchases <= 0:
+        return invalid
+    return StockFlowAlignment(True, aligned.anchor)
+
+
+def annual_stock_flow(node: Call, facts: dict[str, Fact]) -> StockFlowAlignment:
+    """Align an annual flow (direct or bounded purchases) with stock endpoints."""
+    direct = _direct_annual_stock_flow(node, facts)
+    if direct.applicable or node.op not in {"ratio", "divide"}:
+        return direct
+    a, b = node.args
+    if isinstance(b, Call) and b.op == "average":
+        a, b = b, a
+    if not (isinstance(a, Call) and a.op == "average" and isinstance(b, Call)):
+        return direct
+    purchases = annual_purchases(b, facts)
+    if not purchases.applicable:
+        return direct
+    invalid = StockFlowAlignment(True)
+    if purchases.anchor is None:
+        return invalid
+    if len(a.args) != 2 or not all(isinstance(arg, str) for arg in a.args):
+        return invalid
+    if any(facts[key].metric_normalized != "payables" for key in a.references()):
+        return invalid
+    flow = next(arg for arg in b.args if isinstance(arg, str))
+    aligned = _direct_annual_stock_flow(Call("ratio", (a, flow)), facts)
+    return StockFlowAlignment(
+        True, purchases.anchor if aligned.anchor == purchases.anchor else None
+    )
 
 
 def _single_year_anchor(rows: list[Fact]) -> FiscalAnchor | None:

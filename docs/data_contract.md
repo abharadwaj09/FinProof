@@ -62,6 +62,25 @@ Currency uses base units such as USD or USD/share. Counts have type
 `number` and unit `count`. The ratio 0.25 means one quarter, while
 25 with unit % is a percentage. No exchange-rate conversion occurs.
 
+## Purchases-based cash conversion cycle
+
+When the question explicitly calls for a purchases-derived measure, the
+supported annual estimate is cost of revenue plus closing inventory minus
+opening inventory. The cost must be a positive income-statement expense; the
+inventory amounts must be nonnegative, distinct opening/closing balance-sheet
+facts from consecutive fiscal years aligned to that annual cost. The derived
+purchases amount must be positive. A purchases-based payable turnover or DPO
+ratio additionally requires average payables from the same opening and closing
+fiscal dates. This is an accounting estimate, not a reported purchases line;
+inventory adjustments or differing accounting definitions may limit its use.
+It must not be substituted automatically for a reported purchases figure.
+
+Company, document, scope, accounting basis, statement roles, source cells,
+units, independent arithmetic, and day-count convention remain checked.
+Unsupported expressions or ambiguous period alignments are refused. This
+extends the verifier's permitted expression shapes only; natural-language
+planning and external benchmark coverage are not established by this change.
+
 ## Server Python replay
 
 For each otherwise-verified numeric calculation and direct lookup, the backend
@@ -92,19 +111,20 @@ dimensions, time, scope and arithmetic. The ordered checks are
    scale against recognized captions in the first six lines when present,
    and compare output type and unit. A missing caption limits scale
    validation to stored metadata. Percent, ratio and per-share use scale 1.
-4. Check periods at each call. Apart from growth, only subtraction,
-   division and averaging of the same metric and period type may span
-   different periods.
+4. Check periods at each call. Annual stock/flow ratios may use two
+   consecutive balance-sheet endpoints and an aligned annual flow. Day-count
+   combinations require a shared fiscal interval and a shared 360/365 basis.
+   Other mixed-period operations retain their ordinary compatibility rules.
 5. Require one company, document, scope, basis and restatement state.
-   Only margin and ratio can span statements or sections, and only for
-   two monetary facts from the same period.
+   Cross-statement operations are limited to independently supported shapes,
+   including aligned annual stock/flow ratios and compatible day components.
 6. Independently convert and recompute the entire tree and compare values.
-7. Execute the exact backend-generated Decimal Python and require its result
-   to match the calculation engine exactly.
-8. Flag margins outside 0–100% or growth above 1000%, including nested
+7. Flag margins outside 0–100% or growth above 1000%, including nested
    operations.
+8. Execute the exact backend-generated Decimal Python and require its result
+   to match the calculation engine exactly.
 
-A failure in checks 1–7 withholds the number and yields
+A failure in checks 1–6 or 8 withholds the number and yields
 `insufficient_evidence`. A plausibility warning alone yields
 `verified_with_caveats`. Otherwise status is `verified`. These checks
 establish consistency with the cited cells. They cannot certify the

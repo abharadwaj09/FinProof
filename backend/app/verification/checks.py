@@ -16,7 +16,7 @@ from app.models import Fact
 from app.pipeline import _pdf_lock
 
 from .recompute import recompute_steps
-from .temporal import annual_stock_flow, combined_day_anchor
+from .temporal import annual_purchases, annual_stock_flow, combined_day_anchor
 
 
 @dataclass(frozen=True)
@@ -1099,6 +1099,7 @@ def verify(
             return None
         has_calls = any(isinstance(child, Call) for child in node.args)
         stock_flow = annual_stock_flow(node, facts)
+        purchases = annual_purchases(node, facts)
         day_combination = node.op in {"add", "subtract", "average"} and all(
             d == ("days", None) for d in child_dims
         )
@@ -1119,6 +1120,8 @@ def verify(
                 compat = True
         if stock_flow.applicable:
             periods &= stock_flow.anchor is not None
+        if purchases.applicable:
+            periods &= purchases.anchor is not None
         if day_combination:
             periods &= combined_day_anchor(node, facts) is not None
         if len({getattr(f, "document_id", "") for f in inputs}) > 1:
@@ -1154,7 +1157,9 @@ def verify(
             )
             if not is_single_call_with_const:
                 # These shapes have a dedicated, stricter period proof above.
-                if not stock_flow.applicable and not day_combination:
+                if not (
+                    stock_flow.applicable or purchases.applicable or day_combination
+                ):
                     periods &= valid_period(
                         node.op,
                         inputs,
@@ -1167,7 +1172,9 @@ def verify(
                     child_calls=has_calls,
                     compatible_children=compat,
                     allow_restated=allow_restated,
-                    aligned_stock_flow=stock_flow.anchor is not None,
+                    aligned_stock_flow=(
+                        stock_flow.anchor is not None or purchases.anchor is not None
+                    ),
                 )
         return dimension(node.op, child_dims)
 
