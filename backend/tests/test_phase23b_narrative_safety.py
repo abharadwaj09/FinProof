@@ -15,6 +15,7 @@ def _item(*, subsection_title, evidence_type="mda_narrative"):
         subsection_title=subsection_title,
         note_title=None,
         text="",
+        qualifiers={},
     )
 
 
@@ -76,3 +77,23 @@ def test_narrative_source_verification_rejects_wrong_document_or_company(tmp_pat
     assert not wrong_document[0].verified
     assert not wrong_company[0].verified
     assert matching[0].verified
+
+
+def test_legal_topic_guard_uses_item_section_and_regulatory_qualifiers():
+    question = (
+        "What did Zenith Corp disclose under Item 3 Legal Proceedings "
+        "and what exceptions or qualifiers apply?"
+    )
+    quote = (
+        "Under Item 3 and Rule 10b-5, Zenith Corp is subject to regulatory "
+        "inquiries regarding legacy billing controls, except that all civil "
+        "claims covered by insurance are excluded unless final judgment "
+        "exceeds $100 million."
+    )
+    item = _item(subsection_title=None, evidence_type="legal_regulatory_narrative")
+    item.qualifiers = {
+        "section_id": "Item 3. Legal Proceedings",
+        "legal_qualifiers": ["insurance exclusion", "final judgment threshold"],
+    }
+
+    assert _is_relevant_narrative(item, quote, question, question)
