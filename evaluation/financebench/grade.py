@@ -34,6 +34,12 @@ SCALE_WORDS = {
     "bn": Decimal(1000000000),
 }
 
+QUESTION_CURRENCY_SCALE_RE = re.compile(
+    r"\\b(?:in\\s+)?(?:USD|US\\s+dollars?)\\s+"
+    r"(?P<scale>thousands?|millions?|billions?)\\b",
+    re.IGNORECASE,
+)
+
 CURRENCY_SYMBOLS = {
     "$": "USD",
     "usd": "USD",
@@ -125,6 +131,63 @@ def parse_gold_numeric(text: str) -> ParsedQuantity | None:
         scale_label=scale_label,
         raw=text,
     )
+
+
+def apply_question_currency_scale(
+    gold: ParsedQuantity, question: str
+) -> ParsedQuantity:
+    """Apply an explicit question scale when the published gold omits that suffix.
+
+    The raw parsed gold is retained separately. This helper only interprets an
+    explicit USD scale in the question; it never guesses a scale from the value.
+    """
+    if gold.unit_kind != "currency" or gold.scale_label is not None:
+        return gold
+    match = QUESTION_CURRENCY_SCALE_RE.search(question)
+    if not match:
+        return gold
+    label = match.group("scale").lower()
+    base_label = label.rstrip("s")
+    multiplier = SCALE_WORDS[label]
+    return ParsedQuantity(
+        value=gold.value * multiplier,
+        unit_kind=gold.unit_kind,
+        currency=gold.currency,
+        scale_label=f"question:{base_label}",
+        raw=gold.raw,
+    )
+
+
+def compare_magnitude_quantities(
+    gold: ParsedQuantity, pred: ParsedQuantity
+) -> dict:
+    """Report magnitude agreement separately from sign convention agreement."""
+    gold_magnitude = ParsedQuantity(
+        value=abs(gold.value),
+        unit_kind=gold.unit_kind,
+        currency=gold.currency,
+        scale_label=gold.scale_label,
+        raw=gold.raw,
+    )
+    pred_magnitude = ParsedQuantity(
+        value=abs(pred.value),
+        unit_kind=pred.unit_kind,
+        currency=pred.currency,
+        scale_label=pred.scale_label,
+        raw=pred.raw,
+    )
+    comparison = compare_quantities(gold_magnitude, pred_magnitude)
+    sign_match = (
+        gold.value == 0 or pred.value == 0 or (gold.value > 0) == (pred.value > 0)
+    )
+    return {
+        "magnitude_exact_numeric_match": comparison["exact_numeric_match"],
+        "magnitude_tolerance_numeric_match": comparison["tolerance_numeric_match"],
+        "magnitude_tolerance_with_unit": comparison["tolerance_with_unit"],
+        "sign_match": sign_match,
+        "abs_magnitude_diff": comparison["abs_diff"],
+        "relative_magnitude_diff": comparison["rel_diff"],
+    }
 
 
 def parse_system_quantity(response: dict | None) -> ParsedQuantity | None:
@@ -438,6 +501,19 @@ def grade_predictions(
             comparison = (
                 compare_quantities(gold_qty, pred_qty) if pred_qty is not None else None
             )
+            question_scale_gold = apply_question_currency_scale(
+                gold_qty, pred.get("question", "")
+            )
+            question_scale_comparison = (
+                compare_quantities(question_scale_gold, pred_qty)
+                if pred_qty is not None
+                else None
+            )
+            magnitude_comparison = (
+                compare_magnitude_quantities(question_scale_gold, pred_qty)
+                if pred_qty is not None
+                else None
+            )
             failure_cat = classify_failure(pred, comparison, True)
             taxonomy_cat = classify_taxonomy(pred, failure_cat, citation_rows[-1])
             failure_counts[failure_cat] += 1
@@ -483,6 +559,14 @@ def grade_predictions(
                         else None
                     ),
                     "comparison": comparison,
+                    "question_scale_gold_parsed": {
+                        "value": str(question_scale_gold.value),
+                        "unit_kind": question_scale_gold.unit_kind,
+                        "currency": question_scale_gold.currency,
+                        "scale_label": question_scale_gold.scale_label,
+                    },
+                    "question_scale_aware_comparison": question_scale_comparison,
+                    "magnitude_and_sign_comparison": magnitude_comparison,
                     "failure_category": failure_cat,
                     "taxonomy_category": taxonomy_cat,
                     "gold_evidence_pages_zero_idx": gold_pages,
@@ -563,6 +647,31 @@ def grade_predictions(
         and r["comparison"]["unit_match"]
         and r["comparison"]["currency_match"]
     )
+    question_scale_exact_unit = sum(
+        1
+        for r in graded_numeric
+        if r["question_scale_aware_comparison"]
+        and r["question_scale_aware_comparison"]["exact_with_unit"]
+    )
+    question_scale_tol_unit = sum(
+        1
+        for r in graded_numeric
+        if r["question_scale_aware_comparison"]
+        and r["question_scale_aware_comparison"]["tolerance_with_unit"]
+    )
+    magnitude_tol_unit = sum(
+        1
+        for r in graded_numeric
+        if r["magnitude_and_sign_comparison"]
+        and r["magnitude_and_sign_comparison"]["magnitude_tolerance_with_unit"]
+    )
+    magnitude_sign_match = sum(
+        1
+        for r in graded_numeric
+        if r["magnitude_and_sign_comparison"]
+        and r["magnitude_and_sign_comparison"]["magnitude_tolerance_with_unit"]
+        and r["magnitude_and_sign_comparison"]["sign_match"]
+    )
 
     total_questions = len(predictions_artifact["predictions"])
     total_answered = sum(
@@ -619,6 +728,25 @@ def grade_predictions(
             "tolerance_with_unit_and_currency": rate(num_tol_unit, num_total),
             "unit_and_currency_correct_among_answered": rate(
                 unit_correct_when_answered, num_answered
+            ),
+            "question_scale_aware_exact_with_unit_and_currency": rate(
+                question_scale_exact_unit, num_total
+            ),
+            "question_scale_aware_tolerance_with_unit_and_currency": rate(
+                question_scale_tol_unit, num_total
+            ),
+            "magnitude_tolerance_with_unit_and_currency": rate(
+                magnitude_tol_unit, num_total
+            ),
+            "sign_match_among_magnitude_tolerance_matches": rate(
+                magnitude_sign_match, magnitude_tol_unit
+            ),
+            "scale_and_sign_caveat": (
+                "Raw published-gold comparisons above remain unchanged. "
+                "Question-scale-aware comparisons apply only an explicit USD "
+                "thousand/million/billion scale stated in the question when the "
+                "gold answer omits it. Magnitude-only agreement ignores sign and "
+                "is reported separately; it is not counted as a full correct answer."
             ),
             "tolerance_definition": {
                 "relative_tolerance": "1% (0.01)",
@@ -734,6 +862,11 @@ def write_reports(report: dict, out_dir: Path, predictions_sha256: str) -> None:
         f"- Tolerance numeric match (<=1% rel / <=0.05 pp): **{fmt_rate(ns['tolerance_numeric_match'])}**",
         f"- Tolerance + unit/currency match: **{fmt_rate(ns['tolerance_with_unit_and_currency'])}**",
         f"- Unit & currency correct (among answered): **{fmt_rate(ns['unit_and_currency_correct_among_answered'])}**",
+        f"- Question-scale-aware exact + unit/currency: **{fmt_rate(ns['question_scale_aware_exact_with_unit_and_currency'])}**",
+        f"- Question-scale-aware tolerance + unit/currency: **{fmt_rate(ns['question_scale_aware_tolerance_with_unit_and_currency'])}**",
+        f"- Magnitude-only tolerance + unit/currency (sign ignored): **{fmt_rate(ns['magnitude_tolerance_with_unit_and_currency'])}**",
+        f"- Sign match among magnitude matches: **{fmt_rate(ns['sign_match_among_magnitude_tolerance_matches'])}**",
+        f"> {ns['scale_and_sign_caveat']}",
         f"- Overall coverage (all {ov['total_questions']} questions): **{fmt_rate(ov['answer_coverage'])}**",
         f"- Correct refusals: **{ov['correct_refusals']}** | Over-refusals: **{ov['over_refusals']}** ({fmt_rate(ov['over_refusal_rate'])})",
         f"- Execution errors: **{ov['execution_errors']}**",
