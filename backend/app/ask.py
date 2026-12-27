@@ -346,7 +346,7 @@ def lookup(fact):
     answer = "Insufficient evidence. Review the cited cell and source PDF."
     if verified:
         try:
-            python_code = generate_lookup_python(fact)
+            python_code = generate_lookup_python(fact, value.unit)
             replay = execute_python(python_code)
         except Exception:
             replay = None

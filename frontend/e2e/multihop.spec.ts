@@ -51,7 +51,7 @@ for (const width of [1280, 375]) {
       expect(noOverflow).toBe(true);
 
       // Expand Python calculation and verify byte-for-byte download data URI matches displayed code
-      await page.getByText("Show Python calculation").click();
+      await page.getByText("Show server-executed Python").click();
       const preText = await page.getByLabel("Python calculation").innerText();
       expect(preText).toContain("step_1 = a / b * 100");
       expect(preText).toContain("step_2 = c / d * 100");

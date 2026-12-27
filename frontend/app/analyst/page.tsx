@@ -345,7 +345,7 @@ function Response({
               {code && (
                 <details className="pythonAccordion">
                   <summary>
-                    <span>Show Python calculation</span>
+                    <span>Show server-executed Python</span>
                     <FpIcon name="expand-more" size={16} />
                   </summary>
                   <p className="sub my-2">

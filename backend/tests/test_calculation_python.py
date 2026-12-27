@@ -117,6 +117,18 @@ def test_lookup_python_replays_scaled_source_value(facts):
         "from decimal import Decimal\nx = Decimal('1').__class__",
         "from decimal import Decimal\nx = __import__('os')",
         "from decimal import Decimal\nwhile True:\n    pass",
+        (
+            "from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext\n"
+            "with localcontext(Context(prec=34, rounding=ROUND_HALF_EVEN)):\n"
+            "    result = Decimal('2') ** 999999999\n"
+            "    print(result)"
+        ),
+        (
+            "from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext\n"
+            "with localcontext(Context(prec=34, rounding=ROUND_HALF_EVEN)):\n"
+            "    result = Decimal('1E+999999999')\n"
+            "    print(result)"
+        ),
     ],
 )
 def test_restricted_runner_rejects_non_template_python(malicious):

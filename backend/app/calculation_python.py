@@ -27,14 +27,20 @@ _DECIMAL_NAMES = frozenset(_DECIMAL_IMPORTS)
 
 _RUNNER = r"""
 import decimal
-import sys
+
+source_lines = []
+while True:
+    try:
+        source_lines.append(input())
+    except EOFError:
+        break
+source = "\n".join(source_lines)
 
 def _decimal_import(name, globals=None, locals=None, fromlist=(), level=0):
     if name != "decimal" or level != 0:
         raise ImportError("Only the decimal module is available.")
     return decimal
 
-source = sys.stdin.read()
 namespace = {
     "__builtins__": {
         "__import__": _decimal_import,
@@ -93,16 +99,34 @@ def _base_lines(facts: list[tuple[str, object]]) -> list[str]:
     return lines
 
 
-def generate_lookup_python(fact) -> str:
+def _unit_comment(unit: str | None) -> str:
+    if unit == "pp":
+        return "percentage points"
+    if unit == "%":
+        return "percent"
+    if isinstance(unit, str) and re.fullmatch(r"[A-Za-z0-9/_-]{1,32}", unit):
+        return unit
+    return "number"
+
+
+def generate_lookup_python(fact, result_unit: str | None = None) -> str:
     """Create a standalone replay for a directly cited source fact."""
     lines = _base_lines([("a", fact)])
-    lines.extend(["    result = a", "    print(result)"])
+    lines.extend(
+        [
+            "    result = a",
+            f"    # Output unit: {_unit_comment(result_unit)}",
+            "    print(result)",
+        ]
+    )
     code = "\n".join(lines)
     _validate_python(code)
     return code
 
 
-def generate_calculation_python(tree: Call, facts: dict[str, object]) -> str:
+def generate_calculation_python(
+    tree: Call, facts: dict[str, object], result_unit: str | None = None
+) -> str:
     """Compile the parsed calculation tree into deterministic Python."""
     references = list(dict.fromkeys(tree.references()))
     if not references or len(references) > len(_VARIABLES):
@@ -184,7 +208,13 @@ def generate_calculation_python(tree: Call, facts: dict[str, object]) -> str:
         return name
 
     expression = emit(tree, True)
-    lines.extend([f"    result = {expression}", "    print(result)"])
+    lines.extend(
+        [
+            f"    result = {expression}",
+            f"    # Output unit: {_unit_comment(result_unit)}",
+            "    print(result)",
+        ]
+    )
     code = "\n".join(lines)
     _validate_python(code)
     return code
@@ -200,12 +230,27 @@ def _validate_expression(node: ast.AST, available: set[str]) -> None:
             raise ValueError("Python replay references an unavailable name.")
         return
     if isinstance(node, ast.Constant):
-        if type(node.value) is not int:
-            raise ValueError("Only integer arithmetic literals are permitted.")
+        if type(node.value) is not int or abs(node.value) > _SAFE_SCALE_MAX:
+            raise ValueError("Only bounded integer arithmetic literals are permitted.")
         return
     if isinstance(node, ast.BinOp):
         if not isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
             raise ValueError("Unsupported Python arithmetic operator.")
+        if isinstance(node.op, ast.Pow):
+            exponent = node.right
+            if not (
+                isinstance(exponent, ast.BinOp)
+                and isinstance(exponent.op, ast.Div)
+                and isinstance(exponent.left, ast.Call)
+                and _is_name(exponent.left.func, "Decimal")
+                and len(exponent.left.args) == 1
+                and isinstance(exponent.left.args[0], ast.Constant)
+                and exponent.left.args[0].value == 1
+                and not exponent.left.keywords
+                and isinstance(exponent.right, ast.Name)
+                and re.fullmatch(r"years_[0-9]+", exponent.right.id)
+            ):
+                raise ValueError("Exponentiation is restricted to the generated CAGR form.")
         _validate_expression(node.left, available)
         _validate_expression(node.right, available)
         return
@@ -220,6 +265,18 @@ def _validate_expression(node: ast.AST, available: set[str]) -> None:
             or type(node.args[0].value) not in (str, int)
         ):
             raise ValueError("Decimal may only receive a literal value.")
+        literal = node.args[0].value
+        if isinstance(literal, str):
+            if len(literal) > 128:
+                raise ValueError("Decimal literal exceeds its size limit.")
+            try:
+                parsed = Decimal(literal)
+            except Exception as exc:
+                raise ValueError("Decimal literal is invalid.") from exc
+            if not parsed.is_finite() or abs(parsed.adjusted()) > 1000:
+                raise ValueError("Decimal literal exceeds its exponent limit.")
+        elif abs(literal) > _SAFE_SCALE_MAX:
+            raise ValueError("Decimal integer literal exceeds its size limit.")
         return
     raise ValueError("Python replay contains a forbidden expression.")
 
@@ -320,7 +377,7 @@ def execute_python(code: str) -> PythonExecution:
     """Run only the generated AST subset in an isolated, time-bounded process."""
     try:
         _validate_python(code)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         return PythonExecution(None, None, str(exc))
 
     env = {
