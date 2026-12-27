@@ -370,21 +370,22 @@ def scope_problem(question, company, entity=None, peer_companies=None):
         return (
             "I cannot establish the requested company or segment in these statements."
         )
-    text = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
-    text = re.sub(r"^(?:the)\s+", "", text)
-    # Parenthetical former-name context is descriptive, not a second issuer.
-    # Remove it only when the current filing company is explicitly named.
+    # Normalize() removes punctuation, so strip the parenthetical alias from
+    # the original text first. Do this only when the current issuer is named.
+    normalized_raw = normalize(raw)
     current_company_named = any(
-        re.search(rf"\b(?:the\s+)?{re.escape(name)}\b", text)
+        re.search(rf"\b(?:the\s+)?{re.escape(name)}\b", normalized_raw)
         for name in names
     )
     if current_company_named:
-        text = re.sub(
+        raw = re.sub(
             r"\(\s*formerly\s+known\s+as\s+[^)]*\)",
             " ",
-            text,
+            raw,
             flags=re.IGNORECASE,
         )
+    text = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
+    text = re.sub(r"^(?:the)\s+", "", text)
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(rf"\b(?:the\s+)?{re.escape(name)}\b", " ", text)
     # Conservative leading-brand fallback (e.g., "Cisco" for "Cisco Systems, Inc.")
