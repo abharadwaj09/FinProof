@@ -126,13 +126,19 @@ def test_synonyms_count_once_in_concept_similarity():
 
 def test_revenue_recognition_search_prefers_policy_over_legal_and_tax_mentions():
     pages = [
-        "Legal Proceedings\nThe company is defending litigation that references revenue "
-        "recognition practices and customer claims.",
-        "Note 1\nSummary of Significant Accounting Policies\nRevenue Recognition\n"
-        "We recognize revenue when control of promised goods and services transfers "
-        "to the customer.",
-        "Income Taxes\nThe tax authorities are reviewing the company's revenue and "
-        "deductions in an ongoing examination.",
+        (
+            "Legal Proceedings\nThe company is defending litigation that references revenue "
+            "recognition practices and customer claims."
+        ),
+        (
+            "Note 1\nSummary of Significant Accounting Policies\nRevenue Recognition\n"
+            "We recognize revenue when control of promised goods and services transfers "
+            "to the customer."
+        ),
+        (
+            "Income Taxes\nThe tax authorities are reviewing the company's revenue and "
+            "deductions in an ongoing examination."
+        ),
     ]
     results = search(pages, "Apple revenue recognition policy")
     assert results
