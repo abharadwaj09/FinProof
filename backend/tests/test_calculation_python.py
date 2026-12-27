@@ -58,9 +58,7 @@ def facts():
     return {
         "F1": _fact("F1", "100", "revenue", "FY2024", date(2024, 9, 28)),
         "F2": _fact("F2", "120", "revenue", "FY2026", date(2026, 9, 26)),
-        "F3": _fact(
-            "F3", "30", "operating_income", "FY2026", date(2026, 9, 26)
-        ),
+        "F3": _fact("F3", "30", "operating_income", "FY2026", date(2026, 9, 26)),
     }
 
 
