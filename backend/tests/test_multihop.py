@@ -646,3 +646,23 @@ def test_apple_multihop_vertical_slice_and_apple_v2_fixes(client, monkeypatch):
     ).json()
     assert calc["status"] == "verified" and len(calc["steps"]) == 3
     assert calc["steps"][-1]["value"].startswith("1.880427")
+
+
+def test_working_capital_ratio_uses_current_ratio_not_working_capital_difference():
+    question = (
+        "What is the FY2026 working capital ratio? Define working capital "
+        "ratio as total current assets divided by total current liabilities."
+    )
+    parsed = RuleParser().parse(question, SYNTH_CAT)
+
+    assert parsed.expression is not None
+    assert parsed.expression.op == "ratio"
+    assert parsed.expression.args[0].metric == "current_assets"
+    assert parsed.expression.args[1].metric == "current_liabilities"
+
+
+def test_working_capital_ratio_requires_one_fiscal_period():
+    parsed = RuleParser().parse("What is the working capital ratio?", SYNTH_CAT)
+
+    assert parsed.needs_clarification
+    assert "one fiscal period" in (parsed.reason or "")

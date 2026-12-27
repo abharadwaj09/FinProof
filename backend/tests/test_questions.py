@@ -48,11 +48,11 @@ def test_refusal(text):
     assert RuleParser().parse(text, CAT).intent == "unsupported"
 
 
-@pytest.mark.parametrize("text", ["", "   ", "\x00\t\n", "a" * 501])
+@pytest.mark.parametrize("text", ["", "   ", "\x00\t\n", "a" * 2001])
 def test_length(text):
     with pytest.raises(UploadError):
         clean(text)
-    assert clean("a" * 500) == "a" * 500
+    assert clean("a" * 2000) == "a" * 2000
     assert clean(" sale\x00s\tFY2026 ") == "sales FY2026"
 
 

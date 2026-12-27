@@ -43,7 +43,7 @@ def test_apple_end_to_end(client, monkeypatch):
 
     schema = client.get("/openapi.json").json()["paths"]
     assert "/ask" in schema and "/facts/{fact_id}" in schema
-    for q in ["   ", "\x00", "x" * 501]:
+    for q in ["   ", "\x00", "x" * 2001]:
         invalid = post(q)
         assert invalid.status_code == 422 and invalid.json()["message"]
     for q, value in [
