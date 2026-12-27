@@ -134,7 +134,9 @@ _NARRATIVE_TOPIC_GUARDS = (
     ),
     (
         re.compile(r"\b(?:income\s+tax|tax\s+expense|tax\s+benefit)\b", re.IGNORECASE),
-        re.compile(r"\b(?:income\s+tax|tax\s+expense|tax\s+benefit|taxes)\b", re.IGNORECASE),
+        re.compile(
+            r"\b(?:income\s+tax|tax\s+expense|tax\s+benefit|taxes)\b", re.IGNORECASE
+        ),
     ),
 )
 _NEGATED_CAUSAL_RE = re.compile(
@@ -480,11 +482,7 @@ def _is_relevant_narrative(
             return False
 
     text_plus = (
-        (item.note_title or "")
-        + " "
-        + (item.subsection_title or "")
-        + " "
-        + quote
+        (item.note_title or "") + " " + (item.subsection_title or "") + " " + quote
     ).lower()
     if (
         re.search(r"\boperating income\b", focus, re.IGNORECASE)
@@ -527,8 +525,14 @@ def verify_narrative_claims(
                 verified = False
                 if (
                     0 <= claim.pdf_page_index < pdf.page_count
-                    and (claim.document_id is None or claim.document_id == doc.document_id)
-                    and (claim.company is None or claim.company.casefold() == doc.company.casefold())
+                    and (
+                        claim.document_id is None
+                        or claim.document_id == doc.document_id
+                    )
+                    and (
+                        claim.company is None
+                        or claim.company.casefold() == doc.company.casefold()
+                    )
                     and not _INJECTION_RE.search(claim.quote)
                     and not _INJECTION_RE.search(claim.text)
                 ):
