@@ -1,8 +1,10 @@
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import QueryTrace
+from app import narrative as narrative_module
+from app.models import DisclosureItem, QueryTrace
 from app.pipeline import pdf_path
 from app.seed import REPORT
 
@@ -54,6 +56,14 @@ def test_apple_end_to_end(client, monkeypatch):
         ("operating margin FY2026", "33.01%"),
         ("revenue CAGR FY2024 to FY2026", "10.66%"),
         ("revenue growth FY2026 vs FY2025", "15.06%"),
+        (
+            "What was Apple's total net sales in 2026, and how did it compare with 2025?",
+            "15.06%",
+        ),
+        (
+            "What was the year-over-year percentage change in total net sales from FY2025 to FY2026?",
+            "15.06%",
+        ),
         ("difference in revenue FY2026 and FY2025", "62,673,000,000 USD"),
         ("ratio of operating income to revenue FY2026", "0.33009"),
     ]:
@@ -71,6 +81,68 @@ def test_apple_end_to_end(client, monkeypatch):
             and detail["raw_text"] == data["operands"][0]["raw_text"]
         )
         assert client.get(url, headers=other).status_code == 404
+    rejected = []
+    original_relevance = narrative_module._is_relevant_narrative
+
+    def record_relevance(item, quote, question, focus):
+        accepted = original_relevance(item, quote, question, focus)
+        rejected.append(
+            (
+                item.pdf_page_index,
+                item.evidence_type,
+                item.note_title,
+                item.subsection_title,
+                quote,
+                accepted,
+            )
+        )
+        return accepted
+
+    monkeypatch.setattr(narrative_module, "_is_relevant_narrative", record_relevance)
+    for question in (
+        "When does Apple recognize revenue from product sales?",
+        "What is Apple's revenue recognition policy?",
+    ):
+        rejected.clear()
+        narrative = post(question).json()
+        if narrative["status"] != "verified":
+            with Session(client.app.state.engine) as db:
+                rows = db.scalars(
+                    select(DisclosureItem).where(DisclosureItem.document_id == doc)
+                ).all()
+                candidates = []
+                for item in rows:
+                    if not item.evidence_type.endswith("_narrative"):
+                        continue
+                    text = item.text.lower()
+                    if not (
+                        "recognition" in text
+                        or ("revenue" in text and "recogniz" in text)
+                        or "performance obligation" in text
+                    ):
+                        continue
+                    quote, _ = narrative_module._pick_grounded_excerpt(item, question)
+                    candidates.append(
+                        (
+                            item.pdf_page_index,
+                            item.evidence_type,
+                            item.note_title,
+                            item.subsection_title,
+                            item.text[:2000],
+                            quote,
+                            original_relevance(item, quote, question, question),
+                        )
+                    )
+            print("Policy question:", question)
+            print("Selected excerpts (last field is relevance):", rejected)
+            print("Extracted policy candidates:", candidates[:40])
+        assert narrative["status"] == "verified", (question, narrative)
+        assert narrative["narrative_status"] == "supported", narrative
+        assert narrative["narrative_claims"]
+        assert all(claim["verified"] for claim in narrative["narrative_claims"])
+        assert narrative["citations"]
+        assert narrative["result"] is None and narrative["formula"] is None
+
     for phrase in ["latest", "most recent", "this year"]:
         result = post(f"{phrase} sales").json()
         assert "Using FY2026, the latest period in this filing" in result["answer"]

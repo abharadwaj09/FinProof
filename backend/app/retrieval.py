@@ -214,19 +214,54 @@ def vector(tokens):
     return {CONCEPT.get(w, w) for w in tokens}
 
 
-def rank(query, passages, limit=5):
-    """Return indices. Use concept overlap for candidate recall and cosine reranking."""
+_TOPIC_PHRASE_ALIASES = {
+    "revenue recognition": (
+        r"\brevenue\s+recognition\b",
+        r"\brecognition\s+of\s+revenue\b",
+        r"\brecogniz(?:e|es|ed|ing)\s+revenue\b",
+        r"\brecognis(?:e|es|ed|ing)\s+revenue\b",
+        r"\brevenue\s+is\s+recogniz\w*\b",
+        r"\brevenue\s+is\s+recognis\w*\b",
+    ),
+}
+
+
+def _required_topic_aliases(query: str) -> tuple[str, ...]:
+    normalized = " ".join(re.findall(r"[a-z0-9]+", query.lower()))
+    for aliases in _TOPIC_PHRASE_ALIASES.values():
+        if any(re.search(alias, normalized) for alias in aliases):
+            return aliases
+    return ()
+
+
+def rank(query, passages, limit=5, headings=None):
+    """Return relevant passage indices using BM25, concept overlap and phrase/heading reranking."""
     words = terms(query)
     q = vector(words)
     if not q or not passages:
         return []
+    if headings is None:
+        headings = [None] * len(passages)
+    if len(headings) != len(passages):
+        raise ValueError("headings must align one-to-one with passages")
+
+    required_aliases = _required_topic_aliases(query)
     counts = [Counter(terms(text)) for text in passages]
     n = len(counts)
     mean = sum(d.total() for d in counts) / n or 1
     df = Counter(w for d in counts for w in d)
     weights = {w: math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5)) for w in set(words)}
+    query_phrases = [
+        " ".join(words[index : index + 2]) for index in range(len(words) - 1)
+    ]
     scores = []
     for i, d in enumerate(counts):
+        heading = headings[i] or ""
+        searchable = f"{heading} {passages[i]}"
+        if required_aliases and not any(
+            re.search(alias, searchable, re.IGNORECASE) for alias in required_aliases
+        ):
+            continue
         norm = 1.2 * (0.25 + 0.75 * d.total() / mean)
         bm = sum(
             weight * 2.2 * d[w] / (norm + d[w])
@@ -235,8 +270,17 @@ def rank(query, passages, limit=5):
         )
         v = vector(d)
         overlap = len(v & q)
-        if not overlap:
+        heading_terms = vector(terms(heading))
+        heading_overlap = len(heading_terms & q)
+        phrase_text = " ".join(terms(searchable))
+        phrase_bonus = sum(
+            2.5 for phrase in query_phrases if phrase and phrase in phrase_text
+        )
+        if not overlap and not heading_overlap and not phrase_bonus:
             continue
-        cosine = overlap / math.sqrt(len(v) * len(q))
-        scores.append((bm + cosine * sum(weights.values()), i))
-    return [i for _, i in sorted(scores, key=lambda pair: -pair[0])[:limit]]
+        cosine = overlap / math.sqrt(len(v) * len(q)) if overlap and v else 0.0
+        score = (
+            bm + cosine * sum(weights.values()) + heading_overlap * 2.0 + phrase_bonus
+        )
+        scores.append((score, i))
+    return [i for _, i in sorted(scores, key=lambda pair: (-pair[0], pair[1]))[:limit]]

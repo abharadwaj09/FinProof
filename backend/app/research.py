@@ -1,5 +1,6 @@
 """Session-scoped evidence inspection. Never turn retrieval scores into verified claims."""
 
+import re
 from decimal import Decimal, localcontext
 
 from fastapi import APIRouter
@@ -34,6 +35,44 @@ class Passage(BaseModel):
     text: str
 
 
+_SECTION_HEADINGS = (
+    (
+        "Revenue Recognition",
+        re.compile(
+            r"(?im)^\s*(?:revenue recognition(?: policy)?|recognition of revenue)\s*$"
+        ),
+    ),
+    (
+        "Accounting Policies",
+        re.compile(
+            r"(?im)^\s*(?:summary of significant accounting policies|accounting policies)\s*$"
+        ),
+    ),
+    (
+        "Legal Proceedings",
+        re.compile(r"(?im)^\s*(?:legal proceedings|item 3\.? legal proceedings)\s*$"),
+    ),
+    (
+        "Income Taxes",
+        re.compile(r"(?im)^\s*(?:income taxes|income tax audit|tax audits?)\s*$"),
+    ),
+    (
+        "Risk Factors",
+        re.compile(r"(?im)^\s*(?:risk factors|item 1a\.? risk factors)\s*$"),
+    ),
+)
+
+
+def _section_heading_at(page: str, offset: int) -> str | None:
+    prefix = page[:offset]
+    matches = [
+        (match.start(), label)
+        for label, pattern in _SECTION_HEADINGS
+        for match in pattern.finditer(prefix)
+    ]
+    return max(matches, default=(-1, None))[1]
+
+
 class Step(BaseModel):
     label: str
     answer: str
@@ -62,16 +101,23 @@ def search(pages, query):
     if not query.strip():
         return []
     chunks = []
+    headings = []
     for index, page in enumerate(pages):
         for start in range(0, len(page), 600):
             text = page[start : start + 720].strip()
             if text:
                 chunks.append(Passage(pdf_page_index=index, text=text))
+                headings.append(_section_heading_at(page, start + len(text)))
             if len(chunks) >= 5000:
                 break
         if len(chunks) >= 5000:
             break
-    return [chunks[i] for i in rank(query, [p.text for p in chunks])]
+    indices = rank(
+        query,
+        [p.text for p in chunks],
+        headings=headings,
+    )
+    return [chunks[i] for i in indices]
 
 
 def steps(doc, fact, db):

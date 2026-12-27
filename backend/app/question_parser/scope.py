@@ -114,6 +114,9 @@ _LANGUAGE = frozenset(
         "relative",
         "versus",
         "vs",
+        "compare",
+        "compared",
+        "comparison",
         "what",
         "which",
         "when",
@@ -453,6 +456,20 @@ def scope_problem(question, company, entity=None, peer_companies=None):
             )
         text = re.sub(rf"\b(?:the\s+)?{re.escape(lead_alias)}\b", " ", text)
     text = " ".join(text.split())
+    # Resolve "it" only when exactly one earlier financial metric phrase can be
+    # its antecedent. Ambiguous or unanchored pronouns remain scope errors.
+    metric_mentions = list(PHRASE.finditer(text))
+    pronoun_comparison = re.search(r"\bhow\s+did\s+it\s+compare\b", text)
+    if (
+        pronoun_comparison
+        and len(metric_mentions) == 1
+        and metric_mentions[0].end() <= pronoun_comparison.start()
+    ):
+        text = (
+            text[: pronoun_comparison.start()]
+            + "how did compare"
+            + text[pronoun_comparison.end() :]
+        )
     normalized_segment = re.sub(
         r"\b(sales|net sales|revenue|revenues) (?:came|derived|generated) from (products?|services?)\b",
         r"\1 from \2",

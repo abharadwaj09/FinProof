@@ -159,7 +159,7 @@ function Evidence({ report }: { report: Findings["reports"][number] }) {
       {passages.map((p, i) => (
         <details key={i} className="my-4">
           <summary className="cursor-pointer">
-            Related passage · PDF page {p.pdf_page_index + 1}
+            Source excerpt · PDF page {p.pdf_page_index + 1}
           </summary>
           <p className="my-2 whitespace-pre-line">{p.text}</p>
           <button

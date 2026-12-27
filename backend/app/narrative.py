@@ -27,6 +27,9 @@ ClaimType = Literal[
 
 _NARRATIVE_TRIGGER = re.compile(
     r"\b(?:reasons?|why\b|describe|summarize|summary|explain(?:ed|s|ing)?|explanation|drivers?|factors?|attribution|"
+    r"revenue\s+recognition|recognition\s+of\s+revenue|recognition\s+policy|accounting\s+polic(?:y|ies)|"
+    r"recogniz(?:e|es|ed|ing)\s+revenue|recognis(?:e|es|ed|ing)\s+revenue|"
+    r"when\s+(?:does|do|is|are)\s+.{1,60}\s+recogn(?:iz|is)\w*|"
     r"disclose[ds]?|disclosures?|what\s+(?:did|does)\s+.+\s+(?:say|note|state|disclose|report\s+about)|commentary|narrative|"
     r"legal\s+proceedings?|litigation|lawsuits?|regulatory|compliance|contingenc(?:y|ies)|"
     r"consent\s+decree|cybersecurity|risk\s+factors?|penalt(?:y|ies)|basel(?:\s+iii)?|"
@@ -145,6 +148,87 @@ _NARRATIVE_TOPIC_GUARDS = (
         ),
     ),
 )
+# Separate the policy subject from the requested dimension and sales scope.
+_RECOGNITION_VERB = r"recogn(?:iz|is)(?:e|es|ed|ing)"
+_RECOGNITION_RELATION_RE = re.compile(
+    rf"\b(?:{_RECOGNITION_VERB}\s+(?:\w+\s+){{0,3}}(?:revenue|sales)|"
+    rf"(?:revenue|sales)\b[^.!?;]{{0,100}}\b{_RECOGNITION_VERB})\b",
+    re.IGNORECASE,
+)
+_REVENUE_RECOGNITION_POLICY_QUESTION_RE = re.compile(
+    r"\b(?:revenue\s+recognition|recognition\s+of\s+revenue|recognition\s+policy|"
+    rf"{_RECOGNITION_VERB}\s+revenue|"
+    rf"(?:when|at\s+what\s+point)\b[^?]{{0,100}}\b(?:revenue|sales)"
+    rf"\b[^?]{{0,80}}\b{_RECOGNITION_VERB})\b",
+    re.IGNORECASE,
+)
+_POLICY_TIMING_QUESTION_RE = re.compile(
+    r"\b(?:when|timing|at\s+what\s+point|over\s+time|point\s+in\s+time)\b",
+    re.IGNORECASE,
+)
+_POLICY_MEASUREMENT_QUESTION_RE = re.compile(
+    r"\b(?:on\s+what\s+basis|measurement|transaction\s+price|"
+    r"gross\s+or\s+net|allocation|how\s+.+\b(?:measur\w*|determin\w*|allocat\w*))\b",
+    re.IGNORECASE,
+)
+_POLICY_TIMING_RE = re.compile(
+    r"\b(?:when|upon|as\s+(?:goods|products|services|performance)|"
+    r"at\s+(?:the\s+)?(?:time|point)|over\s+time|"
+    r"over\s+(?:the\s+)?(?:estimated\s+)?(?:period|term)|"
+    r"point\s+in\s+time|straight[- ]line)\b",
+    re.IGNORECASE,
+)
+_POLICY_EVENT_RE = re.compile(
+    r"\b(?:control|transfer\w*|ship\w*|deliver\w*|"
+    r"perform\w*|satisf\w*|completion|acceptance|period|term)\b",
+    re.IGNORECASE,
+)
+_POLICY_MEASUREMENT_RE = re.compile(
+    r"\b(?:amount|basis|price|consideration|allocation|"
+    r"gross|net|measur\w*)\b",
+    re.IGNORECASE,
+)
+_POLICY_GOODS_RE = re.compile(r"\b(?:goods|products?|hardware)\b", re.IGNORECASE)
+_POLICY_SERVICES_RE = re.compile(r"\bservices?\b", re.IGNORECASE)
+
+
+def _policy_evidence_score(focus: str, quote: str) -> int:
+    """Score explicit recognition rules; zero means the requested facet is absent."""
+    if not _RECOGNITION_RELATION_RE.search(quote):
+        return 0
+    timing_requested = bool(_POLICY_TIMING_QUESTION_RE.search(focus))
+    measurement_requested = bool(_POLICY_MEASUREMENT_QUESTION_RE.search(focus))
+    goods_requested = bool(_POLICY_GOODS_RE.search(focus))
+    services_requested = bool(_POLICY_SERVICES_RE.search(focus))
+    best = 0
+    for sentence in _split_sentences(quote):
+        # A topical sentence beside an unrelated timing statement is not proof.
+        if not _RECOGNITION_RELATION_RE.search(sentence):
+            continue
+        timing = bool(
+            _POLICY_TIMING_RE.search(sentence) and _POLICY_EVENT_RE.search(sentence)
+        )
+        measurement = bool(_POLICY_MEASUREMENT_RE.search(sentence))
+        if timing_requested and not timing:
+            continue
+        if measurement_requested and not measurement:
+            continue
+        if not timing and not measurement:
+            continue
+        if goods_requested and not _POLICY_GOODS_RE.search(sentence):
+            continue
+        if services_requested and not _POLICY_SERVICES_RE.search(sentence):
+            continue
+        # Favor an explicit recognition statement with the requested scope.
+        score = 4 if timing else 3
+        if goods_requested and not _POLICY_SERVICES_RE.search(sentence):
+            score += 1
+        if services_requested and not _POLICY_GOODS_RE.search(sentence):
+            score += 1
+        best = max(best, score)
+    return best
+
+
 _NEGATED_CAUSAL_RE = re.compile(
     r"\b(?:was\s+not\s+(?:due|attributable)\s+to|were\s+not\s+(?:due|attributable)\s+to|"
     r"not\s+(?:primarily\s+)?driven\s+by|did\s+not\s+materially\s+(?:affect|impact|change))\b",
@@ -202,6 +286,9 @@ class NarrativeBundle(BaseModel):
 
 _EXPLICIT_NARRATIVE_RE = re.compile(
     r"\b(?:describe|summarize|summary|explain|reasons?|why\b|drivers?|factors?|attribution|"
+    r"revenue\s+recognition|recognition\s+of\s+revenue|recognition\s+policy|accounting\s+polic(?:y|ies)|"
+    r"recogniz(?:e|es|ed|ing)\s+revenue|recognis(?:e|es|ed|ing)\s+revenue|"
+    r"when\s+(?:does|do|is|are)\s+.{1,60}\s+recogniz\w*|"
     r"what\s+did\s+.{1,60}\s+(?:say|note|state|disclose|report\s+about)|"
     r"what\s+does\s+.{1,60}\s+(?:say|note|state|disclose)|"
     r"commentary|narrative|pending\s+litigation|risk\s+factors?|regulatory\s+risks?|"
@@ -222,7 +309,13 @@ _NUMERICAL_REQUEST_RE = re.compile(
 
 def is_explicit_narrative_request(question: str) -> bool:
     """Return True when the user explicitly asks for narrative/explanation/disclosure text."""
-    return bool(_EXPLICIT_NARRATIVE_RE.search(question))
+    return bool(
+        _EXPLICIT_NARRATIVE_RE.search(question)
+        or (
+            _POLICY_TIMING_QUESTION_RE.search(question)
+            and _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(question)
+        )
+    )
 
 
 def matches_extracted_numeric_label(
@@ -315,7 +408,13 @@ def requests_narrative(question: str) -> bool:
         question
     ):
         return False
-    return bool(_NARRATIVE_TRIGGER.search(question))
+    return bool(
+        _NARRATIVE_TRIGGER.search(question)
+        or (
+            is_explicit_narrative_request(question)
+            and _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(question)
+        )
+    )
 
 
 def requests_legal_regulatory(question: str) -> bool:
@@ -384,6 +483,29 @@ def _pick_grounded_excerpt(
         key=lambda i: score_sent(i, pool_sents[i]),
         reverse=True,
     )
+    if _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(focus_query):
+        spans = [
+            " ".join(sentences[i : i + count])
+            for i in range(len(sentences))
+            for count in (1, 2, 3)
+            if i + count <= len(sentences)
+            and all(_is_complete_quote(part) for part in sentences[i : i + count])
+        ]
+        spans = [span for span in spans if len(span) <= 1000]
+        relevant = [
+            span
+            for span in spans
+            if _is_relevant_narrative(item, span, focus_query, focus_query)
+        ]
+        if relevant:
+            quote = max(
+                relevant,
+                key=lambda span: (
+                    _policy_evidence_score(focus_query, span),
+                    -len(span),
+                ),
+            )
+            return quote, "disclosure_summary"
     best_i = ranked[0]
     # Keep a contiguous span of up to 2 complete sentences so quote always matches verbatim page text.
     start_i = best_i
@@ -493,6 +615,11 @@ def _is_relevant_narrative(
     for question_topic, evidence_topic in _NARRATIVE_TOPIC_GUARDS:
         if question_topic.search(focus) and not evidence_topic.search(topic_context):
             return False
+    if _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(focus) and not is_legal_query:
+        if item.evidence_type == "legal_regulatory_narrative":
+            return False
+        if not _policy_evidence_score(focus, quote):
+            return False
 
     text_plus = (
         (item.note_title or "") + " " + (item.subsection_title or "") + " " + quote
@@ -519,6 +646,7 @@ def _is_relevant_narrative(
         return False
     return not (
         re.search(r"\bproducts?\b", focus, re.IGNORECASE)
+        and not _POLICY_GOODS_RE.search(text_plus)
         and "products" not in text_plus
         and "services" in text_plus
     )
@@ -627,7 +755,10 @@ def build_narrative_response(
         note_number=note_hint,
         limit=48,
     )
-    ranked = ranked_wide[:12]
+    policy_query = bool(
+        _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(focus) and not is_legal_q
+    )
+    ranked = ranked_wide if policy_query else ranked_wide[:12]
     if ranked_wide and os.getenv("ENABLE_DENSE_RETRIEVAL", "true").lower() not in {
         "0",
         "false",
@@ -753,10 +884,16 @@ def build_narrative_response(
         )
 
     raw_claims: list[NarrativeClaim] = []
-    for idx, (item, _) in enumerate(selected[:4], start=1):
+    proposed = []
+    candidate_limit = 48 if policy_query else 4
+    for item, score in selected[:candidate_limit]:
         quote, ctype = _pick_grounded_excerpt(item, focus)
         if not _is_relevant_narrative(item, quote, question, focus):
             continue
+        facet_score = _policy_evidence_score(focus, quote) if policy_query else 0
+        proposed.append((item, quote, ctype, facet_score, score))
+    proposed.sort(key=lambda candidate: (candidate[3], candidate[4]), reverse=True)
+    for idx, (item, quote, ctype, _, _) in enumerate(proposed, start=1):
         safe_quote = _sanitize_text(quote)
         quals = item.qualifiers or {}
         sec_id = quals.get("section_id")
@@ -790,7 +927,7 @@ def build_narrative_response(
                 verified=False,
             )
         )
-        if len(raw_claims) >= 2:
+        if len(raw_claims) >= (8 if policy_query else 2):
             break
 
     if not raw_claims:
@@ -802,7 +939,7 @@ def build_narrative_response(
         )
 
     verified_claims = verify_narrative_claims(raw_claims, doc, pdf_path)
-    valid_claims = [c for c in verified_claims if c.verified]
+    valid_claims = [c for c in verified_claims if c.verified][:2]
     if not valid_claims:
         return NarrativeBundle(
             narrative_status="unverified",

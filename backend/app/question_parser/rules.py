@@ -157,6 +157,15 @@ class RuleParser:
             if re.search(r"\b(" + words + r")\b", target):
                 op = candidate
                 break
+        # A single-metric, two-period "how did it compare" follow-up is the
+        # conventional year-over-year comparison shown in Statements.
+        if (
+            op == "lookup"
+            and len(metrics) == 1
+            and len(periods) == 2
+            and re.search(r"\bhow\s+did\s+it\s+compare\b", text)
+        ):
+            op = "percent_change"
         if (
             len(metrics) == 2
             and re.search(r"\bwhat\s+percent(?:age)?\s+of\b", text, re.IGNORECASE)
