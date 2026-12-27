@@ -1,0 +1,262 @@
+import json
+from decimal import Decimal
+from pathlib import Path
+
+import pymupdf
+import pytest
+
+from evaluation.financebench.download import select_documents, validate_pdf_file
+from evaluation.financebench.grade import (
+    compare_quantities,
+    grade_predictions,
+    is_valid_bbox,
+    parse_gold_numeric,
+    parse_system_quantity,
+)
+from evaluation.financebench.run import load_blind_questions, verify_baseline_integrity
+
+
+def _write_minimal_pdf(path: Path, pages: int = 2) -> None:
+    doc = pymupdf.open()
+    for i in range(pages):
+        page = doc.new_page()
+        page.insert_text((72, 72), f"Page {i}")
+    doc.save(path)
+    doc.close()
+
+
+def test_validate_pdf_file_accepts_valid_pdf(tmp_path: Path):
+    pdf_path = tmp_path / "sample.pdf"
+    _write_minimal_pdf(pdf_path, pages=3)
+
+    result = validate_pdf_file(pdf_path, [0, 2])
+    assert result["pdf_signature_valid"] is True
+    assert result["pymupdf_open_ok"] is True
+    assert result["page_count"] == 3
+    assert result["evidence_pages_valid"] is True
+    assert result["invalid_evidence_pages"] == []
+    assert len(result["sha256"]) == 64
+
+
+def test_validate_pdf_file_rejects_html_error_page(tmp_path: Path):
+    bad = tmp_path / "error.pdf"
+    bad.write_text("<html><body>403 Forbidden</body></html>", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Invalid PDF signature"):
+        validate_pdf_file(bad, [0])
+
+
+def test_validate_pdf_file_flags_out_of_range_evidence_pages(tmp_path: Path):
+    pdf_path = tmp_path / "short.pdf"
+    _write_minimal_pdf(pdf_path, pages=2)
+
+    result = validate_pdf_file(pdf_path, [0, 5])
+    assert result["evidence_pages_valid"] is False
+    assert result["invalid_evidence_pages"] == [5]
+
+
+def test_select_documents_filters_by_split():
+    manifest = {
+        "documents": [
+            {"doc_name": "A", "company": "Alpha"},
+            {"doc_name": "B", "company": "Beta"},
+        ],
+        "split": {
+            "held_out": {"question_ids": ["q2"]},
+            "development": {"question_ids": ["q1"]},
+        },
+    }
+    rows = [
+        {"financebench_id": "q1", "doc_name": "A"},
+        {"financebench_id": "q2", "doc_name": "B"},
+    ]
+    assert [d["doc_name"] for d in select_documents(manifest, rows, "held_out")] == [
+        "B"
+    ]
+    assert [d["doc_name"] for d in select_documents(manifest, rows, "all")] == [
+        "A",
+        "B",
+    ]
+
+
+def test_load_blind_questions_strips_gold_fields(tmp_path: Path):
+    qfile = tmp_path / "q.jsonl"
+    row = {
+        "financebench_id": "fb_1",
+        "company": "Acme",
+        "doc_name": "ACME_2024_10K",
+        "question_type": "metrics-generated",
+        "question": "What was revenue?",
+        "answer": "$100.00",
+        "justification": "From page 10",
+        "evidence": [{"doc_name": "ACME_2024_10K", "evidence_page_num": 10}],
+    }
+    qfile.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    manifest = {"split": {"held_out": {"question_ids": ["fb_1"]}}}
+
+    blind = load_blind_questions(qfile, manifest, "held_out")
+    assert len(blind) == 1
+    assert set(blind[0]) == {
+        "financebench_id",
+        "company",
+        "doc_name",
+        "question_type",
+        "question",
+    }
+    assert "answer" not in blind[0]
+    assert "evidence" not in blind[0]
+    assert "justification" not in blind[0]
+
+
+def test_parse_gold_and_compare_quantities_decimal():
+    gold = parse_gold_numeric("$10,500 million")
+    assert gold is not None
+    assert gold.value == Decimal(10500000000)
+    assert gold.unit_kind == "currency"
+    assert gold.currency == "USD"
+
+    pred = parse_system_quantity(
+        {
+            "result": {
+                "value": "10500000000",
+                "result_type": "currency",
+                "unit": "USD",
+                "representation": "base_units",
+            }
+        }
+    )
+    assert pred is not None
+    cmp = compare_quantities(gold, pred)
+    assert cmp["exact_with_unit"] is True
+    assert cmp["tolerance_with_unit"] is True
+
+    # Currency mismatch must fail unit/currency correctness
+    eur_pred = parse_system_quantity(
+        {
+            "result": {
+                "value": "10500000000",
+                "result_type": "currency",
+                "unit": "EUR",
+                "representation": "base_units",
+            }
+        }
+    )
+    assert eur_pred is not None
+    cmp_eur = compare_quantities(gold, eur_pred)
+    assert cmp_eur["exact_numeric_match"] is True
+    assert cmp_eur["currency_match"] is False
+    assert cmp_eur["exact_with_unit"] is False
+
+
+def test_parse_gold_negative_parentheses_and_percent():
+    neg = parse_gold_numeric("($12.50)")
+    assert neg is not None
+    assert neg.value == Decimal("-12.50")
+    assert neg.currency == "USD"
+
+    pct = parse_gold_numeric("33.01%")
+    assert pct is not None
+    assert pct.value == Decimal("33.01")
+    assert pct.unit_kind == "percent"
+
+    # Narrative gold answer must return None (sent to human review)
+    assert (
+        parse_gold_numeric("Yes, operating margin expanded due to services mix.")
+        is None
+    )
+
+
+def test_bbox_and_grade_predictions_separation():
+    assert is_valid_bbox([1.0, 2.0, 3.0, 4.0]) is True
+    assert is_valid_bbox([1.0, 2.0, 3.0]) is False
+    assert is_valid_bbox([True, 2.0, 3.0, 4.0]) is False
+
+    gold_rows = [
+        {
+            "financebench_id": "q_num",
+            "company": "Acme",
+            "doc_name": "ACME_2024_10K",
+            "question_type": "metrics-generated",
+            "question": "Revenue?",
+            "answer": "$10.00 million",
+            "justification": "p. 4",
+            "evidence": [{"evidence_page_num": 4}],
+        },
+        {
+            "financebench_id": "q_nar",
+            "company": "Acme",
+            "doc_name": "ACME_2024_10K",
+            "question_type": "domain-relevant",
+            "question": "Did liquidity improve?",
+            "answer": "Yes, cash increased.",
+            "justification": "p. 5",
+            "evidence": [{"evidence_page_num": 5}],
+        },
+    ]
+    artifact = {
+        "split": "held_out",
+        "split_label": "public, pre-registered, issuer-held-out (not blind)",
+        "integrity": {
+            "required_baseline_commit": "1cc29fcb",
+            "backend_app_matches_baseline": True,
+        },
+        "config": {"llm_provider": "none"},
+        "peak_rss_mb": 100.0,
+        "ingestion": [
+            {"doc_name": "ACME_2024_10K", "status": "ready", "ingestion_ms": 500.0}
+        ],
+        "predictions": [
+            {
+                "financebench_id": "q_num",
+                "company": "Acme",
+                "doc_name": "ACME_2024_10K",
+                "question_type": "metrics-generated",
+                "question": "Revenue?",
+                "execution_status": "ok",
+                "latency_ms": 20.0,
+                "response": {
+                    "status": "verified",
+                    "answer": "Revenue was $10 million.",
+                    "result": {
+                        "value": "10000000",
+                        "result_type": "currency",
+                        "unit": "USD",
+                        "representation": "base_units",
+                    },
+                    "citations": [{"pdf_page_index": 4, "bbox": [1, 2, 3, 4]}],
+                },
+            },
+            {
+                "financebench_id": "q_nar",
+                "company": "Acme",
+                "doc_name": "ACME_2024_10K",
+                "question_type": "domain-relevant",
+                "question": "Did liquidity improve?",
+                "execution_status": "ok",
+                "latency_ms": 15.0,
+                "response": {
+                    "status": "insufficient_evidence",
+                    "answer": "No matching metric.",
+                    "result": None,
+                    "citations": [],
+                },
+            },
+        ],
+    }
+    pdf_manifest = {
+        "counts": {"verified": 1, "failed": 0},
+        "documents": [{"doc_name": "ACME_2024_10K", "status": "verified"}],
+    }
+
+    report = grade_predictions(artifact, gold_rows, pdf_manifest)
+    assert report["numeric_summary"]["total_numeric_questions"] == 1
+    assert report["numeric_summary"]["exact_with_unit_and_currency"]["hits"] == 1
+    assert report["narrative_summary"]["total_narrative_questions"] == 1
+    assert report["citation_summary"]["micro_page_precision"]["hits"] == 1
+    assert report["citation_summary"]["citations_with_valid_bbox"]["hits"] == 1
+    assert report["narrative_review"][0]["human_review"]["correctness"] is None
+
+
+def test_verify_baseline_integrity_matches_commit():
+    info = verify_baseline_integrity()
+    assert info["backend_app_matches_baseline"] is True
