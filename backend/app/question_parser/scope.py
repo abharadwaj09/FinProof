@@ -109,6 +109,62 @@ _LANGUAGE = frozenset(
         "me",
         "please",
         "give",
+        "considering",
+        "data",
+        "formerly",
+        "known",
+        "define",
+        "defined",
+        "round",
+        "your",
+        "answer",
+        "decimal",
+        "decimals",
+        "place",
+        "places",
+        "units",
+        "unit",
+        "percents",
+        "percentage",
+        "approach",
+        "question",
+        "asked",
+        "assuming",
+        "standpoint",
+        "perspective",
+        "investment",
+        "banking",
+        "analyst",
+        "access",
+        "provided",
+        "primarily",
+        "information",
+        "outlined",
+        "according",
+        "following",
+        "abilities",
+        "within",
+        "shown",
+        "details",
+        "line",
+        "items",
+        "based",
+        "basing",
+        "judgments",
+        "clearly",
+        "utilizing",
+        "position",
+        "financial",
+        "metric",
+        "help",
+        "compute",
+        "response",
+        "respond",
+        "want",
+        "here",
+        "income",
+        "p",
+        "l",
         "spend",
         "spent",
         "paid",
@@ -315,6 +371,19 @@ def scope_problem(question, company, entity=None, peer_companies=None):
         )
     text = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
     text = re.sub(r"^(?:the)\s+", "", text)
+    # Parenthetical former-name context is descriptive, not a second issuer.
+    # Remove it only when the current filing company is explicitly named.
+    current_company_named = any(
+        re.search(rf"\b(?:the\s+)?{re.escape(name)}\b", text)
+        for name in names
+    )
+    if current_company_named:
+        text = re.sub(
+            r"\(\s*formerly\s+known\s+as\s+[^)]*\)",
+            " ",
+            text,
+            flags=re.IGNORECASE,
+        )
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(rf"\b(?:the\s+)?{re.escape(name)}\b", " ", text)
     # Conservative leading-brand fallback (e.g., "Cisco" for "Cisco Systems, Inc.")
