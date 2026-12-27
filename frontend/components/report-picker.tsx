@@ -312,7 +312,7 @@ export function ReportPicker({
       <div className="welcomeLeft">
         <div className="welcomeIntro">
           <p className="welcomeEyebrow">Annual report analysis</p>
-          <h1 className="welcomeTitle">
+          <h1 className="welcomeTitle" aria-label="Make sense of annual reports.">
             Make sense of
             <br />
             annual{" "}

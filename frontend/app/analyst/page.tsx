@@ -249,7 +249,7 @@ function Response({
         />
         <div className="answerBody">
           <div className="answerTopRow">
-            {a.clarification ? (
+            {a.parsed.needs_clarification ? (
               <span className="clarifyBadge">One more detail</span>
             ) : (
               <StatusBadge

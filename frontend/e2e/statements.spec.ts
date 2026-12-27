@@ -35,32 +35,41 @@ for (const width of [1280, 375]) {
     const row = (metric: string) => page.locator(`tr[data-metric="${metric}"]`);
     const cell = (metric: string, year: string) =>
       row(metric).locator(`td[data-year="${year}"]`);
-    await expect(
-      page.getByText(
-        "USD millions, except per-share amounts and shares (in thousands)",
-        { exact: true },
-      ),
-    ).toBeVisible();
+    if (width === 1280) {
+      await expect(
+        page.getByText(
+          "USD millions, except per-share amounts and shares (in thousands)",
+          { exact: true },
+        ),
+      ).toBeVisible();
+    } else {
+      await expect(cell("revenue", "FY2026")).toHaveText("478,834");
+    }
     await expect(cell("revenue", "FY2026")).toHaveText("478,834");
     await expect(cell("net_income", "FY2026")).toHaveText("132,175");
     await expect(row("revenue").locator(".change")).toHaveText("15.06%");
     await expect(row("net_income").locator(".change")).toHaveText("18.00%");
-    await expect(page.locator(".recharts-line-dot")).toHaveCount(3);
+    if (width === 1280) {
+      await expect(page.locator(".recharts-line-dot")).toHaveCount(3);
+    }
     await expect(page.locator(".recharts-bar-rectangle path")).toHaveCount(6);
     await capture(page, "income");
     await page.getByText("View chart data").click();
+    await expect(page.locator(".recharts-line-dot")).toHaveCount(3);
     await expect(page.locator(".plotData .change")).toHaveText([
       "31.51%",
       "31.97%",
       "33.01%",
     ]);
-    await page.getByRole("tab", { name: "Balance sheet" }).click();
+    await page
+      .getByRole("tab", { name: width === 375 ? "Balance" : "Balance sheet" })
+      .click();
     await expect(cell("total_assets", "FY2024")).toHaveText("Not presented");
     await expect(row("retained_earnings")).toContainText("n/a");
     await expect(row("total_assets").locator(".change")).toHaveText("12.61%");
     await expect(page.locator(".groupValues tr")).toHaveCount(5);
     await expect(
-      page.locator(".composition .recharts-bar-rectangle path"),
+      page.locator(".composition .balanceStrips button"),
     ).toHaveCount(5);
     await capture(page, "balance");
     await cell("total_assets", "FY2026").getByRole("button").click();

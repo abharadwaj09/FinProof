@@ -17,7 +17,14 @@ for (const width of [1280, 375]) {
 
       // 1. Add Apple sample in current session
       await page.getByRole("button", { name: /Open Apple’s 10-K/i }).click();
-      await expect(page.getByText("Ask Apple's 10-K anything.")).toBeVisible({
+      await expect(
+        page.getByRole("heading", {
+          name:
+            width === 375
+              ? /Ask Apple’s 10-K/i
+              : /Ask about Apple’s financials/i,
+        }),
+      ).toBeVisible({
         timeout: 45000,
       });
 

@@ -5,7 +5,7 @@ test("compare a filing and a disclosure, inspect inputs and export evidence", as
 }) => {
   test.skip(process.env.NEXT_PUBLIC_MOCK === "1", "Live filing research");
   await page.goto("/library");
-  await page.getByText("Try the Apple sample").click();
+  await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
   await expect(page.getByText("Ready", { exact: true })).toHaveCount(1, {
     timeout: 45000,
   });
