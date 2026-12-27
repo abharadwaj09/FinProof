@@ -35,8 +35,8 @@ SCALE_WORDS = {
 }
 
 QUESTION_CURRENCY_SCALE_RE = re.compile(
-    r"\\b(?:in\\s+)?(?:USD|US\\s+dollars?)\\s+"
-    r"(?P<scale>thousands?|millions?|billions?)\\b",
+    r"\b(?:in\s+)?(?:USD|US\s+dollars?)\s+"
+    r"(?P<scale>thousands?|millions?|billions?)\b",
     re.IGNORECASE,
 )
 
