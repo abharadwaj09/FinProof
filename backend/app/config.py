@@ -37,6 +37,13 @@ def max_upload_bytes() -> int:
     return min(limit, 25 * 1024 * 1024)
 
 
+def max_pdf_pages() -> int:
+    limit = int(os.getenv("MAX_PDF_PAGES", "1000"))
+    if limit <= 0:
+        raise ValueError("MAX_PDF_PAGES must be positive")
+    return min(limit, 1000)
+
+
 def calculation_depth() -> int:
     depth = int(os.getenv("CALCULATION_MAX_DEPTH", "12"))
     if not 1 <= depth <= 64:
