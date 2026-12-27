@@ -7,13 +7,18 @@ import pytest
 
 from evaluation.financebench.download import select_documents, validate_pdf_file
 from evaluation.financebench.grade import (
+    classify_taxonomy,
     compare_quantities,
     grade_predictions,
     is_valid_bbox,
     parse_gold_numeric,
     parse_system_quantity,
 )
-from evaluation.financebench.run import load_blind_questions, verify_baseline_integrity
+from evaluation.financebench.run import (
+    load_blind_questions,
+    peak_rss_mb,
+    verify_baseline_integrity,
+)
 
 
 def _write_minimal_pdf(path: Path, pages: int = 2) -> None:
@@ -260,3 +265,69 @@ def test_bbox_and_grade_predictions_separation():
 def test_verify_baseline_integrity_matches_commit():
     info = verify_baseline_integrity()
     assert info["backend_app_matches_baseline"] is True
+
+
+def test_peak_rss_mb_returns_positive_number():
+    rss = peak_rss_mb()
+    assert isinstance(rss, float)
+    assert rss > 0
+
+
+def test_classify_taxonomy_maps_all_failure_modes():
+    empty_cit = {
+        "gold_evidence_pages_zero_idx": [1],
+        "matching_pages": [],
+        "citation_count": 0,
+    }
+    assert (
+        classify_taxonomy(
+            {
+                "response": {
+                    "answer": "No readable primary statement figures were found."
+                }
+            },
+            "narrative_refused",
+            empty_cit,
+        )
+        == "Extraction"
+    )
+    assert (
+        classify_taxonomy(
+            {"response": {"answer": "No matching metric found."}},
+            "narrative_refused",
+            empty_cit,
+        )
+        == "Retrieval"
+    )
+    assert (
+        classify_taxonomy(
+            {"response": {"answer": "I cannot match foo."}},
+            "refused_unmatched_metric",
+            empty_cit,
+        )
+        == "Question interpretation"
+    )
+    assert (
+        classify_taxonomy(
+            {"response": {"answer": "Wrong value."}},
+            "wrong_value",
+            empty_cit,
+        )
+        == "Reasoning/planning"
+    )
+    assert (
+        classify_taxonomy(
+            {"response": {"answer": "Unrelated excerpt."}},
+            "narrative_pending_human_review",
+            {**empty_cit, "citation_count": 2},
+        )
+        == "Verification"
+    )
+    assert (
+        classify_taxonomy(
+            {"response": {"answer": "Exact match."}},
+            "correct",
+            empty_cit,
+        )
+        == "Citation"
+    )

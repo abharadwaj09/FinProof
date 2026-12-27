@@ -231,6 +231,57 @@ def percentile(values: list[float], pct: float) -> float | None:
     return round(ordered[lo] + (ordered[hi] - ordered[lo]) * (idx - lo), 2)
 
 
+TAXONOMY_CATEGORIES = (
+    "Extraction",
+    "Retrieval",
+    "Question interpretation",
+    "Reasoning/planning",
+    "Verification",
+    "Citation",
+)
+
+
+def classify_taxonomy(
+    pred: dict,
+    failure_cat: str,
+    citation_row: dict,
+) -> str:
+    """Map each non-passing question into the 6-category evaluation taxonomy."""
+    if failure_cat == "correct":
+        if (
+            citation_row["gold_evidence_pages_zero_idx"]
+            and not citation_row["matching_pages"]
+        ):
+            return "Citation"
+        return "Passed"
+    resp = pred.get("response") or {}
+    msg = (
+        resp.get("answer") or resp.get("clarification") or pred.get("error") or ""
+    ).lower()
+    if "no readable primary statement figures" in msg or (
+        "not both available in this filing" in msg
+    ):
+        return "Extraction"
+    if (
+        failure_cat in {"http_error", "refused_unmatched_metric", "refused_other"}
+        or "cannot match" in msg
+        or "question_too_long" in msg
+        or "which cash flow" in msg
+        or "which period" in msg
+        or "at most two metrics" in msg
+    ):
+        return "Question interpretation"
+    if failure_cat == "narrative_pending_human_review":
+        return "Verification"
+    if failure_cat == "narrative_refused":
+        if "no matching metric" in msg:
+            return "Retrieval"
+        return "Question interpretation"
+    if failure_cat in {"wrong_value", "wrong_unit_or_currency", "no_numeric_result"}:
+        return "Reasoning/planning"
+    return "Question interpretation"
+
+
 def classify_failure(pred: dict, grade_info: dict | None, gold_is_numeric: bool) -> str:
     exec_status = pred["execution_status"]
     if exec_status != "ok":
@@ -280,6 +331,7 @@ def grade_predictions(
     narrative_review: list[dict] = []
     citation_rows: list[dict] = []
     failure_counts: Counter[str] = Counter()
+    taxonomy_counts: Counter[str] = Counter()
 
     per_company: dict[str, dict] = defaultdict(
         lambda: {
@@ -387,7 +439,10 @@ def grade_predictions(
                 compare_quantities(gold_qty, pred_qty) if pred_qty is not None else None
             )
             failure_cat = classify_failure(pred, comparison, True)
+            taxonomy_cat = classify_taxonomy(pred, failure_cat, citation_rows[-1])
             failure_counts[failure_cat] += 1
+            if taxonomy_cat != "Passed":
+                taxonomy_counts[taxonomy_cat] += 1
 
             for bucket in (per_company[company], per_category[qtype]):
                 bucket["numeric_total"] += 1
@@ -429,6 +484,7 @@ def grade_predictions(
                     ),
                     "comparison": comparison,
                     "failure_category": failure_cat,
+                    "taxonomy_category": taxonomy_cat,
                     "gold_evidence_pages_zero_idx": gold_pages,
                     "predicted_pages_zero_idx": pred_pages,
                     "latency_ms": pred.get("latency_ms"),
@@ -436,7 +492,10 @@ def grade_predictions(
             )
         else:
             failure_cat = classify_failure(pred, None, False)
+            taxonomy_cat = classify_taxonomy(pred, failure_cat, citation_rows[-1])
             failure_counts[failure_cat] += 1
+            if taxonomy_cat != "Passed":
+                taxonomy_counts[taxonomy_cat] += 1
             for bucket in (per_company[company], per_category[qtype]):
                 bucket["narrative_total"] += 1
             narrative_review.append(
@@ -458,6 +517,7 @@ def grade_predictions(
                     if exec_ok
                     else None,
                     "predicted_pages_zero_idx": pred_pages,
+                    "taxonomy_category": taxonomy_cat,
                     "human_review": {
                         "correctness": None,
                         "grounding": None,
@@ -606,6 +666,7 @@ def grade_predictions(
             ),
         },
         "failure_classification": dict(sorted(failure_counts.items())),
+        "failure_taxonomy": {cat: taxonomy_counts[cat] for cat in TAXONOMY_CATEGORIES},
         "per_company": dict(sorted(per_company.items())),
         "per_category": dict(sorted(per_category.items())),
         "latency_and_resources": {
@@ -770,7 +831,18 @@ def write_reports(report: dict, out_dir: Path, predictions_sha256: str) -> None:
     fail_lines = [
         "# FinanceBench Phase 23B.1 — Failure Classification Report",
         "",
-        "| Failure Category | Count |",
+        "## Six-Category Taxonomy",
+        "",
+        "| Taxonomy Category | Count |",
+        "| --- | --- |",
+    ]
+    for cat, count in report["failure_taxonomy"].items():
+        fail_lines.append(f"| {cat} | {count} |")
+    fail_lines += [
+        "",
+        "## Granular Outcome Codes",
+        "",
+        "| Outcome Code | Count |",
         "| --- | --- |",
     ]
     for cat, count in report["failure_classification"].items():
@@ -780,7 +852,7 @@ def write_reports(report: dict, out_dir: Path, predictions_sha256: str) -> None:
         if r["failure_category"] == "correct":
             continue
         fail_lines.append(
-            f"- **`{r['financebench_id']}`** (`{r['failure_category']}`) — {r['company']} `{r['doc_name']}`: "
+            f"- **`{r['financebench_id']}`** (`{r['taxonomy_category']}` / `{r['failure_category']}`) — {r['company']} `{r['doc_name']}`: "
             f"gold={r['gold_answer']!r}, system={r['system_answer']!r}"
         )
     write_once("failure-report.md", "\n".join(fail_lines) + "\n")
