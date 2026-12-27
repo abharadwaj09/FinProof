@@ -214,14 +214,9 @@ function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
       });
     return () => controller.abort();
   }, [id]);
-  const hasLinkedDisclosure = !!notes?.some(
-    (n) => n.link_type === "disclosure_item" || n.note_title,
-  );
   return (
     <section aria-label="Footnotes">
-      <strong>
-        {hasLinkedDisclosure ? "Linked footnotes" : "Footnotes · limited"}
-      </strong>
+      <strong>Footnote references</strong>
       {notes === null ? (
         <p>Could not load footnotes. Reopen the source to retry.</p>
       ) : !notes ? (
@@ -229,7 +224,14 @@ function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
       ) : !notes.length ? (
         <p>No footnote found</p>
       ) : (
-        notes.map(({ marker, excerpt, pdf_page_index: index, note_title }) =>
+        notes.map(({
+          marker,
+          excerpt,
+          pdf_page_index: index,
+          note_title,
+          relation_status,
+          link_type,
+        }) =>
           index == null || !excerpt ? (
             <p key={marker}>{marker} · no footnote found</p>
           ) : (
@@ -238,6 +240,12 @@ function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
                 {marker} · PDF page {index + 1} →
               </button>
               {note_title && <p className="sub">{note_title}</p>}
+              <p className="sub">
+                {relation_status === "topic_candidate" ||
+                link_type === "section_topic_match"
+                  ? "Topic match only — not a verified relationship"
+                  : "Indexed reference — not independent verification"}
+              </p>
               <p className="sub">{excerpt}</p>
             </div>
           ),

@@ -12,6 +12,7 @@ import pymupdf
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from .footnotes import indexed_note_heading
 from .footnotes import links as legacy_links
 from .metrics import DASHES, normalize, parse_value
 from .models import DisclosureItem, Document, Fact, FactDisclosureLink
@@ -1088,10 +1089,14 @@ def link_statement_facts(
     """Persist structured links between primary statement facts and footnote disclosures."""
     by_note_target: dict[str, list[DisclosureItem]] = {}
     for d in disclosure_rows:
-        if d.note_number and d.source_section in {"notes", "accounting_policies"}:
+        if (
+            d.document_id == doc.document_id
+            and d.note_number
+            and d.source_section in {"notes", "accounting_policies"}
+        ):
             by_note_target.setdefault(d.note_number, []).append(d)
 
-    # Prefer table cells / headings cleanly as primary targets for each note number
+    # Topic candidates are discovery metadata, not evidence for individual cells.
     def note_rep(num: str) -> list[DisclosureItem]:
         cands = by_note_target.get(num, [])
         headings = [c for c in cands if c.evidence_type == "footnote_heading"]
@@ -1131,27 +1136,35 @@ def link_statement_facts(
 
     seen: set[tuple[str, str, str]] = set()
     for fact in fact_rows:
+        if fact.document_id != doc.document_id:
+            continue
         if fact.metric_normalized is None and not re.search(
             r"\bnotes?\s+\d", fact.metric_raw, re.IGNORECASE
         ):
             continue
-        linked = False
-        for fn in legacy_links(fact.metric_raw, fact.pdf_page_index, pages):
+        refs = legacy_links(fact.metric_raw, fact.pdf_page_index, pages)
+        for fn in refs:
             num = fn.marker.removeprefix("Note ").strip()
-            for target in note_rep(num):
-                key = (fact.fact_id, target.disclosure_id, "explicit_note_marker")
-                if key not in seen:
-                    seen.add(key)
-                    db.add(
-                        FactDisclosureLink(
-                            fact_id=fact.fact_id,
-                            disclosure_id=target.disclosure_id,
-                            link_type="explicit_note_marker",
-                            confidence=0.95,
-                        )
+            target = indexed_note_heading(
+                fn, by_note_target.get(num, []), doc.document_id
+            )
+            if target is None:
+                continue
+            key = (fact.fact_id, target.disclosure_id, "explicit_note_marker")
+            if key not in seen:
+                seen.add(key)
+                db.add(
+                    FactDisclosureLink(
+                        fact_id=fact.fact_id,
+                        disclosure_id=target.disclosure_id,
+                        link_type="explicit_note_marker",
+                        confidence=0.95,
                     )
-                    linked = True
-        if not linked and fact.metric_normalized in topic_map:
+                )
+        if (
+            not any(fn.marker.startswith("Note ") for fn in refs)
+            and fact.metric_normalized in topic_map
+        ):
             kws = topic_map[fact.metric_normalized]
             matched_notes = [
                 note_num
