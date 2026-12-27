@@ -85,7 +85,7 @@ def test_server_python_replay_exactly_matches_decimal_engine(facts, program):
     assert replay.error is None
     assert replay.output is not None
     assert replay.value == engine.value
-    assert Decimal(replay.output) == engine.value
+    assert Decimal(replay.output.strip()) == engine.value
     assert code.startswith(
         "from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext"
     )
@@ -136,6 +136,25 @@ def test_restricted_runner_rejects_non_template_python(malicious):
     assert result.error is not None
     assert result.value is None
     assert result.output is None
+
+
+def test_generated_template_ast_rejects_forbidden_operations(facts):
+    valid = generate_lookup_python(facts["F1"])
+    forbidden = (
+        valid.replace("result = a", "result = a.__class__"),
+        valid.replace("result = a", "result = open('/tmp/finproof', 'w')"),
+        valid.replace("result = a", "result = __import__('os')"),
+        valid.replace("result = a", "result = a ** 999999999"),
+        valid.replace('Decimal("100")', 'Decimal("1E+999999999")'),
+        valid.replace(
+            "from decimal import ",
+            "import socket\\nfrom decimal import ",
+        ),
+    )
+    for code in forbidden:
+        replay = execute_python(code)
+        assert replay.error is not None
+        assert replay.value is None
 
 
 def test_python_timeout_fails_closed(facts, monkeypatch):

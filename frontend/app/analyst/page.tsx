@@ -370,10 +370,12 @@ function Response({
                   >
                     <code>{code}</code>
                   </pre>
-                  <p className="sub my-2">
-                    Exact server output:{" "}
+                  <p className="sub my-2">Exact server stdout:</p>
+                  <pre className="max-w-full overflow-x-auto bg-muted p-3">
                     <code>{a.python_output ?? "No numeric output"}</code>
-                    {a.result?.unit ? ` ${a.result.unit}` : ""}
+                  </pre>
+                  <p className="sub my-2">
+                    Output unit: {a.result?.unit ?? "unverified"}
                   </p>
                   <a
                     className="inline-flex min-h-12 items-center underline underline-offset-4"

@@ -348,7 +348,7 @@ def _validate_python(code: str) -> None:
     ):
         raise ValueError("Python replay must print only its final result.")
 
-    available = set(_DECIMAL_NAMES)
+    available = {"Decimal"}
     assigned: set[str] = set()
     for statement in statements[:-1]:
         if (
@@ -412,19 +412,22 @@ def execute_python(code: str) -> PythonExecution:
         return PythonExecution(
             None, None, "Server Python replay failed in the restricted runtime."
         )
-    output = completed.stdout.strip()
+    output = completed.stdout
+    numeric_output = output[:-1] if output.endswith("\n") else output
     if (
-        len(output) > _MAX_OUTPUT_CHARS
+        not output.endswith("\n")
+        or len(output) > _MAX_OUTPUT_CHARS
+        or "\n" in numeric_output
         or not re.fullmatch(
             r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[Ee][+-]?[0-9]+)?",
-            output,
+            numeric_output,
         )
     ):
         return PythonExecution(
             None, None, "Server Python replay returned an invalid numeric output."
         )
     try:
-        value = Decimal(output)
+        value = Decimal(numeric_output)
     except Exception:
         return PythonExecution(
             None, None, "Server Python replay returned an invalid Decimal."
