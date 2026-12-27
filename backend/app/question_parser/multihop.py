@@ -125,7 +125,8 @@ def _plan_working_capital_days(
     catalog_periods: tuple[str, ...],
 ) -> MultiHopPlan | None:
     families = [
-        name for name, pattern in WORKING_CAPITAL_DAY_CONCEPTS.items()
+        name
+        for name, pattern in WORKING_CAPITAL_DAY_CONCEPTS.items()
         if pattern.search(text)
     ]
     if not families:
