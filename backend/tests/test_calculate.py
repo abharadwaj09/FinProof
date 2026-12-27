@@ -4,7 +4,9 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import calculate as calculate_module
 from app.calculation_engine import evaluator
+from app.calculation_python import PythonExecution
 from app.models import Fact
 from app.pipeline import pdf_path
 from app.seed import REPORT
@@ -65,9 +67,16 @@ def test_calculate_apple(client, monkeypatch):
         assert (
             data["result"]["unit"] == "%" and data["result"]["result_type"] == "percent"
         )
-        assert len(data["checks"]) == 7 and all(
+        assert len(data["checks"]) == 8 and all(
             check["passed"] for check in data["checks"]
         )
+        assert data["python_replay_status"] == "matched"
+        assert data["python_code"].startswith("from decimal import ")
+        assert Decimal(data["python_output"].strip()) == Decimal(
+            data["result"]["value"]
+        )
+        assert data["checks"][-1]["name"] == "python_replay"
+        assert data["checks"][-1]["passed"]
         assert len(data["operands"]) == len(data["citations"]) == 2
         assert all(
             x["printed_page_number"] == 32
@@ -88,6 +97,19 @@ def test_calculate_apple(client, monkeypatch):
         assert [x["name"] for x in wrong["checks"] if not x["passed"]] == [
             "recomputation"
         ]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            calculate_module,
+            "execute_python",
+            lambda code: PythonExecution("999", Decimal(999)),
+        )
+        mismatch = post(margin).json()
+        assert mismatch["result"] is None
+        assert mismatch["status"] == "insufficient_evidence"
+        assert mismatch["python_replay_status"] == "mismatch"
+        assert mismatch["checks"][-1]["name"] == "python_replay"
+        assert not mismatch["checks"][-1]["passed"]
 
     with Session(client.app.state.engine) as db:
         f = db.get(Fact, a)

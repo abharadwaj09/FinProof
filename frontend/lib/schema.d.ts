@@ -336,6 +336,15 @@ export interface components {
             error: components["schemas"]["Problem"] | null;
             /** Steps */
             steps?: components["schemas"]["app__calculate__Step"][];
+            /** Server-executed Python source */
+            python_code?: string | null;
+            /** Exact stdout from the server Python replay */
+            python_output?: string | null;
+            /**
+             * Python Replay Status
+             * @enum {string}
+             */
+            python_replay_status?: "matched" | "mismatch" | "execution_error" | null;
             /**
              * Narrative Status
              * @default not_requested
@@ -949,6 +958,15 @@ export interface components {
             error: components["schemas"]["Problem"] | null;
             /** Steps */
             steps?: components["schemas"]["app__calculate__Step"][];
+            /** Server-executed Python source */
+            python_code?: string | null;
+            /** Exact stdout from the server Python replay */
+            python_output?: string | null;
+            /**
+             * Python Replay Status
+             * @enum {string}
+             */
+            python_replay_status?: "matched" | "mismatch" | "execution_error" | null;
             /**
              * Narrative Status
              * @default not_requested

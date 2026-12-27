@@ -28,7 +28,16 @@ for (const width of [1280, 375]) {
 
       const q1 = "What was the change in gross margin between FY2025 and FY2026?";
       await page.getByRole("textbox", { name: "Question" }).fill(q1);
+      const responsePending = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname.endsWith("/ask") &&
+          response.request().method() === "POST",
+      );
       await page.getByRole("button", { name: "Ask question" }).click();
+      const response = await responsePending;
+      expect(response.ok()).toBe(true);
+      const serverAnswer = await response.json();
+      expect(serverAnswer.python_replay_status).toBe("matched");
 
       await expect(page.getByText("Verified").first()).toBeVisible({
         timeout: 30000,
@@ -51,8 +60,12 @@ for (const width of [1280, 375]) {
       expect(noOverflow).toBe(true);
 
       // Expand Python calculation and verify byte-for-byte download data URI matches displayed code
-      await page.getByText("Show Python calculation").click();
+      await page.getByText("Show server-executed Python").click();
       const preText = await page.getByLabel("Python calculation").innerText();
+      expect(preText).toBe(serverAnswer.python_code);
+      expect(await page.getByLabel("Python execution output").textContent()).toBe(
+        serverAnswer.python_output,
+      );
       expect(preText).toContain("step_1 = a / b * 100");
       expect(preText).toContain("step_2 = c / d * 100");
       expect(preText).toContain("result = step_1 - step_2");

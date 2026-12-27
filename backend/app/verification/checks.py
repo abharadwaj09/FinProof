@@ -1228,9 +1228,18 @@ def verify(
 
 
 def status(checks: list[Check]) -> str:
-    if not all(check.passed for check in checks[:-1]):
+    if not checks:
         return "insufficient_evidence"
-    return "verified" if checks[-1].passed else "verified_with_caveats"
+    # Plausibility is the only non-blocking warning. Every other check,
+    # including the server-executed Python replay, is mandatory.
+    blocking = [check for check in checks if check.name != "plausibility"]
+    if not all(check.passed for check in blocking):
+        return "insufficient_evidence"
+    return (
+        "verified_with_caveats"
+        if any(not check.passed for check in checks if check.name == "plausibility")
+        else "verified"
+    )
 
 
 def verify_lookup(

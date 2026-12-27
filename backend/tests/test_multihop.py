@@ -423,6 +423,14 @@ def test_tampering_intermediate_step_operand_and_scope(tmp_path):
     assert status(currency_checks) == "insufficient_evidence"
     assert any(c.name == "units" and not c.passed for c in currency_checks)
 
+    # A Python replay failure is blocking even when plausibility is only a warning.
+    replay_failure = [
+        *valid_checks[:-1],
+        type(valid_checks[-1])("plausibility", False, "Warning only."),
+        type(valid_checks[-1])("python_replay", False, "Engine mismatch."),
+    ]
+    assert status(replay_failure) == "insufficient_evidence"
+
     # Tampered scope (standalone mixed into consolidated) -> scope failure
     bad_sga = _synth_fact(
         "F_SGA",
@@ -573,7 +581,7 @@ def test_apple_multihop_vertical_slice_and_apple_v2_fixes(client, monkeypatch):
         assert len(data["operands"]) == n_operands
         assert len(data["citations"]) == n_operands
         assert len(data["steps"]) == n_steps
-        assert len(data["checks"]) == 7 and all(c["passed"] for c in data["checks"])
+        assert len(data["checks"]) == 8 and all(c["passed"] for c in data["checks"])
         # Verify final step matches result identically and all fact citations are readable only by owner
         assert data["steps"][-1]["value"] == data["result"]["value"]
         for cite in data["citations"]:

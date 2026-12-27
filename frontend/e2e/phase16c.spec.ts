@@ -65,7 +65,7 @@ for (const width of [1280, 375]) {
       ).toBeVisible();
 
       const reply = page.locator("article.reply").first();
-      await reply.getByText("Show Python calculation").click();
+      await reply.getByText("Show server-executed Python").click();
       const preText = await reply.getByLabel("Python calculation").innerText();
       expect(preText).toContain("# doc_1");
       expect(preText).toContain("# doc_2");

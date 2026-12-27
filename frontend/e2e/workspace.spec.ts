@@ -69,7 +69,7 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
   await expect(last.locator(".answer")).toHaveText(
     "33.01%.Operating margin for FY2026.",
   );
-  const python = last.getByText("Show Python calculation");
+  const python = last.getByText("Show server-executed Python");
   await python.click();
   const code = last.getByLabel("Python calculation");
   await expect(code).toContainText('Decimal("158063") * 1000000');
@@ -91,7 +91,7 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
   await calc.focus();
   await calc.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Verification" })).toBeFocused();
-  await expect(page.locator(".check")).toHaveCount(7);
+  await expect(page.locator(".check")).toHaveCount(8);
   await capture(page, "verification");
   await page.getByLabel("Next page").click();
   await expect(page.getByTestId("page")).toHaveText("Page 36 of 123");

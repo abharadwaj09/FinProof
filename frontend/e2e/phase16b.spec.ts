@@ -42,7 +42,7 @@ for (const width of [1280, 375]) {
 
       // Verify Python calculation emits sanitized footnote metadata and byte-exact download URI
       const firstReply = page.locator("article.reply").first();
-      await firstReply.getByText("Show Python calculation").click();
+      await firstReply.getByText("Show server-executed Python").click();
       const preText = await firstReply.getByLabel("Python calculation").innerText();
       expect(preText).toContain("# footnote Note 2");
       expect(preText).toContain("# revenue FY2026");

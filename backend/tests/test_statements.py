@@ -71,7 +71,9 @@ def test_batch_isolation_limits_and_page_reuse(client, apple, monkeypatch):
         "unknown_operation",
         "depth_limit",
     ]
-    assert all(len(x["checks"]) == 7 for x in results[:2])
+    assert all(len(x["checks"]) == 8 for x in results[:2])
+    assert all(x["checks"][-1]["name"] == "python_replay" for x in results[:2])
+    assert all(x["checks"][-1]["passed"] for x in results[:2])
     with Session(client.app.state.engine) as db:
         db.get(Fact, income).raw_text = "tampered"
         db.commit()
