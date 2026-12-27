@@ -21,7 +21,9 @@ _TIMEOUT_SECONDS = 2.0
 _MAX_CODE_CHARS = 16_384
 _MAX_OUTPUT_CHARS = 256
 _SAFE_SCALE_MAX = 9_223_372_036_854_775_807
-_VARIABLES = ("a", "b", "c", "d", "e", "f", "g", "h")
+_VARIABLES = tuple("abcdefghijklmnopqrstuvwxyz") + tuple(
+    f"f_{index}" for index in range(1, 23)
+)
 _DECIMAL_IMPORTS = ("Context", "Decimal", "ROUND_HALF_EVEN", "localcontext")
 _DECIMAL_NAMES = frozenset(_DECIMAL_IMPORTS)
 

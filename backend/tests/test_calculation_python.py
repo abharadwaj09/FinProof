@@ -92,6 +92,28 @@ def test_server_python_replay_exactly_matches_decimal_engine(facts, program):
     assert "open(" not in code
 
 
+def test_replay_supports_more_than_eight_financial_inputs():
+    facts = {
+        f"F{index}": _fact(
+            f"F{index}",
+            str(index + 1),
+            f"metric_{index}",
+            "FY2026",
+            date(2026, 9, 26),
+        )
+        for index in range(28)
+    }
+    tree = parse(f"average({','.join(facts)})")
+    engine = evaluate(tree, facts)
+    code = generate_calculation_python(tree, facts)
+    replay = execute_python(code)
+
+    assert not isinstance(engine, Failure)
+    assert replay.error is None
+    assert replay.value == engine.value
+    assert "f_1 = Decimal" in code
+
+
 def test_lookup_python_replays_scaled_source_value(facts):
     fact = facts["F1"]
     fact.scale = 1_000_000
