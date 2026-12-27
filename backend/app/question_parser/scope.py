@@ -20,19 +20,19 @@ _HISTORICAL_ISSUER_ALIASES = {
 
 _INSTRUCTION_CLAUSES = (
     re.compile(
-        r"\\banswer\\s+in\\s+units\\s+of\\s+(?:percent(?:s|age)?|usd\\s+(?:millions?|billions?|thousands?))\\b",
+        r"\banswer\s+in\s+units\s+of\s+(?:percent(?:s|age)?|usd\s+(?:millions?|billions?|thousands?))\b",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\\bround\\s+(?:(?:your\\s+)?answer\\s+)?to\\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|\\d+)\\s+decimal\\s+places?\\b",
+        r"\bround\s+(?:(?:your\s+)?answer\s+)?to\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+decimal\s+places?\b",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\\bapproach\\s+the\\s+question\\s+by\\s+assuming\\b.*$",
+        r"\bapproach\s+the\s+question\s+by\s+assuming\b.*$",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\\bbase\\s+your\\s+judgments?\\b.*$",
+        r"\bbase\s+your\s+judgments?\b.*$",
         re.IGNORECASE,
     ),
 )
@@ -407,20 +407,20 @@ def scope_problem(question, company, entity=None, peer_companies=None):
     for instruction in _INSTRUCTION_CLAUSES:
         raw = instruction.sub(" ", raw)
     # Normalize possessives before checking whether the filing issuer appears.
-    normalized_raw = normalize(re.sub(r"['’]s\\b", "", raw, flags=re.IGNORECASE))
+    normalized_raw = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
     current_company_named = any(
-        re.search(rf"\\b(?:the\\s+)?{re.escape(name)}\\b", normalized_raw)
+        re.search(rf"\b(?:the\s+)?{re.escape(name)}\b", normalized_raw)
         for name in names
     )
     if current_company_named:
         raw = re.sub(
-            r"\\(\\s*formerly\\s+known\\s+as\\s+[^)]*\\)",
+            r"\(\s*formerly\s+known\s+as\s+[^)]*\)",
             " ",
             raw,
             flags=re.IGNORECASE,
         )
-    text = normalize(re.sub(r"['’]s\\b", "", raw, flags=re.IGNORECASE))
-    text = re.sub(r"^(?:the)\\s+", "", text)
+    text = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
+    text = re.sub(r"^(?:the)\s+", "", text)
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(rf"\b(?:the\s+)?{re.escape(name)}\b", " ", text)
     # Conservative leading-brand fallback (e.g., "Cisco" for "Cisco Systems, Inc.")
