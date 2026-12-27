@@ -258,6 +258,16 @@ def test_bbox_and_grade_predictions_separation():
     report = grade_predictions(artifact, gold_rows, pdf_manifest)
     assert report["numeric_summary"]["total_numeric_questions"] == 1
     assert report["numeric_summary"]["exact_with_unit_and_currency"]["hits"] == 1
+    assert (
+        report["numeric_summary"]["question_scale_aware_exact_with_unit_and_currency"][
+            "hits"
+        ]
+        == 1
+    )
+    assert (
+        report["numeric_summary"]["magnitude_tolerance_with_unit_and_currency"]["hits"]
+        == 1
+    )
     assert report["narrative_summary"]["total_narrative_questions"] == 1
     assert report["citation_summary"]["micro_page_precision"]["hits"] == 1
     assert report["citation_summary"]["citations_with_valid_bbox"]["hits"] == 1
