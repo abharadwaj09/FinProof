@@ -5,13 +5,17 @@
 ```ebnf
 program = call ;
 call = operation, "(", expression, ",", expression, { ",", expression }, ")" ;
-expression = fact_id | call ;
+expression = fact_id | call | constant ;
+constant = "const(1,scalar)" | "const(360,days)" | "const(365,days)" ;
 ```
 
 Whitespace between tokens is optional. An ID consists of ASCII letters,
 digits, underscores or hyphens, includes an alphanumeric character and
 cannot consist solely of digits. IDs refer to persisted facts in one ready
-document. No literals or arbitrary functions are available. Programs have
+document. The only numeric constants are the closed typed pairs
+`const(1,scalar)`, `const(360,days)` and `const(365,days)`; bare numeric
+literals and arbitrary functions remain forbidden. Constants are never fact
+references, operands or citations. Programs have
 at most 4096 characters, 512 non-whitespace tokens and
 `CALCULATION_MAX_DEPTH` nested calls (default 12, configurable from 1 to
 64, including the outer call). Operations are case sensitive.
@@ -48,6 +52,23 @@ Currency uses base units such as USD or USD/share. Counts have type
 `number` and unit `count`. The ratio 0.25 means one quarter, while
 25 with unit % is a percentage. No exchange-rate conversion occurs.
 
+## Server Python replay
+
+For each otherwise-verified numeric calculation and direct lookup, the backend
+generates deterministic Python from the same parsed tree and selected facts.
+The exact program is run with a 34-digit half-even Decimal context in a
+restricted, time-bounded child process. The generated source permits only the
+approved `decimal` import, simple assignments, Decimal construction, the
+calculation operators and a final result print. It exposes no file or network
+APIs and does not accept model- or browser-authored source. The raw stdout and
+exact program are returned to the browser.
+
+The `python_replay` check must exactly match the calculation engine's Decimal
+result. Generation failure, execution failure, timeout or mismatch withholds
+the answer. This is a second arithmetic implementation over the same selected
+facts; it does not replace PDF source-cell, extraction, unit, period or scope
+verification. See [the execution boundary and limitations](server-python-replay.md).
+
 ## Verification
 
 The verifier shares the parsed tree and independently walks it for
@@ -68,7 +89,9 @@ dimensions, time, scope and arithmetic. The ordered checks are
    Only margin and ratio can span statements or sections, and only for
    two monetary facts from the same period.
 6. Independently convert and recompute the entire tree and compare values.
-7. Flag margins outside 0–100% or growth above 1000%, including nested
+7. Execute the exact backend-generated Decimal Python and require its result
+   to match the calculation engine exactly.
+8. Flag margins outside 0–100% or growth above 1000%, including nested
    operations.
 
 A failure in checks 1–6 withholds the number and yields
