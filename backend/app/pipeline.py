@@ -14,7 +14,7 @@ from sqlalchemy import Engine, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .config import max_upload_bytes, upload_dir
+from .config import max_pdf_pages, max_upload_bytes, upload_dir
 from .extraction import index_statements
 from .models import Document
 from .storage import pdf_path, pdf_source, storage_backend
@@ -82,6 +82,13 @@ def validate_pdf(path: Path) -> int:
                 )
             if not pdf.is_pdf or pdf.is_repaired:
                 raise ValueError("Invalid PDF structure")
+            page_limit = max_pdf_pages()
+            if pdf.page_count > page_limit:
+                raise UploadError(
+                    413,
+                    "too_many_pages",
+                    f"Upload a PDF with at most {page_limit} pages.",
+                )
             characters = 0
             has_content = False
             for page in pdf:
