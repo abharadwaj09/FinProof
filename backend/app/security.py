@@ -14,7 +14,16 @@ from starlette.responses import JSONResponse
 
 from .config import max_upload_bytes
 
-LIMITS = {"/research": 30, "/ask": 60, "/documents": 30, "/benchmark/run": 10}
+# Per-client, per-minute POST limits. Batch calculations are more expensive and
+# can contain up to 100 programs, so they receive a lower independent budget.
+LIMITS = {
+    "/research": 30,
+    "/ask": 60,
+    "/documents": 30,
+    "/calculate": 60,
+    "/calculate/batch": 12,
+    "/benchmark/run": 10,
+}
 
 
 def client_address(request):
