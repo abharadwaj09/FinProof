@@ -8,6 +8,8 @@ import pytest
 from evaluation.financebench.download import select_documents, validate_pdf_file
 from evaluation.financebench.grade import (
     classify_taxonomy,
+    apply_question_currency_scale,
+    compare_magnitude_quantities,
     compare_quantities,
     grade_predictions,
     is_valid_bbox,
@@ -331,3 +333,63 @@ def test_classify_taxonomy_maps_all_failure_modes():
         )
         == "Citation"
     )
+
+
+def test_question_scale_aware_gold_handles_explicit_usd_millions():
+    gold = parse_gold_numeric("$59268.00")
+    assert gold is not None
+    adjusted = apply_question_currency_scale(
+        gold, "What were total assets? Answer in USD millions."
+    )
+    pred = parse_system_quantity(
+        {
+            "result": {
+                "value": "59268000000",
+                "result_type": "currency",
+                "unit": "USD",
+                "representation": "base_units",
+            }
+        }
+    )
+
+    assert adjusted.value == Decimal("59268000000")
+    assert adjusted.scale_label == "question:million"
+    assert pred is not None
+    assert compare_quantities(adjusted, pred)["exact_with_unit"] is True
+
+
+def test_question_scale_reports_capex_magnitude_and_sign_separately():
+    gold = parse_gold_numeric("$4.60")
+    assert gold is not None
+    adjusted = apply_question_currency_scale(
+        gold, "What was capital expenditure (in USD billions)?"
+    )
+    pred = parse_system_quantity(
+        {
+            "result": {
+                "value": "-4625000000",
+                "result_type": "currency",
+                "unit": "USD",
+                "representation": "base_units",
+            }
+        }
+    )
+
+    assert adjusted.value == Decimal("4600000000")
+    assert pred is not None
+    signed = compare_quantities(adjusted, pred)
+    magnitude = compare_magnitude_quantities(adjusted, pred)
+    assert signed["tolerance_with_unit"] is False
+    assert magnitude["magnitude_tolerance_with_unit"] is True
+    assert magnitude["sign_match"] is False
+
+
+def test_question_scale_is_not_applied_twice_when_gold_has_scale_suffix():
+    gold = parse_gold_numeric("$10.00 million")
+    assert gold is not None
+    adjusted = apply_question_currency_scale(
+        gold, "Revenue in USD millions?"
+    )
+
+    assert adjusted.value == Decimal("10000000")
+    assert adjusted.scale_label == "million"
