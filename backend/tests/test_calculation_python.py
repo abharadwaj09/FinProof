@@ -1,0 +1,139 @@
+from datetime import date
+from decimal import Decimal
+from subprocess import TimeoutExpired
+
+import pytest
+
+from app import calculation_python
+from app.calculation_engine.evaluator import Failure, evaluate, operand
+from app.calculation_engine.parser import parse
+from app.calculation_python import (
+    execute_python,
+    generate_calculation_python,
+    generate_lookup_python,
+)
+from app.models import Fact
+
+
+def _fact(
+    fact_id: str,
+    value: str,
+    metric: str,
+    period: str,
+    end_date: date,
+) -> Fact:
+    return Fact(
+        fact_id=fact_id,
+        document_id="doc",
+        company="Example Corp",
+        statement="income",
+        section="operations",
+        metric_raw=metric.replace("_", " "),
+        metric_normalized=metric,
+        value=Decimal(value),
+        raw_text=value,
+        scale=1,
+        currency="USD",
+        fact_type="monetary",
+        period=period,
+        period_start_date=date(end_date.year - 1, 1, 1),
+        period_end_date=end_date,
+        period_type="duration",
+        scope="consolidated",
+        reporting_basis="GAAP",
+        restated=False,
+        pdf_page_index=0,
+        printed_page_number=1,
+        table_id="table-1",
+        row=1,
+        col=1,
+        bbox=[10, 10, 50, 30],
+        extraction_method="test",
+        extraction_confidence=1.0,
+    )
+
+
+@pytest.fixture
+def facts():
+    return {
+        "F1": _fact("F1", "100", "revenue", "FY2024", date(2024, 9, 28)),
+        "F2": _fact("F2", "120", "revenue", "FY2026", date(2026, 9, 26)),
+        "F3": _fact(
+            "F3", "30", "operating_income", "FY2026", date(2026, 9, 26)
+        ),
+    }
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "percent_change(F2,F1)",
+        "margin(F3,F2)",
+        "average(F1,F2)",
+        "subtract(margin(F3,F2),margin(F1,F2))",
+        "multiply(const(365,days),ratio(F3,F2))",
+        "cagr(F1,F2)",
+    ],
+)
+def test_server_python_replay_exactly_matches_decimal_engine(facts, program):
+    tree = parse(program)
+    engine = evaluate(tree, facts)
+    assert not isinstance(engine, Failure)
+    code = generate_calculation_python(tree, facts)
+    replay = execute_python(code)
+
+    assert replay.error is None
+    assert replay.output is not None
+    assert replay.value == engine.value
+    assert Decimal(replay.output) == engine.value
+    assert code.startswith(
+        "from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext"
+    )
+    assert "Example Corp" not in code
+    assert "import os" not in code
+    assert "open(" not in code
+
+
+def test_lookup_python_replays_scaled_source_value(facts):
+    fact = facts["F1"]
+    fact.scale = 1_000_000
+    engine = operand(fact)
+    assert not isinstance(engine, Failure)
+    code = generate_lookup_python(fact)
+    replay = execute_python(code)
+
+    assert replay.error is None
+    assert replay.value == engine.value
+    assert "a = Decimal" in code
+    assert "revenue FY2024 statement page_1" in code
+
+
+@pytest.mark.parametrize(
+    "malicious",
+    [
+        "import os",
+        "from decimal import Decimal\nimport socket",
+        "from decimal import Decimal\nx = open('/etc/passwd').read()",
+        "from decimal import Decimal\nx = Decimal('1').__class__",
+        "from decimal import Decimal\nx = __import__('os')",
+        "from decimal import Decimal\nwhile True:\n    pass",
+    ],
+)
+def test_restricted_runner_rejects_non_template_python(malicious):
+    result = execute_python(malicious)
+    assert result.error is not None
+    assert result.value is None
+    assert result.output is None
+
+
+def test_python_timeout_fails_closed(facts, monkeypatch):
+    code = generate_lookup_python(facts["F1"])
+
+    def timeout(*args, **kwargs):
+        raise TimeoutExpired(cmd="python", timeout=2)
+
+    monkeypatch.setattr(calculation_python.subprocess, "run", timeout)
+    replay = execute_python(code)
+    assert replay.error is not None
+    assert "2-second" in replay.error
+    assert replay.value is None

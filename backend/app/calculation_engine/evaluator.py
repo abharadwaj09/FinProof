@@ -40,7 +40,9 @@ def operand(f: Fact) -> Result | Failure:
         "ratio": ("ratio", "ratio"),
         "percent": ("percent", "%"),
     }[f.fact_type]
-    return Result(f.value * f.scale, kind, unit)
+    with localcontext(Context(prec=34, rounding=ROUND_HALF_EVEN)):
+        scaled_value = f.value * f.scale
+    return Result(scaled_value, kind, unit)
 
 
 def apply(node: Call, args: list[Result], facts: dict[str, Fact]) -> Result | Failure:

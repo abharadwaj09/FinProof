@@ -12,7 +12,6 @@ import {
   type Doc,
 } from "@/lib/api";
 import { ComparePicker, ReportSwitcher } from "@/components/report-picker";
-import { calculationCode } from "@/lib/calculation-code";
 import { questions, noFigures } from "@/lib/filing";
 import { useReports } from "@/lib/reports";
 import { EmptyState, StatusBadge } from "@/components/evidence";
@@ -206,7 +205,7 @@ function Response({
   const scope = useContext(Scope);
   const { answer: a, question } = entry;
   const [saved, setSaved] = useState(() => isAnswerSaved(question, a, scope));
-  const code = calculationCode(a);
+  const code = a.python_code ?? null;
   const value = a.answer.replace(" (percentage)", "");
   const split = a.result
     ? value.match(/^(.*? (?:was|were) )(.+?)\.(?= |$)(.*)$/)
@@ -350,11 +349,19 @@ function Response({
                     <FpIcon name="expand-more" size={16} />
                   </summary>
                   <p className="sub my-2">
-                    Inputs follow the source buttons in order. Output unit is{" "}
+                    This exact code was generated and executed on the server in a restricted Python runtime, then cross-checked against FinProof's calculation engine. Output unit:{" "}
                     {a.result?.unit === "pp"
                       ? "percentage points (pp)"
                       : a.result?.unit}
                     .
+                  </p>
+                  <p className="sub my-2">
+                    Server execution:{" "}
+                    {a.python_replay_status === "matched"
+                      ? "matched the calculation engine"
+                      : a.python_replay_status === "mismatch"
+                        ? "mismatch — result withheld"
+                        : "execution failed — result withheld"}
                   </p>
                   <pre
                     className="max-w-full overflow-x-auto bg-muted p-3"
@@ -363,6 +370,11 @@ function Response({
                   >
                     <code>{code}</code>
                   </pre>
+                  <p className="sub my-2">
+                    Exact server output:{" "}
+                    <code>{a.python_output ?? "No numeric output"}</code>
+                    {a.result?.unit ? ` ${a.result.unit}` : ""}
+                  </p>
                   <a
                     className="inline-flex min-h-12 items-center underline underline-offset-4"
                     download="finproof-calculation.py"

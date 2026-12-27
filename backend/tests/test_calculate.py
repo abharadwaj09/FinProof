@@ -65,9 +65,14 @@ def test_calculate_apple(client, monkeypatch):
         assert (
             data["result"]["unit"] == "%" and data["result"]["result_type"] == "percent"
         )
-        assert len(data["checks"]) == 7 and all(
+        assert len(data["checks"]) == 8 and all(
             check["passed"] for check in data["checks"]
         )
+        assert data["python_replay_status"] == "matched"
+        assert data["python_code"].startswith("from decimal import ")
+        assert Decimal(data["python_output"]) == Decimal(data["result"]["value"])
+        assert data["checks"][-1]["name"] == "python_replay"
+        assert data["checks"][-1]["passed"]
         assert len(data["operands"]) == len(data["citations"]) == 2
         assert all(
             x["printed_page_number"] == 32

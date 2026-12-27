@@ -18,6 +18,7 @@ from sqlalchemy import select
 
 from .calculate import Answer, Citation, Number, Operand, Program, run_program
 from .calculation_engine.evaluator import Failure, operand
+from .calculation_python import execute_python, generate_lookup_python
 from .diagnostics import (
     classify_refusal_reason,
     recover_multihop_operands,
@@ -338,7 +339,41 @@ def lookup(fact):
     value = operand(fact)
     verified = all(c.passed for c in checks) and not isinstance(value, Failure)
     result = None
+    error = None
+    python_code = None
+    python_output = None
+    python_replay_status = None
     answer = "Insufficient evidence. Review the cited cell and source PDF."
+    if verified:
+        try:
+            python_code = generate_lookup_python(fact)
+            replay = execute_python(python_code)
+        except Exception:
+            replay = None
+        if replay is None:
+            verified = False
+            python_replay_status = "execution_error"
+            detail = "Could not generate a safe server-side Python replay for this source value."
+        elif replay.error is not None or replay.value is None:
+            verified = False
+            python_output = replay.output
+            python_replay_status = "execution_error"
+            detail = replay.error or "The Python runtime returned no numeric result."
+        elif replay.value != value.value:
+            verified = False
+            python_output = replay.output
+            python_replay_status = "mismatch"
+            detail = "The server-executed Python Decimal result does not exactly match the calculation engine."
+        else:
+            python_output = replay.output
+            python_replay_status = "matched"
+            detail = "The exact displayed Python ran on the server and exactly matches the calculation engine."
+        checks.append(Check("python_replay", verified, detail))
+        if not verified:
+            error = Problem(
+                code="python_replay_failed",
+                message="The independent server-side Python replay could not be verified.",
+            )
     if verified:
         result = Number(
             value=str(value.value),
@@ -377,7 +412,7 @@ def lookup(fact):
         "checks": checks,
         "status": "verified" if verified else "insufficient_evidence",
         "formula": None,
-        "error": None,
+        "error": error,
         "operands": [
             Operand.model_validate(
                 {
@@ -390,6 +425,9 @@ def lookup(fact):
         ],
         "citations": [Citation.model_validate(fact, from_attributes=True)],
         "steps": [],
+        "python_code": python_code,
+        "python_output": python_output,
+        "python_replay_status": python_replay_status,
     }
 
 

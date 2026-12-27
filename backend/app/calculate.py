@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from .calculation_engine import evaluator
 from .calculation_engine.parser import Call, ProgramError, parse
+from .calculation_python import execute_python, generate_calculation_python
 from .config import calculation_depth
 from .disclosures import FootnoteFactProxy
 from .documents import DB, Problem, SessionID, owned
@@ -103,6 +104,9 @@ class Answer(BaseModel):
     result: Number | None
     error: Problem | None
     steps: list[Step] = Field(default_factory=list)
+    python_code: str | None = None
+    python_output: str | None = None
+    python_replay_status: Literal["matched", "mismatch", "execution_error"] | None = None
     narrative_status: NarrativeStatus | None = "not_requested"
     narrative_answer: str | None = None
     narrative_claims: list[NarrativeClaim] = Field(default_factory=list)
@@ -288,8 +292,60 @@ def execute(
         allow_restated=allow_restated,
     )
     verdict = status(checks)
-    result = None
+    python_code = None
+    python_output = None
+    python_replay_status = None
     error = None
+    if isinstance(outcome, evaluator.Result) and verdict != "insufficient_evidence":
+        try:
+            python_code = generate_calculation_python(tree, facts)
+            replay = execute_python(python_code)
+        except (ValueError, TypeError, KeyError, OverflowError):
+            replay = None
+        if replay is None:
+            python_replay_status = "execution_error"
+            checks.append(
+                Check(
+                    "python_replay",
+                    False,
+                    "Could not generate a safe server-side Python replay for this calculation.",
+                )
+            )
+            error = Problem(
+                code="python_replay_failed",
+                message="The server-side Python replay could not be generated safely.",
+            )
+        else:
+            python_output = replay.output
+            if replay.error is not None or replay.value is None:
+                python_replay_status = "execution_error"
+                detail = replay.error or "The Python runtime returned no numeric result."
+                checks.append(Check("python_replay", False, detail))
+                error = Problem(code="python_replay_failed", message=detail)
+            elif replay.value != outcome.value:
+                python_replay_status = "mismatch"
+                checks.append(
+                    Check(
+                        "python_replay",
+                        False,
+                        "The server-executed Python Decimal result does not exactly match the calculation engine.",
+                    )
+                )
+                error = Problem(
+                    code="python_replay_mismatch",
+                    message="The independent Python replay did not match the calculation engine.",
+                )
+            else:
+                python_replay_status = "matched"
+                checks.append(
+                    Check(
+                        "python_replay",
+                        True,
+                        "The exact displayed Python ran on the server; its 34-digit Decimal result exactly matches the calculation engine.",
+                    )
+                )
+        verdict = status(checks)
+    result = None
     if isinstance(outcome, evaluator.Failure):
         error = Problem(code=outcome.code, message=outcome.message)
         answer = error.message
@@ -375,6 +431,9 @@ def execute(
             for f in rows
         ],
         steps=steps_out,
+        python_code=python_code,
+        python_output=python_output,
+        python_replay_status=python_replay_status,
     )
 
 
