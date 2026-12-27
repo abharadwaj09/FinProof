@@ -166,6 +166,11 @@ _POLICY_TIMING_QUESTION_RE = re.compile(
     r"\b(?:when|timing|at\s+what\s+point|over\s+time|point\s+in\s+time)\b",
     re.IGNORECASE,
 )
+_POLICY_MEASUREMENT_QUESTION_RE = re.compile(
+    r"\b(?:on\s+what\s+basis|measurement|transaction\s+price|"
+    r"gross\s+or\s+net|allocation|how\s+.+\b(?:measur\w*|determin\w*|allocat\w*))\b",
+    re.IGNORECASE,
+)
 _POLICY_TIMING_RE = re.compile(
     r"\b(?:when|upon|as\s+(?:goods|products|services|performance)|"
     r"at\s+(?:the\s+)?(?:time|point)|over\s+time|"
@@ -192,18 +197,21 @@ def _policy_evidence_score(focus: str, quote: str) -> int:
     if not _RECOGNITION_RELATION_RE.search(quote):
         return 0
     timing_requested = bool(_POLICY_TIMING_QUESTION_RE.search(focus))
+    measurement_requested = bool(_POLICY_MEASUREMENT_QUESTION_RE.search(focus))
     goods_requested = bool(_POLICY_GOODS_RE.search(focus))
     services_requested = bool(_POLICY_SERVICES_RE.search(focus))
     best = 0
     for sentence in _split_sentences(quote):
+        # A topical sentence beside an unrelated timing statement is not proof.
+        if not _RECOGNITION_RELATION_RE.search(sentence):
+            continue
         timing = bool(
             _POLICY_TIMING_RE.search(sentence) and _POLICY_EVENT_RE.search(sentence)
         )
-        measurement = bool(
-            _RECOGNITION_RELATION_RE.search(sentence)
-            and _POLICY_MEASUREMENT_RE.search(sentence)
-        )
+        measurement = bool(_POLICY_MEASUREMENT_RE.search(sentence))
         if timing_requested and not timing:
+            continue
+        if measurement_requested and not measurement:
             continue
         if not timing and not measurement:
             continue
@@ -212,9 +220,7 @@ def _policy_evidence_score(focus: str, quote: str) -> int:
         if services_requested and not _POLICY_SERVICES_RE.search(sentence):
             continue
         # Favor an explicit recognition statement with the requested scope.
-        score = 2 if timing else 1
-        if _RECOGNITION_RELATION_RE.search(sentence):
-            score += 2
+        score = 4 if timing else 3
         if goods_requested and not _POLICY_SERVICES_RE.search(sentence):
             score += 1
         if services_requested and not _POLICY_GOODS_RE.search(sentence):
@@ -404,8 +410,10 @@ def requests_narrative(question: str) -> bool:
         return False
     return bool(
         _NARRATIVE_TRIGGER.search(question)
-        or is_explicit_narrative_request(question)
-        and _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(question)
+        or (
+            is_explicit_narrative_request(question)
+            and _REVENUE_RECOGNITION_POLICY_QUESTION_RE.search(question)
+        )
     )
 
 
@@ -874,7 +882,8 @@ def build_narrative_response(
 
     raw_claims: list[NarrativeClaim] = []
     proposed = []
-    for item, score in selected[:48 if policy_query else 4]:
+    candidate_limit = 48 if policy_query else 4
+    for item, score in selected[:candidate_limit]:
         quote, ctype = _pick_grounded_excerpt(item, focus)
         if not _is_relevant_narrative(item, quote, question, focus):
             continue

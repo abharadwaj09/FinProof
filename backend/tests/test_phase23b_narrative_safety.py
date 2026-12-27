@@ -189,3 +189,31 @@ def test_recognition_active_and_passive_forms_in_policy_evidence():
         "Revenue allocated to hardware is recognized when control transfers.",
     ):
         assert _is_relevant_narrative(item, quote, question, question)
+
+
+def test_recognition_policy_does_not_join_unrelated_claims():
+    item = _item(
+        subsection_title="Revenue",
+        evidence_type="footnote_narrative",
+    )
+    question = "When is revenue from products recognized?"
+    quote = (
+        "The entity recognizes service revenue based on the amount billed. "
+        "Products are shipped when the warehouse has stock."
+    )
+    assert not _is_relevant_narrative(item, quote, question, question)
+
+
+def test_recognition_measurement_question_selects_measurement_rule():
+    item = _item(
+        subsection_title="Revenue",
+        evidence_type="footnote_narrative",
+    )
+    item.text = (
+        "The company recognizes revenue when control of goods transfers. "
+        "The company recognizes revenue based on the consideration it expects."
+    )
+    question = "On what basis does the company recognize revenue?"
+    quote, _ = _pick_grounded_excerpt(item, question)
+    assert "consideration it expects" in quote
+    assert _is_relevant_narrative(item, quote, question, question)
