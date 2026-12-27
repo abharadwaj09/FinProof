@@ -1,15 +1,22 @@
 name: Test CI
 
+# Pull requests are validated by pull_request. Keep push CI on main only so
+# feature-branch pushes do not create a second, competing run for the same PR.
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Keep one active run per PR: a newer commit supersedes the older PR run.
+# Non-PR runs use unique run IDs, so main commits/manual runs never cancel
+# one another just because they share a branch or commit.
 concurrency:
-  group: finproof-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: finproof-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
