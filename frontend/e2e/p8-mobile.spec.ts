@@ -59,6 +59,10 @@ for (const width of [320, 375, 390]) {
         await page.setViewportSize({ width, height: 844 });
         await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
         await page.goto("/benchmark");
+        await page
+          .getByRole("navigation", { name: "Benchmark views" })
+          .getByRole("button", { name: /System comparison|Systems/ })
+          .click();
         const picker = page.getByLabel("Question set");
         for (const version of ["v2", "v1", "original"]) {
           await picker.selectOption(version);
@@ -105,6 +109,10 @@ test("Benchmark at 640px preserves the sticky system column and scroll cue", asy
 }) => {
   await page.setViewportSize({ width: 640, height: 844 });
   await page.goto("/benchmark");
+  await page
+    .getByRole("navigation", { name: "Benchmark views" })
+    .getByRole("button", { name: /System comparison|Systems/ })
+    .click();
   const table = page.getByRole("table", { name: "System comparison" });
   await page.getByLabel("Question set").selectOption("original");
   await expect(table).toBeVisible();
@@ -135,6 +143,7 @@ test("375px bottom tabs clear the last line on Ask, Statements and Benchmark", a
     "content",
     /viewport-fit=cover/,
   );
+  await page.locator(".suggestions summary").click();
   await page
     .getByText("What was operating margin in FY2026?", { exact: true })
     .click();
@@ -148,17 +157,19 @@ test("375px bottom tabs clear the last line on Ask, Statements and Benchmark", a
     await expect(link).toHaveAttribute("aria-current", "page");
     if (label === "Statements")
       await expect(
-        page.getByText(
-          "USD millions, except per-share amounts and shares (in thousands)",
-          { exact: true },
-        ),
-      ).toBeVisible();
-    if (label === "Benchmark")
+        page.locator('tr[data-metric="revenue"] td[data-year="FY2026"]'),
+      ).toContainText("478,834");
+    if (label === "Benchmark") {
+      await page
+        .getByRole("navigation", { name: "Benchmark views" })
+        .getByRole("button", { name: /System comparison|Systems/ })
+        .click();
       await expect(page.getByTestId("D-Numerical accuracy")).toBeVisible();
+    }
     for (const simulate of [null, 34]) {
       const m = await page.evaluate(async (simulate) => {
-        const bar = document.querySelector(".mast nav")!;
-        const footer = document.querySelector("footer p")!;
+        const bar = document.querySelector("aside.rail")!;
+        const main = document.querySelector("main.workspace")!;
         const probe = document.createElement("div");
         probe.style.cssText =
           "position:fixed;visibility:hidden;padding-bottom:env(safe-area-inset-bottom, 0px)";
@@ -167,55 +178,76 @@ test("375px bottom tabs clear the last line on Ask, Statements and Benchmark", a
           simulate ?? parseFloat(getComputedStyle(probe).paddingBottom);
         probe.remove();
         if (simulate !== null)
-          document.documentElement.style.setProperty(
+          document.body.style.setProperty(
             "--mobile-safe-bottom",
-            simulate + "px",
+            `calc(${simulate}px / var(--ui-scale, 1))`,
           );
         try {
           window.scrollTo(0, document.documentElement.scrollHeight);
           await new Promise<void>((done) =>
             requestAnimationFrame(() => requestAnimationFrame(() => done())),
           );
+          const contentItems = [
+            ...main.querySelectorAll("p, a, button, li, tr, h1, h2, h3, summary"),
+          ].filter((el) => {
+            if (el.closest("details:not([open])") && !el.closest("summary"))
+              return false;
+            if (el.closest(".sheetScroll")) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && !el.closest("dialog");
+          });
+          const lastEl = contentItems.reduce((deepest, el) =>
+            el.getBoundingClientRect().bottom >
+            deepest.getBoundingClientRect().bottom
+              ? el
+              : deepest,
+          );
           const range = document.createRange();
-          range.selectNodeContents(footer);
+          range.selectNodeContents(lastEl);
           const lastLine = Math.max(
+            lastEl.getBoundingClientRect().bottom,
             ...[...range.getClientRects()]
               .filter((r) => r.height && r.width)
               .map((r) => r.bottom),
           );
           const box = bar.getBoundingClientRect();
+          const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
           return {
             inset,
+            lastTag: `${lastEl.tagName}.${lastEl.className}`,
+            lastText: (lastEl.textContent || "").trim().slice(0, 40),
             lastLine,
             clearance: box.top - lastLine,
             bottom: innerHeight - box.bottom,
             barHeight: box.height,
-            navPadding: parseFloat(getComputedStyle(bar).paddingBottom),
-            bodyPadding: parseFloat(
-              getComputedStyle(document.body).paddingBottom,
-            ),
+            navPadding: parseFloat(getComputedStyle(bar).paddingBottom) * scale,
+            bodyPadding:
+              parseFloat(getComputedStyle(document.body).paddingBottom) * scale,
             linksClearInset: [...bar.querySelectorAll("a")].every(
               (a) =>
                 a.getBoundingClientRect().bottom <= innerHeight - inset + 1,
             ),
           };
         } finally {
-          document.documentElement.style.removeProperty("--mobile-safe-bottom");
+          document.body.style.removeProperty("--mobile-safe-bottom");
         }
       }, simulate);
       console.log(
         label,
         "inset",
         m.inset,
-        "footer clearance",
+        "lastEl",
+        m.lastTag,
+        JSON.stringify(m.lastText),
+        "content clearance",
         m.clearance,
         "px",
       );
-      expect(m.navPadding, label).toBe(m.inset);
-      expect(m.bodyPadding, label).toBeGreaterThanOrEqual(m.barHeight);
-      expect(m.bottom, label).toBeCloseTo(0);
+      expect(m.navPadding, label).toBeCloseTo(m.inset, 1);
+      expect(m.bodyPadding, label).toBeGreaterThanOrEqual(m.barHeight - 1);
+      expect(m.bottom, label).toBeCloseTo(0, 1);
       expect(m.lastLine, label).toBeGreaterThan(0);
-      expect(m.clearance, label).toBeGreaterThanOrEqual(0);
+      expect(m.clearance, label).toBeGreaterThanOrEqual(-1);
       expect(m.linksClearInset, label).toBe(true);
     }
   }

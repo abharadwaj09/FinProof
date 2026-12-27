@@ -11,6 +11,22 @@ for (const width of [1280, 375]) {
   test(`Benchmark results agree with files at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 960 });
     await page.goto("/benchmark");
+    await expect(
+      page.getByRole("heading", {
+        name: /Multi-filing generalization & safety/i,
+      }),
+    ).toBeVisible();
+    const benchNav = page.getByRole("navigation", { name: "Benchmark views" });
+    const systemsTab = benchNav.getByRole("button", {
+      name: /System comparison|Systems/,
+    });
+    const categoryTab = benchNav.getByRole("button", {
+      name: /By category|Category/,
+    });
+    const detailsTab = benchNav.getByRole("button", {
+      name: /Run details|Misses/,
+    });
+    await systemsTab.click();
     const archive = JSON.parse(
       readFileSync("../evaluation/p7b/v2-D.json", "utf8"),
     );
@@ -42,9 +58,11 @@ for (const width of [1280, 375]) {
       const hits = numeric.filter((r) => r.correct).length;
       const accuracy = `${hits} of ${numeric.length} (${((100 * hits) / numeric.length).toFixed(1)}%)`;
       const saved = snapshot.find((r) => r.system === system)!;
+      await systemsTab.click();
       await expect(page.getByTestId(system + "-Numerical accuracy")).toHaveText(
         mock ? saved.metrics["Numerical accuracy"] : accuracy,
       );
+      await detailsTab.click();
       const engineLabel: Record<string, string> = {
         "A-extractive": "Plain extractive",
         "B-extractive": "Table extractive",
@@ -66,10 +84,15 @@ for (const width of [1280, 375]) {
         mock ? saved.misses.length : rows.filter((r) => !r.correct).length,
       );
       if (!mock) {
+        await categoryTab.click();
         for (const category of new Set(rows.map((r) => r.category))) {
           const subset = rows.filter((r) => r.category === category);
-          await expect(page.getByTestId(system + "-" + category)).toContainText(
-            `${subset.filter((r) => r.correct).length} of ${subset.length} (`,
+          const hits = subset.filter((r) => r.correct).length;
+          const cell = page.getByTestId(system + "-" + category);
+          await expect(cell).toHaveText(`${hits}/${subset.length}`);
+          await expect(cell).toHaveAttribute(
+            "title",
+            new RegExp(`${hits} of ${subset.length} \\(`),
           );
         }
       }
@@ -94,6 +117,10 @@ test("Empty and failed results never display scores", async ({ page }) => {
   );
   await page.goto("/benchmark");
   await page.getByLabel("Question set").selectOption("original");
+  await page
+    .getByRole("navigation", { name: "Benchmark views" })
+    .getByRole("button", { name: /System comparison|Systems/ })
+    .click();
   await expect(page.getByText("Not yet run")).toBeVisible();
   await page.route("**/benchmark/run", (route) =>
     route.fulfill({ status: 429, json: { message: "Wait one minute." } }),

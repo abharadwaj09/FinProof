@@ -67,7 +67,7 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
   await ask(page, "What was operating margin in FY2026?");
   const last = page.locator(".analyst > div[aria-live] .reply");
   await expect(last.locator(".answer")).toHaveText(
-    "Operating margin for FY2026 was 33.01%.",
+    "33.01%.Operating margin for FY2026.",
   );
   const python = last.getByText("Show Python calculation");
   await python.click();
@@ -101,7 +101,7 @@ test("ask and verify the rendered statement cells", async ({ page }) => {
   await aligned(page, "158,063");
   await page.keyboard.press("Escape");
   await ask(page, "What was revenue?");
-  await page.getByRole("button", { name: "FY2025", exact: true }).click();
+  await page.getByRole("button", { name: /FY2025/ }).click();
   await expect(page.locator(".answer").first()).toContainText("416,161");
 });
 test("mobile evidence opens and returns to conversation", async ({ page }) => {
@@ -118,6 +118,7 @@ test("mobile evidence opens and returns to conversation", async ({ page }) => {
   );
   await capture(page, "analyst");
   await page.locator(".chip").click();
+  await page.getByRole("button", { name: "Expand" }).click();
   await aligned(page, "404,548");
   await capture(page, "assets");
   await page.getByLabel("Close evidence").click();
@@ -150,8 +151,11 @@ test("upload, reject duplicates and delete from the Library", async ({
   });
   await input.setInputFiles("../datasets/reports/apple-10k.pdf");
   await expect(page.getByText(/already in your library/)).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete apple-10k.pdf" }).click();
+  await page
+    .getByRole("dialog", { name: "Remove this report?" })
+    .getByRole("button", { name: "Remove" })
+    .click();
   await expect(page.getByText(/No reports yet/)).toBeVisible();
 });
 
@@ -161,6 +165,7 @@ test.describe("high-density display", () => {
     page,
   }) => {
     await open(page);
+    await page.locator(".suggestions summary").click();
     await page
       .getByText("What were total assets in FY2026?", { exact: true })
       .click();

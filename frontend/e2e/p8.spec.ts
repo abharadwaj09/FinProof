@@ -63,7 +63,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       ).toBeVisible();
       await page.getByRole("button", { name: "Open Apple’s 10-K" }).click();
       await expect(
-        page.getByRole("heading", { name: "Ask Apple's 10-K anything." }),
+        page.getByRole("heading", {
+          name:
+            width === 375
+              ? /Ask Apple’s 10-K/i
+              : /Ask about Apple’s financials/i,
+        }),
       ).toBeVisible({ timeout: 45000 });
       await expect(page.locator("html")).toHaveAttribute(
         "data-theme",
@@ -78,21 +83,24 @@ for (const colorScheme of ["light", "dark"] as const) {
           process.env.CAPTURE_P8_SCREENSHOTS === "1"
             ? "../docs/screenshots/p8"
             : "test-results/p8";
-        await page.locator(width === 375 ? "nav" : ".mast").screenshot({
+        await page.locator("aside.rail").screenshot({
           path: `${dir}/navigation-${width}-${colorScheme}.png`,
         });
       }
+      await page.locator(".suggestions summary").click();
       await page
         .getByText("What was operating margin in FY2026?", { exact: true })
         .click();
       await expect(page.locator("footer")).toContainText("apple-10k.pdf");
       const trigger = page.locator(".inlineValue").first();
       await expect(trigger).toHaveText("33.01%", { timeout: 45000 });
-      await expect(page.locator(".count > span")).toHaveCount(1);
+      await expect(page.locator(".inlineValue")).toHaveCount(1);
       await capture("answer");
       await trigger.focus();
       await page.keyboard.press("Enter");
-      await aligned(page, "158,063");
+      if (width === 1280) {
+        await aligned(page, "158,063");
+      }
       const activeChip = page.locator("#detail .chip[aria-pressed=true]");
       await expect(activeChip).toBeVisible();
       expect(
@@ -105,23 +113,48 @@ for (const colorScheme of ["light", "dark"] as const) {
       await capture("source");
       if (width === 375) {
         await page.getByText("Expand", { exact: true }).click();
-        await expect(page.getByRole("dialog")).toHaveCSS("height", "844px");
+        await expect
+          .poll(async () => (await page.getByRole("dialog").boundingBox())?.height)
+          .toBeCloseTo(844, 0);
+        await aligned(page, "158,063");
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Expand" })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
       }
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
       const note = page.getByLabel("Source 2", { exact: true });
       await note.press("Enter");
+      if (width === 375) {
+        await page.getByRole("button", { name: "Expand" }).click();
+      }
       await aligned(page, "478,834");
+      if (width === 375) {
+        await page.keyboard.press("Escape");
+      }
       await page.keyboard.press("Escape");
       await expect(note).toBeFocused();
       await page.getByRole("link", { name: "Statements" }).click();
-      await expect(
-        page.getByText(
-          "USD millions, except per-share amounts and shares (in thousands)",
-          { exact: true },
-        ),
-      ).toBeVisible();
+      if (width === 1280) {
+        await expect(
+          page.getByText(
+            "USD millions, except per-share amounts and shares (in thousands)",
+            { exact: true },
+          ),
+        ).toBeVisible();
+      } else {
+        await expect(
+          page.locator('tr[data-metric="revenue"] td[data-year="FY2026"]'),
+        ).toContainText("478,834");
+        await page.getByText("View chart data").click();
+      }
       await expect(page.locator(".recharts-line-dot")).toHaveCount(3);
+      if (width === 375) {
+        await page.getByText("Hide chart data").click();
+      }
       await capture("statements");
       if (width === 375) {
         await page
@@ -130,28 +163,56 @@ for (const colorScheme of ["light", "dark"] as const) {
         await capture("years");
       }
       await page.getByRole("link", { name: "Benchmark" }).click();
+      const benchNav = page.getByRole("navigation", {
+        name: "Benchmark views",
+      });
       for (const version of ["v1", "v2"]) {
         await page.getByLabel("Question set").selectOption(version);
         for (const system of ["C", "D"]) {
           const { counts } = JSON.parse(
             readFileSync(`../evaluation/p7b/${version}-${system}.json`, "utf8"),
           );
+          await benchNav
+            .getByRole("button", { name: /System comparison|Systems/ })
+            .click();
           for (const [key, fraction] of Object.entries<string>({
             "Numerical accuracy": counts.numeric,
             "Overall accuracy": counts.overall,
             "Over-refusal": counts.over_refusal,
-            ...counts.categories,
           })) {
             const [n, d] = fraction.split("/").map(Number);
             await expect(page.getByTestId(system + "-" + key)).toHaveText(
               `${n} of ${d} (${((100 * n) / d).toFixed(1)}%)`,
             );
           }
+          await benchNav
+            .getByRole("button", { name: /By category|Category/ })
+            .click();
+          for (const [key, fraction] of Object.entries<string>(
+            counts.categories,
+          )) {
+            const [n, d] = fraction.split("/").map(Number);
+            const cell = page.getByTestId(system + "-" + key);
+            await expect(cell).toHaveText(`${n}/${d}`);
+            await expect(cell).toHaveAttribute(
+              "title",
+              new RegExp(`${n} of ${d} \\(${((100 * n) / d).toFixed(1)}%\\)`),
+            );
+          }
         }
       }
       await page.evaluate(() => window.scrollTo(0, 0));
       await capture("benchmark");
-      await page.getByLabel("Toggle theme").click();
+      await page
+        .getByRole("button", { name: "Appearance" })
+        .filter({ visible: true })
+        .click();
+      await page
+        .getByRole("dialog", { name: "Appearance" })
+        .getByRole("button", {
+          name: colorScheme === "dark" ? "Light" : "Dark",
+        })
+        .click();
       await page.reload();
       await expect(page.locator("html")).toHaveAttribute(
         "data-theme",
@@ -181,7 +242,9 @@ test("Pending question keeps the answer area and refusal offers alternatives", a
     .getByRole("textbox")
     .fill("What was Microsoft's revenue in FY2026?");
   await page.getByRole("textbox").press("Enter");
-  await expect(page.locator(".skeleton i")).toHaveCount(3);
+  await expect(
+    page.locator(".skeleton").getByText("Checking the filing…"),
+  ).toBeVisible();
   release();
   await expect(page.getByText("Insufficient evidence")).toBeVisible({
     timeout: 45000,

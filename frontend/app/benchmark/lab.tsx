@@ -420,7 +420,14 @@ export default function Benchmark({
           </p>
         </div>
         {version === "original" && !mock && (
-          <Button disabled={busy} onClick={() => load(true)}>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              if (panel === "Evaluation results")
+                setPanel("System comparison");
+              void load(true);
+            }}
+          >
             <Play size={16} />
             Run benchmark
           </Button>
