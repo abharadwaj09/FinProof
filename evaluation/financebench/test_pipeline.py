@@ -397,9 +397,7 @@ def test_question_scale_reports_capex_magnitude_and_sign_separately():
 def test_question_scale_is_not_applied_twice_when_gold_has_scale_suffix():
     gold = parse_gold_numeric("$10.00 million")
     assert gold is not None
-    adjusted = apply_question_currency_scale(
-        gold, "Revenue in USD millions?"
-    )
+    adjusted = apply_question_currency_scale(gold, "Revenue in USD millions?")
 
     assert adjusted.value == Decimal(10000000)
     assert adjusted.scale_label == "million"
