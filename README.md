@@ -16,6 +16,10 @@ Earlier single-filing [Apple benchmark](docs/benchmark.md): 22 of 24 numerical o
 
 See [Research and operational limits](docs/research.md) for the disclosure
 viewer, comparison rules, FinQA retrieval audit and local OCR conversion.
+The [PS-05 gap-closure roadmap](docs/ps05-gap-closure-roadmap.md) distinguishes
+implemented capabilities from partial and blocked areas and defines the
+evaluation-led improvement sequence. The external FinanceBench evaluation
+is being prepared; no results are claimed yet.
 [Optional services](docs/deployment.md#optional-services) cover accounts,
 saved answers, recoverable processing, shared limits and health checks.
 
