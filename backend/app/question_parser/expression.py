@@ -33,6 +33,9 @@ MAX_EXPR_DEPTH = 6
 MAX_EXPR_NODES = 15
 MAX_EXPR_OPERANDS = 8
 MAX_EXPR_CONSTANTS = 8
+# Preserve the existing maximum combined fact/constant leaf count while allowing
+# the same evidence reference to occur in more than one calculation step.
+MAX_EXPR_LEAVES = MAX_EXPR_OPERANDS + MAX_EXPR_CONSTANTS
 
 COMPONENT_PARENTS: dict[str, frozenset[str]] = {
     "revenue": frozenset({"product_revenue", "service_revenue"}),
@@ -121,11 +124,18 @@ class ExprNode(BaseModel):
 
     @model_validator(mode="after")
     def validate_bounds(self) -> ExprNode:
-        stats = {"nodes": 0, "operands": 0, "constants": 0}
+        stats = {"nodes": 0, "leaves": 0, "constants": 0}
+        references: set[tuple[str, str, StatementName | None]] = set()
 
         def walk(node: ExprNode | LeafRef | ConstNode, depth: int) -> None:
             if depth > MAX_EXPR_DEPTH:
                 raise ValueError(f"Expression exceeds max depth {MAX_EXPR_DEPTH}.")
+            if isinstance(node, (LeafRef, ConstNode)):
+                stats["leaves"] += 1
+                if stats["leaves"] > MAX_EXPR_LEAVES:
+                    raise ValueError(
+                        f"Expression exceeds max leaves {MAX_EXPR_LEAVES}."
+                    )
             if isinstance(node, ConstNode):
                 stats["constants"] += 1
                 if stats["constants"] > MAX_EXPR_CONSTANTS:
@@ -134,8 +144,9 @@ class ExprNode(BaseModel):
                     )
                 return
             if isinstance(node, LeafRef):
-                stats["operands"] += 1
-                if stats["operands"] > MAX_EXPR_OPERANDS:
+                # Match resolution's binding key; role labels do not create evidence.
+                references.add((node.metric, node.period, node.statement))
+                if len(references) > MAX_EXPR_OPERANDS:
                     raise ValueError(
                         f"Expression exceeds max operands {MAX_EXPR_OPERANDS}."
                     )

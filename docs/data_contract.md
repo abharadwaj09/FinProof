@@ -5,16 +5,29 @@
 ```ebnf
 program = call ;
 call = operation, "(", expression, ",", expression, { ",", expression }, ")" ;
-expression = fact_id | call ;
+expression = fact_id | call | constant ;
+constant = "const", "(", value, ",", unit, ")" ;
 ```
 
 Whitespace between tokens is optional. An ID consists of ASCII letters,
 digits, underscores or hyphens, includes an alphanumeric character and
 cannot consist solely of digits. IDs refer to persisted facts in one ready
-document. No literals or arbitrary functions are available. Programs have
+document. Only the closed typed constant pairs `const(1,scalar)`,
+`const(360,days)` and `const(365,days)` are supported. A bare numeric
+literal or arbitrary function is not allowed. Programs have
 at most 4096 characters, 512 non-whitespace tokens and
 `CALCULATION_MAX_DEPTH` nested calls (default 12, configurable from 1 to
 64, including the outer call). Operations are case sensitive.
+
+The structured question planner has additional, stricter limits: six levels
+(including leaves), 15 operation nodes, at most eight distinct evidence
+references, at most eight constant occurrences, and at most 16 total leaf
+occurrences. A reference is identified by metric, fiscal period and requested
+statement, matching the resolver's binding key. A role label does not create a
+separate reference. Repeated evidence references still consume the total leaf
+budget, and argument arity remains bounded. These limits do not establish
+financial compatibility; source verification, dimensions, scope, periods and
+independent recomputation must still pass.
 
 ## Arithmetic
 
