@@ -129,8 +129,14 @@ _NARRATIVE_TOPIC_GUARDS = (
         re.compile(r"\bgross\s+(?:profit|margin)\b", re.IGNORECASE),
     ),
     (
-        re.compile(r"\b(?:litigation|lawsuits?|legal\s+proceedings?)\b", re.IGNORECASE),
-        re.compile(r"\b(?:litigation|lawsuits?|legal\s+proceedings?)\b", re.IGNORECASE),
+        re.compile(
+            r"\b(?:litigation|lawsuits?|legal\s+proceedings?|item\s*3|rule\s+10b-5|regulatory\s+inquiries?|civil\s+claims?)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:litigation|lawsuits?|legal\s+proceedings?|item\s*3|rule\s+10b-5|regulatory\s+inquiries?|civil\s+claims?)\b",
+            re.IGNORECASE,
+        ),
     ),
     (
         re.compile(r"\b(?:income\s+tax|tax\s+expense|tax\s+benefit)\b", re.IGNORECASE),
@@ -468,11 +474,18 @@ def _is_relevant_narrative(
         if pair_matches and not any(target_yr in pair for pair in pair_matches):
             return False
 
+    qualifiers = item.qualifiers or {}
+    section_id = str(qualifiers.get("section_id") or "")
+    legal_qualifiers = " ".join(
+        str(value) for value in qualifiers.get("legal_qualifiers", [])
+    )
     topic_context = " ".join(
         part
         for part in (
             item.note_title or "",
             item.subsection_title or "",
+            section_id,
+            legal_qualifiers,
             quote,
         )
         if part
