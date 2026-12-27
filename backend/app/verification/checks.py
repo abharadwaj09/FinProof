@@ -16,6 +16,7 @@ from app.models import Fact
 from app.pipeline import _pdf_lock
 
 from .recompute import recompute_steps
+from .temporal import annual_stock_flow, combined_day_anchor
 
 
 @dataclass(frozen=True)
@@ -699,6 +700,7 @@ def valid_scope(
     compatible_children=False,
     *,
     allow_restated: bool = False,
+    aligned_stock_flow: bool = False,
 ):
     multi_doc = len({f.document_id for f in rows}) > 1
     if allow_restated:
@@ -730,6 +732,9 @@ def valid_scope(
         return False
     if any(not f.scope or not f.statement for f in rows):
         return False
+    # Temporal alignment does not waive issuer, scope, basis or restatement checks.
+    if aligned_stock_flow and not multi_doc:
+        return all(f.fact_type == "monetary" for f in rows)
     if (
         any(
             (getattr(f, "extraction_method", "") or "").startswith(
@@ -1093,6 +1098,10 @@ def verify(
             scopes = False
             return None
         has_calls = any(isinstance(child, Call) for child in node.args)
+        stock_flow = annual_stock_flow(node, facts)
+        day_combination = node.op in {"add", "subtract", "average"} and all(
+            d == ("days", None) for d in child_dims
+        )
         compat = False
         if has_calls:
             child_skels = [_skeleton(child, facts) for child in node.args]
@@ -1104,11 +1113,14 @@ def verify(
             # is valid across distinct metrics/statements when all children produce days.
             if (
                 not compat
-                and node.op in {"add", "subtract"}
+                and day_combination
                 and all(isinstance(child, Call) for child in node.args)
-                and all(d == ("days", None) for d in child_dims)
             ):
                 compat = True
+        if stock_flow.applicable:
+            periods &= stock_flow.anchor is not None
+        if day_combination:
+            periods &= combined_day_anchor(node, facts) is not None
         if len({getattr(f, "document_id", "") for f in inputs}) > 1:
             periods &= _valid_cross_doc_period(
                 node.op, inputs, child_calls=has_calls, compatible_children=compat
@@ -1141,15 +1153,21 @@ def verify(
                 )
             )
             if not is_single_call_with_const:
-                periods &= valid_period(
-                    node.op, inputs, child_calls=has_calls, compatible_children=compat
-                )
+                # These shapes have a dedicated, stricter period proof above.
+                if not stock_flow.applicable and not day_combination:
+                    periods &= valid_period(
+                        node.op,
+                        inputs,
+                        child_calls=has_calls,
+                        compatible_children=compat,
+                    )
                 scopes &= valid_scope(
                     node.op,
                     inputs,
                     child_calls=has_calls,
                     compatible_children=compat,
                     allow_restated=allow_restated,
+                    aligned_stock_flow=stock_flow.anchor is not None,
                 )
         return dimension(node.op, child_dims)
 
