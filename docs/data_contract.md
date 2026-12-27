@@ -20,6 +20,16 @@ at most 4096 characters, 512 non-whitespace tokens and
 `CALCULATION_MAX_DEPTH` nested calls (default 12, configurable from 1 to
 64, including the outer call). Operations are case sensitive.
 
+The structured question planner has additional, stricter limits: six levels
+(including leaves), 15 operation nodes, at most eight distinct evidence
+references, at most eight constant occurrences, and at most 16 total leaf
+occurrences. A reference is identified by metric, fiscal period and requested
+statement, matching the resolver's binding key. A role label does not create a
+separate reference. Repeated evidence references still consume the total leaf
+budget, and argument arity remains bounded. These limits do not establish
+financial compatibility; source verification, dimensions, scope, periods and
+independent recomputation must still pass.
+
 ## Arithmetic
 
 Each leaf becomes its Decimal value times its positive integer scale.
@@ -94,7 +104,7 @@ dimensions, time, scope and arithmetic. The ordered checks are
 8. Flag margins outside 0–100% or growth above 1000%, including nested
    operations.
 
-A failure in checks 1–6 withholds the number and yields
+A failure in checks 1–7 withholds the number and yields
 `insufficient_evidence`. A plausibility warning alone yields
 `verified_with_caveats`. Otherwise status is `verified`. These checks
 establish consistency with the cited cells. They cannot certify the
