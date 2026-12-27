@@ -17,6 +17,7 @@ from app.models import Fact
 from app.question_parser.expression import (
     MAX_EXPR_CONSTANTS,
     MAX_EXPR_DEPTH,
+    MAX_EXPR_LEAVES,
     MAX_EXPR_OPERANDS,
     ConstNode,
     ExprNode,
@@ -239,15 +240,34 @@ def test_expr_node_bounds_and_iter_leaves_exclude_constants():
     with pytest.raises(ValidationError, match="max depth"):
         ExprNode(op="add", args=[deep, leaf_b])
 
-    # Fact operand limit still enforced strictly
+    # Distinct references count against the evidence budget.
+    refs = [
+        LeafRef(metric="inventory", period=f"FY{year}")
+        for year in range(2010, 2010 + MAX_EXPR_OPERANDS + 1)
+    ]
     with pytest.raises(ValidationError, match="max operands"):
         ExprNode(
             op="average",
             args=[
-                ExprNode(op="average", args=[leaf_a] * 5),
-                ExprNode(op="average", args=[leaf_b] * (MAX_EXPR_OPERANDS - 3)),
+                ExprNode(op="average", args=refs[:5]),
+                ExprNode(op="average", args=refs[5:]),
             ],
         )
+
+    # Reusing a reference in multiple steps does not require another source cell.
+    repeated = ExprNode(
+        op="average",
+        args=[
+            ExprNode(op="average", args=[leaf_a] * MAX_EXPR_OPERANDS),
+            ExprNode(op="average", args=[leaf_b] * MAX_EXPR_OPERANDS),
+        ],
+    )
+    assert len(iter_leaves(repeated)) == MAX_EXPR_LEAVES
+    # All occurrences still consume the structural budget, including constants.
+    with pytest.raises(ValidationError, match="max leaves"):
+        ExprNode(op="add", args=[repeated, leaf_a])
+    with pytest.raises(ValidationError, match="max leaves"):
+        ExprNode(op="add", args=[repeated, ConstNode(value="1", unit="scalar")])
 
 
 def test_match_ast_verifies_const_node_strictly():
@@ -549,3 +569,50 @@ def test_calculate_endpoint_constants_no_citations_or_operands(client, monkeypat
     )
     assert r_bad.status_code == 422
     assert r_bad.json()["code"] == "invalid_constant"
+
+
+def test_expression_budget_supports_reused_sources_in_nested_formulas():
+    def stock(metric, year):
+        return LeafRef(metric=metric, period=f"FY{year}", statement="balance")
+
+    def flow(metric):
+        return LeafRef(metric=metric, period="FY2026", statement="income")
+
+    def avg(first, last):
+        return ExprNode(op="average", args=[first, last])
+
+    def days(numerator, denominator):
+        return ExprNode(
+            op="multiply",
+            args=[
+                ConstNode(value="365", unit="days"),
+                ExprNode(op="ratio", args=[numerator, denominator]),
+            ],
+        )
+
+    opening_inventory = stock("inventory", 2025)
+    closing_inventory = stock("inventory", 2026)
+    cost = flow("cost_of_revenue")
+    purchases = ExprNode(
+        op="add",
+        args=[
+            cost.model_copy(update={"role": "purchases_base"}),
+            ExprNode(
+                op="subtract",
+                args=[closing_inventory, opening_inventory],
+            ),
+        ],
+    )
+    dio = days(avg(opening_inventory, closing_inventory), cost)
+    dso = days(
+        avg(stock("receivables", 2025), stock("receivables", 2026)), flow("revenue")
+    )
+    dpo = days(avg(stock("payables", 2025), stock("payables", 2026)), purchases)
+    tree = ExprNode(
+        op="subtract",
+        args=[ExprNode(op="add", args=[dio, dso]), dpo],
+    )
+    refs = iter_leaves(tree)
+    assert len(refs) == 11
+    assert len({(ref.metric, ref.period, ref.statement) for ref in refs}) == 8
+    # This tests planning capacity only, not temporal or arithmetic verification.
