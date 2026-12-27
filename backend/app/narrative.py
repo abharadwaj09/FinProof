@@ -500,7 +500,10 @@ def _pick_grounded_excerpt(
         if relevant:
             quote = max(
                 relevant,
-                key=lambda span: (_policy_evidence_score(focus_query, span), -len(span)),
+                key=lambda span: (
+                    _policy_evidence_score(focus_query, span),
+                    -len(span),
+                ),
             )
             return quote, "disclosure_summary"
     best_i = ranked[0]
