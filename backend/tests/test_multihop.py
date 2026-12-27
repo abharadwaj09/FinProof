@@ -423,6 +423,14 @@ def test_tampering_intermediate_step_operand_and_scope(tmp_path):
     assert status(currency_checks) == "insufficient_evidence"
     assert any(c.name == "units" and not c.passed for c in currency_checks)
 
+    # A Python replay failure is blocking even when plausibility is only a warning.
+    replay_failure = [
+        *valid_checks[:-1],
+        type(valid_checks[-1])("plausibility", False, "Warning only."),
+        type(valid_checks[-1])("python_replay", False, "Engine mismatch."),
+    ]
+    assert status(replay_failure) == "insufficient_evidence"
+
     # Tampered scope (standalone mixed into consolidated) -> scope failure
     bad_sga = _synth_fact(
         "F_SGA",
