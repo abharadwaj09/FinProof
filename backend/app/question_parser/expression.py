@@ -133,7 +133,9 @@ class ExprNode(BaseModel):
             if isinstance(node, (LeafRef, ConstNode)):
                 stats["leaves"] += 1
                 if stats["leaves"] > MAX_EXPR_LEAVES:
-                    raise ValueError(f"Expression exceeds max leaves {MAX_EXPR_LEAVES}.")
+                    raise ValueError(
+                        f"Expression exceeds max leaves {MAX_EXPR_LEAVES}."
+                    )
             if isinstance(node, ConstNode):
                 stats["constants"] += 1
                 if stats["constants"] > MAX_EXPR_CONSTANTS:
