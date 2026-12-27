@@ -394,8 +394,8 @@ def scope_problem(question, company, entity=None, peer_companies=None):
     # Accept only the explicitly stated, curated Block/Square rename pair.
     # A bare historical name remains a scope mismatch (see regression test).
     alias_match = re.search(
-        r"\\b(?P<subject>block|square)(?:['’]s)?\\s*"
-        r"\\(\\s*formerly\\s+known\\s+as\\s+(?P<alias>block|square)\\s*\\)",
+        r"\b(?P<subject>block|square)(?:['’]s)?\s*"
+        r"\(\s*formerly\s+known\s+as\s+(?P<alias>block|square)\s*\)",
         question,
         re.IGNORECASE,
     )
