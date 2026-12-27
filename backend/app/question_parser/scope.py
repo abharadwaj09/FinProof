@@ -161,6 +161,7 @@ _LANGUAGE = frozenset(
         "response",
         "respond",
         "want",
+        "who",
         "here",
         "income",
         "p",
