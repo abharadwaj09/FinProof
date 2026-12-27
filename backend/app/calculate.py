@@ -106,7 +106,9 @@ class Answer(BaseModel):
     steps: list[Step] = Field(default_factory=list)
     python_code: str | None = None
     python_output: str | None = None
-    python_replay_status: Literal["matched", "mismatch", "execution_error"] | None = None
+    python_replay_status: Literal["matched", "mismatch", "execution_error"] | None = (
+        None
+    )
     narrative_status: NarrativeStatus | None = "not_requested"
     narrative_answer: str | None = None
     narrative_claims: list[NarrativeClaim] = Field(default_factory=list)
@@ -300,7 +302,14 @@ def execute(
         try:
             python_code = generate_calculation_python(tree, facts, outcome.unit)
             replay = execute_python(python_code)
-        except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError, RecursionError):
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            ArithmeticError,
+            RecursionError,
+        ):
             replay = None
         if replay is None:
             python_replay_status = "execution_error"
@@ -319,7 +328,9 @@ def execute(
             python_output = replay.output
             if replay.error is not None or replay.value is None:
                 python_replay_status = "execution_error"
-                detail = replay.error or "The Python runtime returned no numeric result."
+                detail = (
+                    replay.error or "The Python runtime returned no numeric result."
+                )
                 checks.append(Check("python_replay", False, detail))
                 error = Problem(code="python_replay_failed", message=detail)
             elif replay.value != outcome.value:

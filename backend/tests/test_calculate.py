@@ -72,7 +72,9 @@ def test_calculate_apple(client, monkeypatch):
         )
         assert data["python_replay_status"] == "matched"
         assert data["python_code"].startswith("from decimal import ")
-        assert Decimal(data["python_output"].strip()) == Decimal(data["result"]["value"])
+        assert Decimal(data["python_output"].strip()) == Decimal(
+            data["result"]["value"]
+        )
         assert data["checks"][-1]["name"] == "python_replay"
         assert data["checks"][-1]["passed"]
         assert len(data["operands"]) == len(data["citations"]) == 2

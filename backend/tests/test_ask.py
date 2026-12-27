@@ -76,7 +76,9 @@ def test_apple_end_to_end(client, monkeypatch):
         assert len(data["checks"]) == (8 if data["formula"] else 6)
         assert data["python_replay_status"] == "matched"
         assert data["python_code"].startswith("from decimal import ")
-        assert Decimal(data["python_output"].strip()) == Decimal(data["result"]["value"])
+        assert Decimal(data["python_output"].strip()) == Decimal(
+            data["result"]["value"]
+        )
         assert data["checks"][-1]["name"] == "python_replay"
         assert data["checks"][-1]["passed"]
         assert trace(data)["fallback"] == "no_api_key"

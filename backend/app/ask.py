@@ -348,7 +348,14 @@ def lookup(fact):
         try:
             python_code = generate_lookup_python(fact, value.unit)
             replay = execute_python(python_code)
-        except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError, RecursionError):
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            ArithmeticError,
+            RecursionError,
+        ):
             replay = None
         if replay is None:
             verified = False

@@ -138,9 +138,7 @@ def generate_calculation_python(
     variable_by_fact = {
         fact_id: _VARIABLES[index] for index, fact_id in enumerate(references)
     }
-    fact_lines = [
-        (variable_by_fact[fact_id], facts[fact_id]) for fact_id in references
-    ]
+    fact_lines = [(variable_by_fact[fact_id], facts[fact_id]) for fact_id in references]
     lines = _base_lines(fact_lines)
     cagr_count = 0
     step_count = 0
@@ -153,7 +151,9 @@ def generate_calculation_python(
             try:
                 return variable_by_fact[node]
             except KeyError as exc:
-                raise ValueError("A calculation leaf is not bound to a source fact.") from exc
+                raise ValueError(
+                    "A calculation leaf is not bound to a source fact."
+                ) from exc
         arguments = [emit(child, False) for child in node.args]
         if node.op == "add":
             expression = f"{arguments[0]} + {arguments[1]}"
@@ -250,7 +250,9 @@ def _validate_expression(node: ast.AST, available: set[str]) -> None:
                 and isinstance(exponent.right, ast.Name)
                 and re.fullmatch(r"years_[0-9]+", exponent.right.id)
             ):
-                raise ValueError("Exponentiation is restricted to the generated CAGR form.")
+                raise ValueError(
+                    "Exponentiation is restricted to the generated CAGR form."
+                )
         _validate_expression(node.left, available)
         _validate_expression(node.right, available)
         return
@@ -332,7 +334,9 @@ def _validate_python(code: str) -> None:
         ]
         != [("prec", 34), ("rounding", "ROUND_HALF_EVEN")]
     ):
-        raise ValueError("Python replay must use 34-digit half-even Decimal arithmetic.")
+        raise ValueError(
+            "Python replay must use 34-digit half-even Decimal arithmetic."
+        )
 
     statements = block.body
     if len(statements) < 2:
