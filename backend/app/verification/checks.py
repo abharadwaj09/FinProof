@@ -16,7 +16,12 @@ from app.models import Fact
 from app.pipeline import _pdf_lock
 
 from .recompute import recompute_steps
-from .temporal import annual_purchases, annual_stock_flow, combined_day_anchor
+from .temporal import (
+    annual_operating_cash_flow_ratio,
+    annual_purchases,
+    annual_stock_flow,
+    combined_day_anchor,
+)
 
 
 @dataclass(frozen=True)
@@ -1100,6 +1105,7 @@ def verify(
         has_calls = any(isinstance(child, Call) for child in node.args)
         stock_flow = annual_stock_flow(node, facts)
         purchases = annual_purchases(node, facts)
+        closing_ratio = annual_operating_cash_flow_ratio(node, facts)
         day_combination = node.op in {"add", "subtract", "average"} and all(
             d == ("days", None) for d in child_dims
         )
@@ -1120,6 +1126,8 @@ def verify(
                 compat = True
         if stock_flow.applicable:
             periods &= stock_flow.anchor is not None
+        if closing_ratio.applicable:
+            periods &= closing_ratio.anchor is not None
         if purchases.applicable:
             periods &= purchases.anchor is not None
         if day_combination:
@@ -1158,7 +1166,10 @@ def verify(
             if not is_single_call_with_const:
                 # These shapes have a dedicated, stricter period proof above.
                 if not (
-                    stock_flow.applicable or purchases.applicable or day_combination
+                    stock_flow.applicable
+                    or closing_ratio.applicable
+                    or purchases.applicable
+                    or day_combination
                 ):
                     periods &= valid_period(
                         node.op,
@@ -1173,7 +1184,9 @@ def verify(
                     compatible_children=compat,
                     allow_restated=allow_restated,
                     aligned_stock_flow=(
-                        stock_flow.anchor is not None or purchases.anchor is not None
+                        stock_flow.anchor is not None
+                        or closing_ratio.anchor is not None
+                        or purchases.anchor is not None
                     ),
                 )
         return dimension(node.op, child_dims)

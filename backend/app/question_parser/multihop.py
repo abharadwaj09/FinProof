@@ -97,6 +97,110 @@ WORKING_CAPITAL_DAY_CONCEPTS = {
     "cash_conversion_cycle": re.compile(r"\b(?:cash conversion cycle|ccc)\b"),
 }
 WORKING_CAPITAL_DAY_FAMILIES = frozenset(WORKING_CAPITAL_DAY_CONCEPTS)
+OPERATING_CASH_FLOW_RATIO = "operating_cash_flow_ratio"
+DETERMINISTIC_FORMULA_FAMILIES = WORKING_CAPITAL_DAY_FAMILIES | {
+    OPERATING_CASH_FLOW_RATIO
+}
+_OCF_RATIO_NAME = re.compile(r"\boperating cash flow ratio\b")
+_OCF_NUMERATOR = (
+    r"(?:operating cash flows?|cash flows? from operations|cash from operations|"
+    r"net cash (?:provided by|from) operating activities)"
+)
+_OCF_RATIO_DEFINITION = re.compile(
+    rf"\b{_OCF_NUMERATOR} (?:divided by|over) (?:total )?current liabilities\b"
+)
+_OCF_RATIO_SLASH = re.compile(
+    rf"\b({_OCF_NUMERATOR})\s*/\s*((?:total )?current liabilities)\b",
+    re.IGNORECASE,
+)
+
+
+def normalize_ratio_slash(question: str) -> str:
+    """Preserve explicit division through the punctuation-stripping normalizer."""
+    if not re.search(r"\boperating\s+cash\s+flow\s+ratio\b", question, re.IGNORECASE):
+        return question
+    return _OCF_RATIO_SLASH.sub(r"\1 divided by \2", question)
+
+
+def strip_operating_cash_flow_ratio_phrases(text: str) -> str:
+    if not _OCF_RATIO_NAME.search(text):
+        return text
+    if _OCF_RATIO_DEFINITION.search(text):
+        text = re.sub(r"\bplease utilize information\b", "please use information", text)
+    return _OCF_RATIO_DEFINITION.sub(" ", _OCF_RATIO_NAME.sub(" ", text))
+
+
+def _plan_operating_cash_flow_ratio(
+    question: str,
+    text: str,
+    metrics: list[str],
+    periods: list[str],
+    catalog_metrics: set[str],
+    catalog_periods: tuple[str, ...],
+) -> MultiHopPlan | None:
+    if not _OCF_RATIO_NAME.search(text):
+        return None
+    expected = ["operating_cash_flow", "current_liabilities"]
+
+    def clarify(reason: str) -> MultiHopPlan:
+        return MultiHopPlan(
+            OPERATING_CASH_FLOW_RATIO,
+            expected,
+            periods,
+            needs_clarification=True,
+            reason=reason,
+        )
+
+    if (
+        len(_OCF_RATIO_DEFINITION.findall(text)) != 1
+        or metrics
+        or MULTIHOP_CONCEPT.search(text)
+        or any(p.search(text) for p in WORKING_CAPITAL_DAY_CONCEPTS.values())
+        or re.search(r"[+*/÷×=]", normalize_ratio_slash(question))
+        or AVERAGE_WORDS.search(text)
+        or CHANGE_WORDS.search(text)
+        or PERCENT_WORDS.search(text)
+        or "%" in question
+        or re.search(
+            r"\b(?:opening|beginning|quarter\w*|q[1-4]|monthly|"
+            r"trailing|annualized|compared?|excluding|including|"
+            r"plus|minus|times|multiplied|or|adjusted|not|instead|less|"
+            r"subtract|add|half|double|negative|inverse|reciprocal)\b",
+            text,
+        )
+    ):
+        return clarify(
+            "Specify operating cash flow divided by total current liabilities "
+            "at fiscal year end, without other adjustments."
+        )
+    if len(periods) != 1 or periods[0] not in catalog_periods:
+        return clarify(
+            "Choose one reported fiscal year for the operating cash flow ratio."
+        )
+    if not set(expected).issubset(catalog_metrics):
+        return clarify(
+            "The filing must contain operating cash flow and total current liabilities."
+        )
+    period = periods[0]
+    return MultiHopPlan(
+        OPERATING_CASH_FLOW_RATIO,
+        expected,
+        periods,
+        expression=ExprNode(
+            op="ratio",
+            args=[
+                LeafRef(
+                    metric="operating_cash_flow", period=period, statement="cash_flow"
+                ),
+                LeafRef(
+                    metric="current_liabilities", period=period, statement="balance"
+                ),
+            ],
+        ),
+        definition_note="Annual operating cash flow divided by total current liabilities at fiscal year end.",
+    )
+
+
 _DAY_SCOPE_PHRASES = re.compile(
     r"\b(?:estimated purchases|purchases estimate|"
     r"(?:(?:360|365)\s+days?)(?:\s+(?:basis|convention|year))?|"
@@ -459,6 +563,11 @@ def plan_multihop(
     catalog_periods: tuple[str, ...],
 ) -> MultiHopPlan | None:
     catalog_metrics = set(catalog_metrics_tuple)
+    ocf_plan = _plan_operating_cash_flow_ratio(
+        question, text, metrics, periods, catalog_metrics, catalog_periods
+    )
+    if ocf_plan is not None:
+        return ocf_plan
     day_plan = _plan_working_capital_days(
         text, metrics, periods, catalog_metrics, catalog_periods
     )

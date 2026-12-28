@@ -16,7 +16,7 @@ from .expression import (
     iter_leaves,
     unsupported_exclusion_or_inclusion_error,
 )
-from .multihop import WORKING_CAPITAL_DAY_FAMILIES
+from .multihop import DETERMINISTIC_FORMULA_FAMILIES
 from .rules import OPERATIONS, Catalog, Parsed, RuleParser, requested_periods
 
 _LAST_REQUEST_AT = 0.0
@@ -147,9 +147,9 @@ class LLMParser:
 
     def _parse(self, question, catalog):
         rules = RuleParser().parse(question, catalog)
-        if rules.family in WORKING_CAPITAL_DAY_FAMILIES:
+        if rules.family in DETERMINISTIC_FORMULA_FAMILIES:
             # Keep the exact formula and denominator/basis explanation authoritative.
-            self.trace["fallback"] = "deterministic_day_formula"
+            self.trace["fallback"] = "deterministic_formula"
             return rules
         provider, model, enabled = configuration()
         if not enabled:

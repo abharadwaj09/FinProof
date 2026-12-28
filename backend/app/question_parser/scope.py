@@ -5,7 +5,12 @@ import unicodedata
 
 from app.metrics import normalize
 
-from .multihop import MULTIHOP_CONCEPT, strip_working_capital_day_phrases
+from .multihop import (
+    MULTIHOP_CONCEPT,
+    normalize_ratio_slash,
+    strip_operating_cash_flow_ratio_phrases,
+    strip_working_capital_day_phrases,
+)
 from .rules import PHRASE, STATEMENT, YEAR
 
 _SUFFIX = re.compile(
@@ -413,7 +418,7 @@ def scope_problem(question, company, entity=None, peer_companies=None):
         return (
             "The requested company does not match this filing. Select its own report."
         )
-    raw = unicodedata.normalize("NFKD", question)
+    raw = unicodedata.normalize("NFKD", normalize_ratio_slash(question))
     if any(c.isalpha() and not c.isascii() for c in raw):
         return (
             "I cannot establish the requested company or segment in these statements."
@@ -475,7 +480,9 @@ def scope_problem(question, company, entity=None, peer_companies=None):
         r"\1 from \2",
         text,
     )
-    normalized_segment = strip_working_capital_day_phrases(normalized_segment)
+    normalized_segment = strip_operating_cash_flow_ratio_phrases(
+        strip_working_capital_day_phrases(normalized_segment)
+    )
     rest = PHRASE.sub(
         " ",
         MULTIHOP_CONCEPT.sub(

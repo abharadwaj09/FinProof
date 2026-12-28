@@ -253,3 +253,16 @@ def test_annual_ccc_semantic_verifier_rejects_changed_day_basis(annual_evidence)
     ).passed
     checks, _ = _verify(plan.formula, annual_evidence)
     assert status(checks) == "verified", checks
+
+
+def test_operating_cash_flow_ratio_period_check_cannot_be_bypassed(annual_evidence):
+    facts, _ = annual_evidence
+    facts["F3"].metric_normalized = "operating_cash_flow"
+    facts["F3"].statement = "cash_flow"
+    facts["F2"].metric_normalized = "current_liabilities"
+    checks, _ = _verify("ratio(F3,F2)", annual_evidence)
+    assert next(c for c in checks if c.name == "period").passed
+    facts["F3"].period_end_date = None
+    checks, _ = _verify("ratio(F3,F2)", annual_evidence)
+    assert not next(c for c in checks if c.name == "period").passed
+    assert status(checks) == "insufficient_evidence"
