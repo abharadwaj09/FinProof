@@ -135,3 +135,20 @@ def test_unverified_historical_name_is_not_ignored():
         )
         is not None
     )
+
+
+def test_fake_rename_that_matches_metric_is_not_accepted():
+    assert (
+        scope_problem(
+            "What was Apple's (formerly known as Cash) revenue in FY2026?",
+            "Apple Inc.",
+        )
+        is not None
+    )
+    assert (
+        scope_problem(
+            "What was Apple's (formerly known as Company) revenue in FY2026?",
+            "Apple Inc.",
+        )
+        is not None
+    )

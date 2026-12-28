@@ -422,13 +422,19 @@ def scope_problem(question, company, entity=None, peer_companies=None):
         question,
         re.IGNORECASE,
     )
-    if alias_match:
+    rename_mentions = re.findall(r"\bformerly\s+known\s+as\b", question, re.IGNORECASE)
+    if rename_mentions:
+        # Even a fake alias that coincides with a metric or generic grammar
+        # word must not disappear during the later metric/scope substitutions.
+        if len(rename_mentions) != 1 or not alias_match:
+            return "The historical issuer name is not verified for this filing."
         subject = normalize_name(alias_match.group("subject"))
         alias = normalize_name(alias_match.group("alias"))
-        if alias in _HISTORICAL_ISSUER_ALIASES.get(subject, set()) and (
+        if alias not in _HISTORICAL_ISSUER_ALIASES.get(subject, set()) or not (
             subject in names or alias in names
         ):
-            names.update({subject, alias})
+            return "The historical issuer name is not verified for this filing."
+        names.update({subject, alias})
     if entity and not names.intersection(company_names(entity)):
         return (
             "The requested company does not match this filing. Select its own report."
