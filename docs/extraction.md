@@ -92,7 +92,11 @@ pipe-delimited number in the bottom portion of the page. They stay null
 when absent. PDF indexes, rows and columns start at zero.
 
 PyMuPDF page.find_tables() detects ruled grids. When shading omits the
-opening row, we extend the grid to the fiscal header. Text-based table
+opening row, we extend the grid to the fiscal header. A grid may also clip the
+first letters of a row label. Recover a short alphabetic prefix only from a
+complete PDF word crossing the left cell boundary, with the rest of the
+source label matching exactly. The original grid cell remains intact for
+audit; unrelated neighboring text or fuzzy metric guesses are not substituted. Text-based table
 detection provides a fallback for unruled pages. Document.statements
 stores every detected physical cell including labels and blanks, with
 raw text, table ID, row, column and [left, top, right, bottom] in PDF

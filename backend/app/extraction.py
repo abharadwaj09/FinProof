@@ -348,6 +348,28 @@ def row_label(items, words):
             break
         fragments.append(rect)
     if len(fragments) == 1:
+        # A detected grid can start inside the first label word. Recover only
+        # a short clipped prefix when the complete source word crosses that
+        # precise boundary and the remaining label is exactly unchanged.
+        selected = [
+            w
+            for w in words
+            if box[0] <= (w[0] + w[2]) / 2 < box[2]
+            and box[1] <= (w[1] + w[3]) / 2 < box[3]
+        ]
+        if selected:
+            candidate = " ".join(w[4] for w in selected)
+            prefix_length = len(candidate) - len(label)
+            first_word = selected[0]
+            if (
+                0 < prefix_length <= 3
+                and label
+                and first_word[0] < box[0] < first_word[2]
+                and prefix_length < len(first_word[4])
+                and candidate.endswith(label)
+                and candidate[:prefix_length].isalpha()
+            ):
+                return candidate
         return label
     right = fragments[-1][2]
     selected = [
