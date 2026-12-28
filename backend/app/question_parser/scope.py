@@ -14,7 +14,7 @@ from .multihop import (
 from .rules import PHRASE, STATEMENT, YEAR
 
 _SUFFIX = re.compile(
-    r" (?:inc|incorporated|corporation|corp|limited|ltd|plc|llc|co|ag|sa|s a|nv|n v|se|gmbh|company)$"
+    r"(?: (?:inc|incorporated|corporation|corp|limited|ltd|plc|llc|co|ag|sa|s a|nv|n v|se|gmbh|company))+$"
 )
 # Verified issuer rename aliases. Keep this registry narrow and sourced; never
 # trust a user-supplied "formerly known as" phrase as proof of company identity.
@@ -39,7 +39,19 @@ _INSTRUCTION_CLAUSES = (
 _EVIDENCE_INSTRUCTIONS = (
     (r"\b(?:calculate|compute) or extract the answer\b", "calculate the answer"),
     (r"\bby relying on the details\b", "using the details"),
+    (
+        r"\bgive a solution to the question by using\b",
+        "give an answer to the question by using",
+    ),
     (r"\bplease utilize information\b", "please use information"),
+    (
+        r"\bbase your judgments on the information provided primarily in\b",
+        "use information primarily in",
+    ),
+    (
+        r"\bplease state answer in usd (thousands?|millions?|billions?)\b",
+        r"answer in usd \1",
+    ),
     (
         (
             r"\byou are an investment banker and your only resource(?: s)? "

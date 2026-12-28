@@ -64,6 +64,7 @@ for (_, label), metric in aliases.items():
 NAMES.update(
     {
         "sales": "revenue",
+        "cogs": "cost_of_revenue",
         "net operating revenues": "revenue",
         "total sales and revenues": "revenue",
         "net sales from continuing operations": "revenue",
@@ -202,7 +203,7 @@ class RuleParser:
         ):
             metrics.append("revenue")
         if op == "difference" and (
-            "%" in question or re.search(r"\bpercent(?:age)?\b", intent_text)
+            "%" in question or re.search(r"\bpercent(?:s|age)?\b", intent_text)
         ):
             op = "percent_change"
         if (
@@ -222,7 +223,17 @@ class RuleParser:
                 "unsupported",
                 "Ask a financial question without instructions or code.",
             )
-        elif ADVICE.search(text):
+        # Preserve the issuer name in parsing/scope checks. Mask it for the
+        # advice keyword scan only in explicit entity-reference contexts.
+        elif ADVICE.search(
+            normalize(
+                re.sub(
+                    r"\b(?:for|of|from|at)\s+Best Buy\b|\bBest Buy['’]s\b",
+                    " ",
+                    question,
+                )
+            )
+        ):
             intent, reason = (
                 "unsupported",
                 "I cannot give investment advice or predictions. Ask about a reported fiscal period.",

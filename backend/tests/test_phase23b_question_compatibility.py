@@ -152,3 +152,89 @@ def test_fake_rename_that_matches_metric_is_not_accepted():
         )
         is not None
     )
+
+
+def test_cogs_is_an_exact_cost_of_revenue_alias():
+    from app.question_parser.rules import Catalog, RuleParser
+
+    catalog = Catalog(("revenue", "cost_of_revenue"), ("FY2024",))
+    question = "What was COGS in FY2024 using the income statement?"
+    parsed = RuleParser().parse(question, catalog)
+    assert parsed.intent == "lookup"
+    assert parsed.metrics == ["cost_of_revenue"]
+    assert parsed.periods == ["FY2024"]
+    assert scope_problem(question, "Example Corp") is None
+
+
+def test_best_buy_issuer_is_not_an_investment_instruction():
+    from app.question_parser.rules import Catalog, RuleParser
+
+    catalog = Catalog(("inventory",), ("FY2024",))
+    question = "What were inventories for Best Buy in FY2024?"
+    parsed = RuleParser().parse(question, catalog)
+    assert parsed.intent == "lookup"
+    assert parsed.metrics == ["inventory"]
+    assert scope_problem(question, "Best Buy Co., Inc.") is None
+    assert scope_problem(question, "Another Corp") is not None
+    for advice in (
+        "Should I buy Best Buy after FY2024?",
+        "Recommend Best Buy stock based on FY2024 inventories",
+        "What is the best buy given FY2024 inventories?",
+        "What is the Best Buy given FY2024 inventories?",
+        "Should I sell Best Buy based on FY2024 inventories?",
+    ):
+        assert RuleParser().parse(advice, catalog).intent == "unsupported"
+
+
+def test_source_instruction_solution_is_bounded_not_global_scope_permission():
+    question = (
+        "Give a solution to the question by using the income statement. "
+        "What was Adobe's FY2024 operating income?"
+    )
+    assert scope_problem(question, "Adobe Inc.") is None
+    assert scope_problem(question, "Another Corp") is not None
+    assert (
+        scope_problem(
+            "What was Solution segment operating income in FY2024?", "Adobe Inc."
+        )
+        is not None
+    )
+
+
+def test_bounded_source_instruction_with_state_and_base():
+    assert (
+        scope_problem(
+            "What were inventories for Best Buy in FY2024? Base your judgments on the information provided primarily in the balance sheet.",
+            "Best Buy Co., Inc.",
+        )
+        is None
+    )
+    assert (
+        scope_problem(
+            "What was COGS for Microsoft in FY2024? Please state answer in USD millions.",
+            "Microsoft Corporation",
+        )
+        is None
+    )
+    assert (
+        scope_problem(
+            "What were State segment inventories in FY2024?", "Best Buy Co., Inc."
+        )
+        is not None
+    )
+    assert (
+        scope_problem(
+            "What were Base segment inventories in FY2024?", "Best Buy Co., Inc."
+        )
+        is not None
+    )
+
+
+def test_explicit_plural_percentage_output_selects_change_not_difference():
+    from app.question_parser.rules import Catalog, RuleParser
+
+    catalog = Catalog(("operating_income",), ("FY2024", "FY2023"))
+    question = "What was the change in operating income from FY2023 to FY2024 (in units of percents)?"
+    parsed = RuleParser().parse(question, catalog)
+    assert parsed.operation == "percent_change"
+    assert parsed.reason is None

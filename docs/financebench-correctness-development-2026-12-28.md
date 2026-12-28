@@ -43,3 +43,25 @@ python -m pytest -q tests/test_phase23b_narrative_safety.py
 ```
 
 This demonstrates one supported table + narrative answer. It does not establish broad narrative accuracy or a general-purpose evidence graph, and the historical FinanceBench narrative refusals remain unresolved. Freeze an explicit candidate revision before collecting fresh evaluation questions and report failures as well as successes.
+
+## Follow-up: six additional development issuers
+
+Six previously unused development filings from different companies were selected by SHA-256 ordering of `dev-diagnostic-v2:` + document name, before accessing the gold answers for scoring. One metrics-generated question per selected filing was evaluated. All six PDFs validated and ingested. This is a development diagnostic used for tuning, not an independent held-out score.
+
+| Measure | Before fixes | After fixes |
+| --- | ---: | ---: |
+| Verified answers / six questions | 0/6 | 3/6 |
+| Strict numeric tolerance with unit and currency | 0/6 | 1/6 |
+| Explicit USD question-scale tolerance with unit and currency | 0/6 | 3/6 |
+| Refused | 6/6 | 3/6 |
+| Execution errors | 0 | 0 |
+| Returned distinct citation pages matching annotations | No predictions | 3/3 |
+| Annotated evidence pages recovered | 0/9 | 3/9 |
+
+During the intermediate coverage-only change, an operating-income growth question incorrectly received a **Verified monetary difference** instead of the requested percent. The source cells were genuine, but the operation was not. The final patch recognizes plural percentage-unit wording and independently rejects a monetary or ratio calculation when a percentage output is explicitly requested. A regression test simulates a mistaken planner and verifies that the independent scope check refuses its formula.
+
+Other changes are bounded: recognize COGS as a cost-of-revenue query alias, exact primary-statement total cost of revenue and merchandise inventories row labels, consecutive legal suffixes in issuer names, and narrowly matched source-selection instructions. The capitalized Best Buy issuer is disambiguated only in entity-reference contexts, not in investment advice; wrong-issuer and unknown-segment checks remain active.
+
+Three requests remain refused (return-on-assets and inventory-turnover formulas). Those require a carefully verified explicit formula family rather than guessing at averages or substituting another ratio. The strict raw-gold score remains lower because two gold answers omit the USD-million scale explicitly stated in their questions; do not claim 3/6 strict accuracy.
+
+The original sealed #40 predictions were regraded without re-running the application: strict 1/18 and explicit question-scale 3/18, unchanged under the new grading policy. The historic published report is not modified.
