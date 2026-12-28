@@ -351,6 +351,26 @@ def question_check(question, company, rows, ids, formula):
         tuple(sorted({r.period for r in rows if r.period}, reverse=True)),
     )
     request = RuleParser().parse(question, catalog)
+    # Independently enforce an explicit requested percentage output, even if
+    # the planner and resolver both misinterpret the requested calculation.
+    if re.search(r"\bin (?:units of )?percent(?:s|age)?\b", text):
+        if formula:
+            try:
+                unit_tree = parse(formula, calculation_depth())
+            except ProgramError as exc:
+                return failed(str(exc))
+            if not isinstance(unit_tree, Call) or unit_tree.op not in {
+                "percent_change",
+                "margin",
+                "cagr",
+            }:
+                return failed(
+                    "The requested output is a percentage, not a monetary amount or ratio."
+                )
+        elif len(facts) != 1 or facts[0].fact_type != "percent":
+            return failed(
+                "The requested output is a percentage, not a monetary amount or ratio."
+            )
     explicit = {STATEMENTS[m[0]] for m in STATEMENT.finditer(text)}
     if (
         request.family == "operating_cash_flow_ratio"

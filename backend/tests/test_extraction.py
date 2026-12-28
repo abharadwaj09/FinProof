@@ -326,3 +326,19 @@ def test_capex_exact_parenthetical_abbreviation(abbreviation):
     assert lookup("cash_flow", "investing", label + " excluding subsidiaries") is None
     # Preserve the source's cash-outflow convention rather than negating it.
     assert parse_value("(1,250)") == Decimal(-1250)
+
+
+def test_merchandise_inventories_are_exact_primary_balance_sheet_alias():
+    assert lookup("balance", "", "Merchandise inventories") == "inventory"
+    assert lookup("balance", "", "Noncurrent merchandise inventories") is None
+    assert (
+        lookup("balance", "", "Merchandise inventories excluding consignment") is None
+    )
+    assert lookup("cash_flow", "", "Merchandise inventories") is None
+
+
+def test_total_cost_of_revenue_is_not_a_component_or_adjusted_total():
+    assert lookup("income", "", "Total cost of revenue") == "cost_of_revenue"
+    assert lookup("income", "", "Cost of revenue product") == "product_cost"
+    assert lookup("income", "", "Total cost of revenue excluding taxes") is None
+    assert lookup("balance", "", "Total cost of revenue") is None

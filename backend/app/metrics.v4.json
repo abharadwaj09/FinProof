@@ -18,6 +18,7 @@
     "income_including_noncontrolling_interests": ["net income including noncontrolling interests"],
     "product_revenue": ["revenue product"],
     "service_revenue": ["revenue service and other"],
+    "cost_of_revenue": ["total cost of revenue"],
     "product_cost": ["cost of revenue product"],
     "service_cost": ["cost of revenue service and other"],
     "gross_profit": ["gross profit from continuing operations"],
@@ -43,6 +44,7 @@
     "shares_diluted": ["weighted average common shares outstanding diluted"]
   },
   "balance": {
+    "inventory": ["merchandise inventories"],
     "total_debt": [],
     "short_term_borrowings": [],
     "lease_liabilities": [],

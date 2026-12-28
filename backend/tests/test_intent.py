@@ -211,3 +211,22 @@ def test_ask_rechecks_a_cached_selection_before_returning_a_number(client, monke
         assert data["cache_hit"] and data["status"] == "insufficient_evidence"
         assert not data["result"] and not data["operands"] and not data["citations"]
         assert data["checks"][0]["name"] == "scope" and not data["checks"][0]["passed"]
+
+
+def test_explicit_percent_unit_independently_rejects_money_formula(monkeypatch):
+    question = "What was sales change in FY2022 vs FY2021 in units of percents?"
+    rows = [fact(), fact(fact_id="G", period="FY2021")]
+    assert question_check(
+        question, COMPANY, rows, ("F", "G"), "percent_change(F,G)"
+    ).passed
+    assert not question_check(
+        question, COMPANY, rows, ("F", "G"), "subtract(F,G)"
+    ).passed
+
+    # Simulate a parser regression: the verifier must still reject a monetary
+    # difference even if a mistaken planner reports that operation.
+    mistaken = parse(question).model_copy(update={"operation": "difference"})
+    monkeypatch.setattr(RuleParser, "parse", lambda self, q, catalog: mistaken)
+    check = question_check(question, COMPANY, rows, ("F", "G"), "subtract(F,G)")
+    assert not check.passed
+    assert "requested output is a percentage" in check.detail
