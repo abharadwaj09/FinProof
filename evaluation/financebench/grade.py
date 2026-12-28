@@ -74,7 +74,7 @@ NUMERIC_GOLD_RE = re.compile(
 @dataclass
 class ParsedQuantity:
     value: Decimal  # normalized to base units (for money) or raw percent/ratio number
-    unit_kind: str  # "currency" | "percent" | "pp" | "ratio" | "number" | "days"
+    unit_kind: str  # currency, per_share, percent, pp, ratio, number, days, years
     currency: str | None
     scale_label: str | None
     raw: str
@@ -101,6 +101,8 @@ def parse_gold_numeric(text: str) -> ParsedQuantity | None:
         val = Decimal(raw_num)
     except InvalidOperation:
         return None
+    if match.group("neg_sign") and match.group("open_paren"):
+        return None
     if match.group("neg_sign") or match.group("open_paren"):
         val = -val
 
@@ -108,8 +110,16 @@ def parse_gold_numeric(text: str) -> ParsedQuantity | None:
     currency = CURRENCY_SYMBOLS.get(cur_raw)
     unit_post = (match.group("unit_post") or "").lower().strip()
     unit_post2 = (match.group("unit_post2") or "").lower().strip()
-    if not currency and unit_post2 in CURRENCY_SYMBOLS:
-        currency = CURRENCY_SYMBOLS[unit_post2]
+    suffix_currency = CURRENCY_SYMBOLS.get(unit_post2)
+    if currency and suffix_currency and currency != suffix_currency:
+        return None
+    currency = currency or suffix_currency
+    if (
+        (currency or unit_post2 == "per share")
+        and unit_post
+        and unit_post not in SCALE_WORDS
+    ):
+        return None
 
     scale = Decimal(1)
     scale_label: str | None = None
@@ -124,8 +134,10 @@ def parse_gold_numeric(text: str) -> ParsedQuantity | None:
         kind = "pp"
     elif unit_post in {"x", "times", "ratio"}:
         kind = "ratio"
-    elif unit_post == "days":
-        kind = "days"
+    elif unit_post in {"days", "years"}:
+        kind = unit_post
+    elif unit_post2 == "per share":
+        kind = "per_share"
     elif currency:
         kind = "currency"
     else:
@@ -222,9 +234,7 @@ def compare_magnitude_quantities(gold: ParsedQuantity, pred: ParsedQuantity) -> 
         raw=pred.raw,
     )
     comparison = compare_quantities(gold_magnitude, pred_magnitude)
-    sign_match = (
-        gold.value == 0 or pred.value == 0 or (gold.value > 0) == (pred.value > 0)
-    )
+    sign_match = _same_sign(gold.value, pred.value)
     return {
         "magnitude_exact_numeric_match": comparison["exact_numeric_match"],
         "magnitude_tolerance_numeric_match": comparison["tolerance_numeric_match"],
@@ -237,35 +247,54 @@ def compare_magnitude_quantities(gold: ParsedQuantity, pred: ParsedQuantity) -> 
 
 def parse_system_quantity(response: dict | None) -> ParsedQuantity | None:
     """Extract the verified/computed Decimal result from a FinProof /ask response."""
-    if not response:
+    if not isinstance(response, dict):
         return None
     result = response.get("result")
-    if not result:
+    if not isinstance(result, dict):
         return None
     raw_value = str(result.get("value", "")).strip()
     try:
         val = Decimal(raw_value)
     except InvalidOperation:
         return None
+    if not val.is_finite():
+        return None
     result_type = str(result.get("result_type", "number")).lower()
-    unit = str(result.get("unit", "") or "").strip()
+    unit = str(result.get("unit", "") or "").strip().lower()
     rep = str(result.get("representation", "") or "").lower()
-
-    if rep == "percentage_points" or unit.lower() == "pp":
-        kind = "pp"
-        currency = None
-    elif result_type == "percent" or rep == "percentage" or unit == "%":
-        kind = "percent"
-        currency = None
-    elif result_type == "ratio":
+    currency = None
+    # Check all three fields together: a conflicting unit/representation is
+    # malformed, not an invitation to guess the intended dimension.
+    if result_type == "percent":
+        if unit == "pp" and rep in {"", "percentage_points"}:
+            kind = "pp"
+        elif unit == "%" and rep in {"", "percentage"}:
+            kind = "percent"
+        else:
+            return None
+    elif (
+        result_type == "ratio"
+        and unit in {"ratio", "x", "times"}
+        and rep in {"", "fraction"}
+    ):
         kind = "ratio"
-        currency = None
-    elif result_type == "currency":
-        kind = "currency"
-        currency = CURRENCY_SYMBOLS.get(unit.lower(), unit.upper() or None)
+    elif result_type == "currency" and rep in {"", "base_units"}:
+        kind = "per_share" if unit.endswith("/share") else "currency"
+        code = unit.removesuffix("/share")
+        currency = CURRENCY_SYMBOLS.get(code)
+        if currency is None and re.fullmatch(r"[a-z]{3}", code):
+            currency = code.upper()
+        if currency is None:
+            return None
+    elif result_type == "number" and rep in {"", "number"}:
+        if unit in {"days", "years"}:
+            kind = unit
+        elif unit in {"", "number", "count", "scalar"}:
+            kind = "number"
+        else:
+            return None
     else:
-        kind = "number"
-        currency = CURRENCY_SYMBOLS.get(unit.lower()) if unit else None
+        return None
     return ParsedQuantity(
         value=val,
         unit_kind=kind,
@@ -273,6 +302,10 @@ def parse_system_quantity(response: dict | None) -> ParsedQuantity | None:
         scale_label="base_units" if rep == "base_units" else None,
         raw=f"{raw_value} {unit}".strip(),
     )
+
+
+def _same_sign(a: Decimal, b: Decimal) -> bool:
+    return (a > 0) == (b > 0) and (a < 0) == (b < 0)
 
 
 def compare_quantities(
@@ -286,14 +319,14 @@ def compare_quantities(
     unit_match = gold.unit_kind == pred.unit_kind
     currency_match = (
         gold.currency == pred.currency
-        if gold.unit_kind == "currency" and pred.unit_kind == "currency"
+        if gold.unit_kind in {"currency", "per_share"} and unit_match
         else gold.currency is None and pred.currency is None
     )
     abs_diff = abs(pred.value - gold.value)
     if gold.value == 0:
         rel_diff: Decimal | None = Decimal(0) if abs_diff == 0 else None
         exact = abs_diff == 0
-        within_tol = abs_diff <= abs_tol_pct
+        within_tol = exact
     else:
         rel_diff = abs_diff / abs(gold.value)
         # Exact match treats rounding to gold's printed precision (e.g., 2 dp for $10.00 / %)
@@ -304,6 +337,11 @@ def compare_quantities(
         else:
             within_tol = rel_diff <= rel_tol
 
+    # Tolerance must never turn an opposite sign (or zero versus nonzero)
+    # into a correct signed answer, even near zero percentage points.
+    sign_match = _same_sign(gold.value, pred.value)
+    within_tol = within_tol and sign_match
+    exact = exact and sign_match
     return {
         "unit_match": unit_match,
         "currency_match": currency_match,
@@ -818,13 +856,15 @@ def grade_predictions(
                 magnitude_sign_match, magnitude_tol_unit
             ),
             "scale_and_sign_caveat": (
-                "Raw published-gold comparisons above remain unchanged. "
+                "Raw published-gold comparisons use the declared grading policy. "
                 "Question-scale-aware comparisons apply only an explicit USD "
                 "thousand/million/billion scale stated in the question when the "
                 "gold answer omits it. Magnitude-only agreement ignores sign and "
                 "is reported separately; it is not counted as a full correct answer."
             ),
+            "grading_policy": "strict-units-sign-v2",
             "tolerance_definition": {
+                "sign_and_zero": "Same sign required; zero matches only zero",
                 "relative_tolerance": "1% (0.01)",
                 "percent_pp_absolute_tolerance": "0.05 percentage points",
                 "exact_rounding_tolerance": "0.05% (0.0005) relative",
@@ -928,6 +968,7 @@ def write_reports(report: dict, out_dir: Path, predictions_sha256: str) -> None:
         f"- **Split**: {report['split_label']}",
         f"- **Application baseline**: `{report['integrity']['required_baseline_commit']}`",
         f"- **Predictions SHA-256**: `{predictions_sha256}`",
+        f"- **Grading policy**: `{ns['grading_policy']}` (same sign; zero matches only zero)",
         "",
         "## Summary",
         "",

@@ -530,3 +530,106 @@ def test_supplemental_ratio_grade_is_separate_from_strict_and_counts_refusals():
         "pct": 25.0,
     }
     assert ns["supplemental_ratio_exact_with_unit"]["hits"] == 1
+
+
+@pytest.mark.parametrize(
+    "gold_text,result_type,unit,representation,expected",
+    [
+        ("42 days", "number", "days", "number", True),
+        ("42 days", "number", "count", "number", False),
+        ("42", "number", "days", "number", False),
+        ("42 years", "number", "years", "number", True),
+        ("42 years", "number", "days", "number", False),
+        ("42 x", "ratio", "ratio", "fraction", True),
+        ("42 x", "percent", "%", "percentage", False),
+        ("42 pp", "percent", "pp", "percentage_points", True),
+        ("42 pp", "percent", "%", "percentage", False),
+        ("$42 per share", "currency", "USD/share", "base_units", True),
+        ("$42 per share", "currency", "EUR/share", "base_units", False),
+        ("$42 per share", "currency", "USD", "base_units", False),
+        ("$42", "currency", "USD/share", "base_units", False),
+    ],
+)
+def test_explicit_unit_dimensions(
+    gold_text, result_type, unit, representation, expected
+):
+    gold = parse_gold_numeric(gold_text)
+    pred = parse_system_quantity(
+        {
+            "result": {
+                "value": "42",
+                "result_type": result_type,
+                "unit": unit,
+                "representation": representation,
+            }
+        }
+    )
+    assert gold is not None and pred is not None
+    assert compare_quantities(gold, pred)["tolerance_with_unit"] is expected
+
+
+@pytest.mark.parametrize(
+    "value,result_type,unit,representation",
+    [
+        ("NaN", "number", "days", "number"),
+        ("Infinity", "currency", "USD", "base_units"),
+        ("42", "number", "days", "fraction"),
+        ("42", "ratio", "%", "fraction"),
+        ("42", "currency", "days", "base_units"),
+        ("42", "percent", "pp", "percentage"),
+        ("42", "number", "unrecognized", "number"),
+    ],
+)
+def test_invalid_result_metadata_is_not_scorable(
+    value, result_type, unit, representation
+):
+    assert (
+        parse_system_quantity(
+            {
+                "result": {
+                    "value": value,
+                    "result_type": result_type,
+                    "unit": unit,
+                    "representation": representation,
+                }
+            }
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "gold_text,pred_value,expected",
+    [
+        ("0.01%", "-0.01", False),
+        ("-0.01%", "0.01", False),
+        ("0%", "0.01", False),
+        ("-0.01%", "0", False),
+        ("0%", "-0", True),
+        ("-0.01%", "-0.02", True),
+    ],
+)
+def test_percent_tolerance_cannot_override_sign(gold_text, pred_value, expected):
+    gold = parse_gold_numeric(gold_text)
+    pred = parse_system_quantity(
+        {"result": {"value": pred_value, "result_type": "percent", "unit": "%"}}
+    )
+    assert gold is not None and pred is not None
+    assert compare_quantities(gold, pred)["tolerance_with_unit"] is expected
+
+
+@pytest.mark.parametrize(
+    "gold_text", ["$42 days", "USD42 EUR", "-($42)", "42% per share"]
+)
+def test_conflicting_gold_units_require_manual_review(gold_text):
+    assert parse_gold_numeric(gold_text) is None
+
+
+def test_zero_currency_requires_actual_zero():
+    gold = parse_gold_numeric("$0")
+    pred = parse_system_quantity(
+        {"result": {"value": "0.01", "result_type": "currency", "unit": "USD"}}
+    )
+    assert gold is not None and pred is not None
+    assert not compare_quantities(gold, pred)["tolerance_with_unit"]
+    assert not compare_magnitude_quantities(gold, pred)["sign_match"]
