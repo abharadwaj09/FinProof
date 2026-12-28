@@ -670,7 +670,11 @@ export interface components {
             /** Bbox */
             bbox?: number[] | null;
             /** Relation Status */
-            relation_status?: "indexed_reference" | "topic_candidate" | "unresolved_marker";
+            relation_status?: "indexed_reference" | "source_reference_verified" | "topic_candidate" | "unresolved_marker";
+            /** Reference Pdf Page Index */
+            reference_pdf_page_index?: number | null;
+            /** Reference Bbox */
+            reference_bbox?: number[] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

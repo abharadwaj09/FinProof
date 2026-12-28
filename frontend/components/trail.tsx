@@ -244,7 +244,9 @@ function Footnotes({ id, go }: { id: string; go: (page: number) => void }) {
                 {relation_status === "topic_candidate" ||
                 link_type === "section_topic_match"
                   ? "Topic match only — not a verified relationship"
-                  : "Indexed reference — not independent verification"}
+                  : relation_status === "source_reference_verified"
+                    ? "PDF reference verified — note contents not independently linked"
+                    : "Indexed reference — not independent verification"}
               </p>
               <p className="sub">{excerpt}</p>
             </div>

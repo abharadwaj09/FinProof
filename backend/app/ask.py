@@ -54,6 +54,7 @@ from .question_parser.rules import ADVICE, LATEST, UNSAFE, Catalog, Parsed
 from .resolution import resolve
 from .storage import pdf_source
 from .verification.checks import Check, verify_lookup
+from .verification.note_reference import verify_note_references
 from .verification.question import disclosure_question_check, question_check
 
 TAXONOMY_VERSION = sha256(repr(taxonomy).encode()).hexdigest()
@@ -126,6 +127,7 @@ def detail(fact_id: str, session_id: SessionID, db: DB) -> Detail:
         .order_by(DisclosureItem.pdf_page_index, DisclosureItem.disclosure_id)
     ).all()
     notes = attach_indexed_note_links(notes, linked_rows, fact.document_id)
+    notes = verify_note_references(lambda: pdf_source(fact.document_id), fact, notes)
     return Detail.model_validate(
         {**vars(fact), "value": str(fact.value), "footnotes": notes}
     )
