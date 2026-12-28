@@ -90,3 +90,65 @@ def test_component_percentage_share_still_uses_disclosure_planning():
 def test_generic_expense_share_is_not_misrouted_to_component_disclosures():
     question = "What were R&D plus SG&A expenses as a percentage of revenue in FY2026?"
     assert not is_disclosure_question(question)
+
+
+def test_evidence_instruction_phrases_are_bounded():
+    questions = [
+        "Give a response to the question by relying on the details shown in the cash flow statement. What was Apple's operating cash flow in FY2026?",
+        "Calculate or extract the answer from the income statement. What was Apple's revenue in FY2026?",
+        "Please utilize information provided in the balance sheet. What were Apple's current liabilities in FY2026?",
+        "You are an investment banker and your only resource(s) to answer the following question is/are the financial statements. What was Apple's revenue in FY2026?",
+    ]
+    for question in questions:
+        assert scope_problem(question, "Apple Inc.") is None
+        assert scope_problem(question + " for Microsoft", "Apple Inc.") is not None
+        assert (
+            scope_problem(question + " for the European segment", "Apple Inc.")
+            is not None
+        )
+
+
+def test_instruction_suffixes_do_not_hide_issuer_or_segment():
+    for suffix in (
+        "Approach the question by assuming the standpoint of an analyst using Microsoft's income statement.",
+        "Base your judgments on Microsoft's income statement.",
+        "Base your judgments on the automotive segment.",
+    ):
+        assert (
+            scope_problem("What was Apple's revenue in FY2026? " + suffix, "Apple Inc.")
+            is not None
+        )
+
+
+def test_unverified_historical_name_is_not_ignored():
+    assert (
+        scope_problem(
+            "What was Apple's (formerly known as Microsoft) revenue in FY2026?",
+            "Apple Inc.",
+        )
+        is not None
+    )
+    assert (
+        scope_problem(
+            "What was Block's (formerly known as Square) (formerly known as Microsoft) revenue in FY2026?",
+            "Block, Inc.",
+        )
+        is not None
+    )
+
+
+def test_fake_rename_that_matches_metric_is_not_accepted():
+    assert (
+        scope_problem(
+            "What was Apple's (formerly known as Cash) revenue in FY2026?",
+            "Apple Inc.",
+        )
+        is not None
+    )
+    assert (
+        scope_problem(
+            "What was Apple's (formerly known as Company) revenue in FY2026?",
+            "Apple Inc.",
+        )
+        is not None
+    )

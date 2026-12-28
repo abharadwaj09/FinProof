@@ -121,9 +121,20 @@ ADVICE = re.compile(
 
 STATEMENTS = {
     "cash flow statement": "cash_flow",
+    "cash flow statements": "cash_flow",
+    "statement of cash flow": "cash_flow",
     "statement of cash flows": "cash_flow",
+    "statements of cash flows": "cash_flow",
     "income statement": "income",
+    "income statements": "income",
+    "statement of income": "income",
+    "statements of income": "income",
+    "statement of operations": "income",
+    "statements of operations": "income",
     "balance sheet": "balance",
+    "balance sheets": "balance",
+    "statement of financial position": "balance",
+    "statements of financial position": "balance",
 }
 STATEMENT = re.compile(r"\b(?:" + "|".join(STATEMENTS) + r")\b")
 
