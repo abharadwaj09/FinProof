@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: finproof-disposable-gemini-benchmark
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   paired:
@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 35
     env:
       LLM_PROVIDER: gemini
-      LLM_MODEL: gemini-2.5-flash
+      LLM_MODEL: gemini-3.5-flash
       LLM_MIN_INTERVAL_SECONDS: "6.1"
       LLM_TIMEOUT_SECONDS: "30"
       PYTHONUNBUFFERED: "1"
