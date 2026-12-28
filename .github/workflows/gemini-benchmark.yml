@@ -1,4 +1,4 @@
-name: Isolated Gemini benchmark
+name: Isolated Groq benchmark
 
 # Explicitly restricted to the trusted, disposable evaluation branch.
 # No pull_request triggers, no production deployment, no persistent raw artifacts.
@@ -11,21 +11,29 @@ permissions:
   contents: read
 
 concurrency:
-  group: finproof-disposable-gemini-benchmark
+  group: finproof-disposable-provider-benchmark
   cancel-in-progress: true
 
 jobs:
   paired:
     if: github.ref == 'refs/heads/benchmark/gemini-evaluation-once'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 90
     env:
-      LLM_PROVIDER: gemini
-      LLM_MODEL: gemini-3.5-flash
+      LLM_PROVIDER: groq
+      LLM_MODEL: openai/gpt-oss-120b
       LLM_MIN_INTERVAL_SECONDS: "6.1"
       LLM_TIMEOUT_SECONDS: "30"
       PYTHONUNBUFFERED: "1"
     steps:
+      - name: Check dedicated secret is configured
+        env:
+          LLM_API_KEY: ${{ secrets.FINPROOF_EVAL_GROQ_KEY }}
+        run: |
+          if [ -z "$LLM_API_KEY" ]; then
+            echo "::error::FINPROOF_EVAL_GROQ_KEY is missing; no API request made"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -37,12 +45,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils
-          python -m pip install -r backend/requirements.txt
+          python -m pip install -r backend/requirements.txt tiktoken==0.12.0
+          python -c 'import tiktoken; tiktoken.get_encoding("o200k_harmony")'
       - name: Single diagnostic before any benchmark spend
         env:
-          LLM_API_KEY: ${{ secrets.FINPROOF_EVAL_GEMINI_KEY }}
+          LLM_API_KEY: ${{ secrets.FINPROOF_EVAL_GROQ_KEY }}
         run: |
-          python -m evaluation.financebench.gemini_diagnostic
+          python -m evaluation.financebench.groq_diagnostic
           sleep 61
       - name: Validate frozen inputs (without API key)
         run: |
@@ -56,9 +65,9 @@ jobs:
             echo "::error::Deterministic baseline failed"
             exit 1
           fi
-      - name: Run Gemini-assisted and hybrid arms
+      - name: Run Groq-assisted and hybrid arms
         env:
-          LLM_API_KEY: ${{ secrets.FINPROOF_EVAL_GEMINI_KEY }}
+          LLM_API_KEY: ${{ secrets.FINPROOF_EVAL_GROQ_KEY }}
         run: |
           if [ -z "$LLM_API_KEY" ]; then
             echo "::error::Evaluation secret missing"

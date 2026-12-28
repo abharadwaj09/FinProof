@@ -52,7 +52,7 @@ def validate_arms(arms):
             ):
                 raise ValueError("Deterministic arm used provider")
         elif (
-            config["llm_provider"] != "gemini"
+            config["llm_provider"] not in {"gemini", "groq"}
             or not config["llm_model"]
             or config["min_interval_seconds"] < 6.1
             or config["llm_routing"]

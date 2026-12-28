@@ -100,6 +100,14 @@ class QueryExpansion(BaseModel):
     terms: list[str] = Field(default_factory=list, max_length=6)
 
 
+def supported_provider_model(provider, model):
+    if provider == "groq":
+        return model == "openai/gpt-oss-120b"
+    return provider in {"openai", "gemini"} and bool(
+        re.fullmatch(r"[a-zA-Z0-9_.-]+", model)
+    )
+
+
 def configuration():
     return (
         os.getenv("LLM_PROVIDER", "").lower(),
@@ -160,9 +168,7 @@ class LLMParser:
         if not enabled:
             self.trace["fallback"] = "no_api_key"
             return rules
-        if provider not in {"openai", "gemini"} or not re.fullmatch(
-            r"[a-zA-Z0-9_.-]+", model
-        ):
+        if not supported_provider_model(provider, model):
             self.trace["fallback"] = "invalid_configuration"
             return rules
         if (provider, model) in _UNAVAILABLE_MODELS:
@@ -330,8 +336,12 @@ class LLMParser:
         )
         key = os.environ["LLM_API_KEY"]
         timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "8.0"))
-        if provider == "openai":
-            url = "https://api.openai.com/v1/chat/completions"
+        if provider in {"openai", "groq"}:
+            url = (
+                "https://api.groq.com/openai/v1/chat/completions"
+                if provider == "groq"
+                else "https://api.openai.com/v1/chat/completions"
+            )
             headers = {"Authorization": "Bearer " + key}
             body = {
                 "model": model,
@@ -342,6 +352,12 @@ class LLMParser:
                 "response_format": {"type": "json_object"},
                 "max_completion_tokens": max_tokens,
             }
+            if provider == "groq":
+                body.update(
+                    reasoning_effort="low",
+                    include_reasoning=False,
+                    max_completion_tokens=max(512, max_tokens),
+                )
         else:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             headers = {"x-goog-api-key": key}
@@ -372,9 +388,26 @@ class LLMParser:
                 _LAST_REQUEST_AT = monotonic()
             observer = active_usage()
             if observer is not None:
-                observer.attempt(
-                    len(json.dumps(body, ensure_ascii=True).encode("utf-8"))
-                )
+                payload = json.dumps(body, ensure_ascii=True)
+                reserved_tokens = None
+                if provider == "groq":
+                    try:
+                        import tiktoken
+
+                        reserved_tokens = (
+                            len(
+                                tiktoken.get_encoding("o200k_harmony").encode_ordinary(
+                                    payload
+                                )
+                            )
+                            + 512
+                            + body["max_completion_tokens"]
+                        )
+                    except (ImportError, ValueError, OSError) as exc:
+                        raise ValueError(
+                            "Groq evaluation tokenizer unavailable"
+                        ) from exc
+                observer.attempt(len(payload.encode("utf-8")), reserved_tokens)
             try:
                 response = httpx.post(url, headers=headers, json=body, timeout=timeout)
             except httpx.HTTPError:
@@ -399,7 +432,7 @@ class LLMParser:
             response.raise_for_status()
             break
         data = response.json()
-        if provider == "openai":
+        if provider in {"openai", "groq"}:
             usage = data.get("usage", {})
             self.trace.update(
                 tokens_in=usage.get("prompt_tokens"),
@@ -423,11 +456,7 @@ class LLMParser:
 def expand_query_terms_with_llm(question: str) -> list[str]:
     """Optional bounded synonym/topic expansion for evidence retrieval only."""
     provider, model, enabled = configuration()
-    if not (
-        enabled
-        and provider in {"openai", "gemini"}
-        and re.fullmatch(r"[a-zA-Z0-9_.-]+", model)
-    ):
+    if not (enabled and supported_provider_model(provider, model)):
         return []
     parser = LLMParser()
     prompt = json.dumps(
@@ -466,11 +495,7 @@ def parse_cross_document_with_llm(
     authorized catalogs; never accepts numeric values, answers, or unverified expressions.
     """
     provider, model, enabled = configuration()
-    if not (
-        enabled
-        and provider in {"openai", "gemini"}
-        and re.fullmatch(r"[a-zA-Z0-9_.-]+", model)
-    ):
+    if not (enabled and supported_provider_model(provider, model)):
         return {
             "parser": "rules",
             "fallback": "no_api_key",

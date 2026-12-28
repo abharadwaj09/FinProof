@@ -174,13 +174,17 @@ def evaluation_config(mode: str, max_api_calls: int) -> tuple[dict, dict]:
     model = os.getenv("LLM_MODEL", "") if live else ""
     key = os.getenv("LLM_API_KEY", "") if live else ""
     if live and (
-        provider != "gemini"
-        or not re.fullmatch(r"gemini-[a-zA-Z0-9_.-]+", model)
+        not (
+            (provider == "gemini" and re.fullmatch(r"gemini-[a-zA-Z0-9_.-]+", model))
+            or (provider == "groq" and model == "openai/gpt-oss-120b")
+        )
         or not key.strip()
     ):
         raise ValueError(
-            "Live evaluation requires LLM_PROVIDER=gemini, LLM_MODEL and a securely injected LLM_API_KEY"
+            "Live evaluation requires LLM_PROVIDER=gemini or groq, a supported LLM_MODEL and a securely injected LLM_API_KEY"
         )
+    if provider == "groq" and max_api_calls > 40:
+        raise ValueError("Groq evaluation permits at most 40 calls per arm")
     interval = float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "6.1")) if live else 0.0
     timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "8")) if live else 8.0
     if not (

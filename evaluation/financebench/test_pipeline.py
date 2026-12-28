@@ -710,3 +710,17 @@ def test_comparison_rejects_non_live_and_mismatched_arms():
     hybrid["integrity"]["head_commit"] = "different"
     with pytest.raises(ValueError, match="integrity"):
         validate_arms([base, api, hybrid])
+
+
+def test_groq_config_limits_and_exact_model(monkeypatch):
+    from evaluation.financebench.run import evaluation_config
+
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setenv("LLM_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.setenv("LLM_API_KEY", "test-only")
+    assert evaluation_config("api-assisted", 40)[1]["llm_provider"] == "groq"
+    with pytest.raises(ValueError, match="at most 40"):
+        evaluation_config("api-assisted", 41)
+    monkeypatch.setenv("LLM_MODEL", "wrong/model")
+    with pytest.raises(ValueError, match="supported LLM_MODEL"):
+        evaluation_config("hybrid", 40)

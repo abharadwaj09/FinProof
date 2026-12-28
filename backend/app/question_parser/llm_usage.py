@@ -1,5 +1,6 @@
 """Opt-in, process-local evaluation accounting. Never stores request content."""
 
+from collections import deque
 from contextlib import contextmanager
 from threading import Lock
 from time import monotonic, sleep
@@ -11,6 +12,8 @@ class ProviderUsage:
         self.min_interval_seconds = min_interval_seconds
         self.last_attempt = None
         self.fatal_status = None
+        self.token_window = deque()
+        self.reserved_tokens = 0
         self.lock = Lock()
         self.counts = {
             "attempts": 0,
@@ -29,7 +32,7 @@ class ProviderUsage:
             "reserved_input_bytes": 0,
         }
 
-    def attempt(self, input_bytes=0):
+    def attempt(self, input_bytes=0, reserved_tokens=None):
         with self.lock:
             if self.fatal_status is not None:
                 self.counts["fatal_rejections"] += 1
@@ -43,6 +46,22 @@ class ProviderUsage:
             if self.counts["attempts"] >= self.max_calls:
                 self.counts["budget_rejections"] += 1
                 raise ValueError("evaluation_api_budget_exhausted")
+            if reserved_tokens is not None:
+                # Conservative Groq envelope: 6k estimated combined TPM and
+                # 90k per arm, leaving headroom below 8k TPM and 200k TPD.
+                if (
+                    reserved_tokens > 6000
+                    or self.reserved_tokens + reserved_tokens > 90_000
+                ):
+                    self.counts["oversize_rejections"] += 1
+                    raise ValueError("evaluation_groq_token_budget_exhausted")
+                while True:
+                    now = monotonic()
+                    while self.token_window and now - self.token_window[0][0] >= 61:
+                        self.token_window.popleft()
+                    if sum(n for _, n in self.token_window) + reserved_tokens <= 6000:
+                        break
+                    sleep(max(0.01, 61 - (now - self.token_window[0][0])))
             if self.last_attempt is not None:
                 delay = self.min_interval_seconds - (monotonic() - self.last_attempt)
                 if delay > 0:
@@ -50,6 +69,9 @@ class ProviderUsage:
             self.last_attempt = monotonic()
             self.counts["attempts"] += 1
             self.counts["reserved_input_bytes"] += input_bytes
+            if reserved_tokens is not None:
+                self.reserved_tokens += reserved_tokens
+                self.token_window.append((self.last_attempt, reserved_tokens))
 
     def response(self, status):
         with self.lock:
@@ -86,6 +108,7 @@ class ProviderUsage:
             return {
                 "max_calls": self.max_calls,
                 "fatal_http_status": self.fatal_status,
+                "reserved_combined_tokens": self.reserved_tokens,
                 **self.counts,
             }
 

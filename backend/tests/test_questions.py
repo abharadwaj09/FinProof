@@ -298,3 +298,67 @@ def test_evaluation_rejects_oversized_payload():
             usage.attempt(20_001)
         assert usage.snapshot()["attempts"] == 0
         assert usage.snapshot()["oversize_rejections"] == 1
+
+
+def test_groq_uses_fixed_endpoint_and_metadata_only(provider, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from app.question_parser.llm_usage import capture_provider_usage
+
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setenv("LLM_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.setitem(
+        sys.modules,
+        "tiktoken",
+        SimpleNamespace(
+            get_encoding=lambda _: SimpleNamespace(encode_ordinary=lambda _: [1] * 400)
+        ),
+    )
+
+    def fake(url, **kwargs):
+        assert url == "https://api.groq.com/openai/v1/chat/completions"
+        assert kwargs["headers"]["Authorization"] == "Bearer test-only"
+        body = kwargs["json"]
+        assert body["model"] == "openai/gpt-oss-120b"
+        assert body["reasoning_effort"] == "low"
+        assert body["include_reasoning"] is False
+        assert set(json.loads(body["messages"][1]["content"])) == {
+            "question",
+            "metrics",
+            "periods",
+            "operations",
+        }
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "choices": [{"message": {"content": json.dumps(VALID)}}],
+                "usage": {"prompt_tokens": 400, "completion_tokens": 100},
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", fake)
+    with capture_provider_usage(40) as usage:
+        assert LLMParser().parse(QUESTION, CAT).model_dump() == VALID
+        result = usage.snapshot()
+    assert result["attempts"] == 1
+    assert result["reserved_combined_tokens"] == 400 + 512 + 768
+    assert result["input_tokens"] == 400
+
+
+def test_groq_token_window_waits_and_rejects_large_request(monkeypatch):
+    from app.question_parser.llm_usage import capture_provider_usage
+
+    clock = [0.0]
+    monkeypatch.setattr("app.question_parser.llm_usage.monotonic", lambda: clock[0])
+    monkeypatch.setattr(
+        "app.question_parser.llm_usage.sleep",
+        lambda delay: clock.__setitem__(0, clock[0] + delay),
+    )
+    with capture_provider_usage(40) as usage:
+        usage.attempt(1000, 4000)
+        usage.attempt(1000, 3000)
+        assert clock[0] >= 61
+        with pytest.raises(ValueError, match="groq_token_budget"):
+            usage.attempt(1000, 6001)
