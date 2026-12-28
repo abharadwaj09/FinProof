@@ -268,3 +268,33 @@ def test_gemini_usage_budget_counts_retry_and_preserves_fallback(provider, monke
         counts["output_tokens"],
         counts["thinking_tokens"],
     ) == (41, 21, 3)
+
+
+def test_evaluation_does_not_repeat_forbidden_request(provider, monkeypatch):
+    from app.question_parser.llm_usage import capture_provider_usage
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    calls = []
+
+    def forbidden(url, **kwargs):
+        calls.append(1)
+        return httpx.Response(403, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", forbidden)
+    with capture_provider_usage(40) as usage:
+        for _ in range(3):
+            assert LLMParser().parse(QUESTION, CAT).model_dump() == VALID
+        report = usage.snapshot()
+    assert len(calls) == report["attempts"] == 1
+    assert report["fatal_http_status"] == 403
+    assert report["fatal_rejections"] == 2
+
+
+def test_evaluation_rejects_oversized_payload():
+    from app.question_parser.llm_usage import capture_provider_usage
+
+    with capture_provider_usage(40) as usage:
+        with pytest.raises(ValueError, match="input_budget"):
+            usage.attempt(20_001)
+        assert usage.snapshot()["attempts"] == 0
+        assert usage.snapshot()["oversize_rejections"] == 1

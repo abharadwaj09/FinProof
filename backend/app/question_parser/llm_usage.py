@@ -10,6 +10,7 @@ class ProviderUsage:
         self.max_calls = max_calls
         self.min_interval_seconds = min_interval_seconds
         self.last_attempt = None
+        self.fatal_status = None
         self.lock = Lock()
         self.counts = {
             "attempts": 0,
@@ -23,10 +24,22 @@ class ProviderUsage:
             "output_tokens": 0,
             "thinking_tokens": 0,
             "budget_rejections": 0,
+            "fatal_rejections": 0,
+            "oversize_rejections": 0,
+            "reserved_input_bytes": 0,
         }
 
-    def attempt(self):
+    def attempt(self, input_bytes=0):
         with self.lock:
+            if self.fatal_status is not None:
+                self.counts["fatal_rejections"] += 1
+                raise ValueError("evaluation_provider_access_blocked")
+            # At <=10 attempts/minute, cap each serialized payload at 20 KB,
+            # reserving headroom below the 250k input-token/minute quota.
+            # This is a conservative request-size guard, not provider tokenization.
+            if input_bytes > 20_000:
+                self.counts["oversize_rejections"] += 1
+                raise ValueError("evaluation_input_budget_exhausted")
             if self.counts["attempts"] >= self.max_calls:
                 self.counts["budget_rejections"] += 1
                 raise ValueError("evaluation_api_budget_exhausted")
@@ -36,10 +49,13 @@ class ProviderUsage:
                     sleep(delay)
             self.last_attempt = monotonic()
             self.counts["attempts"] += 1
+            self.counts["reserved_input_bytes"] += input_bytes
 
     def response(self, status):
         with self.lock:
             self.counts["http_success" if 200 <= status < 300 else "http_errors"] += 1
+            if status in (401, 403):
+                self.fatal_status = status
             if status == 429:
                 self.counts["rate_limited"] += 1
 
@@ -67,7 +83,11 @@ class ProviderUsage:
 
     def snapshot(self):
         with self.lock:
-            return {"max_calls": self.max_calls, **self.counts}
+            return {
+                "max_calls": self.max_calls,
+                "fatal_http_status": self.fatal_status,
+                **self.counts,
+            }
 
 
 _active: ProviderUsage | None = None

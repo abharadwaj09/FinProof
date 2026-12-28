@@ -38,7 +38,11 @@ def validate_arms(arms):
         if config["dense_retrieval"] or config["reranking"]:
             raise ValueError("Retrieval configuration differs from protocol")
         usage = config["provider_usage"]
-        if usage["budget_rejections"]:
+        if (
+            usage["budget_rejections"]
+            or usage.get("fatal_http_status")
+            or usage.get("oversize_rejections")
+        ):
             raise ValueError("Provider call budget exhausted")
         if mode == "deterministic":
             if (

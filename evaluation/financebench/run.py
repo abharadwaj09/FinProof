@@ -613,7 +613,10 @@ def main() -> None:
     print(json.dumps(run_data["provider_usage"], indent=2))
     usage = run_data["provider_usage"]
     if args.mode != "deterministic" and (
-        not usage["content_responses"] or usage["budget_rejections"]
+        not usage["content_responses"]
+        or usage["budget_rejections"]
+        or usage["fatal_http_status"]
+        or usage["oversize_rejections"]
     ):
         sys.exit(
             "BLOCKED: no usable provider content or exhausted API budget; do not report this as a completed live comparison."

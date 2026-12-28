@@ -372,7 +372,9 @@ class LLMParser:
                 _LAST_REQUEST_AT = monotonic()
             observer = active_usage()
             if observer is not None:
-                observer.attempt()
+                observer.attempt(
+                    len(json.dumps(body, ensure_ascii=True).encode("utf-8"))
+                )
             try:
                 response = httpx.post(url, headers=headers, json=body, timeout=timeout)
             except httpx.HTTPError:

@@ -38,6 +38,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils
           python -m pip install -r backend/requirements.txt
+      - name: Single diagnostic before any benchmark spend
+        env:
+          LLM_API_KEY: ${{ secrets.FINPROOF_EVAL_GEMINI_KEY }}
+        run: |
+          python -m evaluation.financebench.gemini_diagnostic
+          sleep 61
       - name: Validate frozen inputs (without API key)
         run: |
           python -m evaluation.financebench.locked_inputs
