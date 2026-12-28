@@ -277,3 +277,41 @@ def test_combined_equity_label():
     assert lookup("cash_flow", "", label) is None
     assert lookup("balance", "", "Common stock, $0.01 par value") is None
     assert lookup("balance", "", "Additional paid-in capital") is None
+
+
+def test_grid_word_prefix_recovery_uses_visible_source_word():
+    from app.extraction import row_label
+
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((40, 80), "Total current liabilities")
+        page.insert_text((320, 80), "123")
+        page.insert_text((40, 100), "Other liabilities")
+        words = page.get_text("words", sort=True)
+        first = next(w for w in words if w[4] == "Total")
+        cell = [
+            first[0] + 3,
+            first[1] - 1,
+            250,
+            first[3] + 1,
+        ]
+        amount = (300, cell[1], 360, cell[3])
+        items = [("otal current liabilities", cell), ("123", amount)]
+        label = row_label(items, words)
+        assert label == "Total current liabilities"
+        assert lookup("balance", "", label) == "current_liabilities"
+
+        # No reconstruction unless the remaining source text matches exactly.
+        items[0] = ("otal noncurrent liabilities", cell)
+        assert row_label(items, words) == "otal noncurrent liabilities"
+
+        # A word wholly inside the cell is not proof of clipping.
+        items[0] = ("otal current liabilities", [first[0] - 1, *cell[1:]])
+        assert row_label(items, words) == "otal current liabilities"
+
+        # Do not invent a missing word from a neighboring row.
+        items[0] = (
+            "otal current liabilities",
+            [cell[0], cell[1] + 20, cell[2], cell[3] + 20],
+        )
+        assert row_label(items, words) == "otal current liabilities"
