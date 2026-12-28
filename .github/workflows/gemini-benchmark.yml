@@ -1,0 +1,83 @@
+name: Isolated Gemini benchmark
+
+# Explicitly restricted to the trusted, disposable evaluation branch.
+# No pull_request triggers, no production deployment, no persistent raw artifacts.
+on:
+  push:
+    branches: [benchmark/gemini-evaluation-once]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finproof-disposable-gemini-benchmark
+  cancel-in-progress: false
+
+jobs:
+  paired:
+    if: github.ref == 'refs/heads/benchmark/gemini-evaluation-once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      LLM_PROVIDER: gemini
+      LLM_MODEL: gemini-2.5-flash
+      LLM_MIN_INTERVAL_SECONDS: "6.1"
+      LLM_TIMEOUT_SECONDS: "30"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies (without API key)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          python -m pip install -r backend/requirements.txt
+      - name: Validate frozen inputs (without API key)
+        run: |
+          python -m evaluation.financebench.locked_inputs
+          python -m evaluation.financebench.prepare
+          python -m evaluation.financebench.download
+      - name: Run deterministic baseline (without API key)
+        run: |
+          D=evaluation/financebench/results
+          if ! python -m evaluation.financebench.run --allow-backend-changes --mode deterministic --output "$D/paired-deterministic.json" > "$RUNNER_TEMP/deterministic.log" 2>&1; then
+            echo "::error::Deterministic baseline failed"
+            exit 1
+          fi
+      - name: Run Gemini-assisted and hybrid arms
+        env:
+          LLM_API_KEY: ${{ secrets.FINPROOF_EVAL_GEMINI_KEY }}
+        run: |
+          if [ -z "$LLM_API_KEY" ]; then
+            echo "::error::Evaluation secret missing"
+            exit 1
+          fi
+          D=evaluation/financebench/results
+          for mode in api-assisted hybrid; do
+            if python -m evaluation.financebench.run --allow-backend-changes --mode "$mode" --max-api-calls 40 --output "$D/paired-$mode.json" > "$RUNNER_TEMP/$mode.log" 2>&1; then
+              echo "$mode completed"
+            else
+              echo "::error::$mode blocked or failed; stopping before further API spend"
+              if [ -f "$D/paired-$mode.json" ]; then
+                python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps({"counts":d["counts"],"provider_usage":d["config"]["provider_usage"]}, indent=2))' "$D/paired-$mode.json"
+              fi
+              exit 1
+            fi
+            if [ "$mode" = api-assisted ]; then sleep 61; fi
+          done
+      - name: Compare sealed predictions offline (without API key)
+        run: |
+          D=evaluation/financebench/results
+          python -m evaluation.financebench.compare --deterministic "$D/paired-deterministic.json" --api-assisted "$D/paired-api-assisted.json" --hybrid "$D/paired-hybrid.json" --manifest "$D/baseline-manifest.json" --pdf-manifest "$D/held-out-pdf-manifest.json" --questions evaluation/financebench/private_data/financebench_open_source.jsonl --output "$D/paired-comparison.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: financebench-paired-aggregate
+          path: evaluation/financebench/results/paired-comparison.json
+          if-no-files-found: error
+          retention-days: 7
