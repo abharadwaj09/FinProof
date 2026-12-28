@@ -20,6 +20,13 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from .integrity import (
+    load_blind_question_bytes,
+    read_frozen_inputs,
+    verify_prediction_binding,
+    verify_question_set,
+)
+
 SCALE_WORDS = {
     "thousand": Decimal(1000),
     "thousands": Decimal(1000),
@@ -1009,6 +1016,11 @@ def main() -> None:
         default=base / "results" / "held-out-predictions.json",
     )
     parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=base / "results" / "baseline-manifest.json",
+    )
+    parser.add_argument(
         "--pdf-manifest",
         type=Path,
         default=base / "results" / "held-out-pdf-manifest.json",
@@ -1028,15 +1040,23 @@ def main() -> None:
     if args.output_dir.exists() and any(args.output_dir.iterdir()):
         parser.error(f"Output directory is non-empty (create-only): {args.output_dir}")
 
-    pred_artifact = json.loads(args.predictions.read_text(encoding="utf-8"))
-    pdf_manifest = json.loads(args.pdf_manifest.read_text(encoding="utf-8"))
+    pred_bytes = args.predictions.read_bytes()
+    pred_artifact = json.loads(pred_bytes)
+    manifest, pdf_manifest, raw, manifest_hash, pdf_hash, question_hash = (
+        read_frozen_inputs(args.manifest, args.pdf_manifest, args.questions)
+    )
+    selected = load_blind_question_bytes(raw, manifest, pred_artifact["split"])
+    verify_question_set(selected, manifest, pred_artifact["split"])
+    verify_prediction_binding(
+        pred_artifact, selected, manifest_hash, pdf_hash, question_hash
+    )
     gold_rows = [
         json.loads(line)
-        for line in args.questions.read_text(encoding="utf-8-sig").splitlines()
+        for line in raw.decode("utf-8-sig").splitlines()
         if line.strip()
     ]
     report = grade_predictions(pred_artifact, gold_rows, pdf_manifest)
-    write_reports(report, args.output_dir, sha256_file(args.predictions))
+    write_reports(report, args.output_dir, hashlib.sha256(pred_bytes).hexdigest())
     print(json.dumps(report["numeric_summary"], indent=2))
     print(json.dumps(report["citation_summary"], indent=2))
     print(json.dumps(report["failure_classification"], indent=2))

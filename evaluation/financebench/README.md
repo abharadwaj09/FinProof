@@ -123,3 +123,21 @@ The output directory is create-only to protect first-pass artifacts. The source 
 - [FinanceBench paper](https://arxiv.org/abs/2311.11944)
 - [Pinned question data](https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/data/financebench_open_source.jsonl)
 - [Pinned document metadata](https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/data/financebench_document_information.jsonl)
+
+### Input integrity gate
+
+The download, runner and offline grader now recheck the frozen question-file
+SHA-256 and exact question-ID partition. The runner verifies that the PDF
+manifest belongs to the original question manifest, and copies each PDF into a
+sealed temporary stream while rechecking the PDF signature, size and SHA-256.
+Only the exact verified stream can reach the upload route. A missing or changed
+file becomes an explicit recorded execution failure, not a substituted source.
+
+The grader requires the original question and PDF manifests and checks their
+hashes against the sealed predictions, then rejects missing, duplicated or
+changed question metadata. Legacy sealed predictions without a redundant
+question-file hash remain compatible only when their original frozen manifest
+binds the same exact question bytes.
+
+The first locally reproduced holdout comparison is documented in
+[the aggregate report](../../docs/financebench-heldout-2026-12-28.md).
