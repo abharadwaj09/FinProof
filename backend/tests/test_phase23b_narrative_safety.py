@@ -217,3 +217,79 @@ def test_recognition_measurement_question_selects_measurement_rule():
     quote, _ = _pick_grounded_excerpt(item, question)
     assert "consideration it expects" in quote
     assert _is_relevant_narrative(item, quote, question, question)
+
+
+def test_causal_claim_must_be_relevant_even_if_indexed_as_regulatory():
+    question = "Why did research and development expenses increase in FY2025?"
+    quote = (
+        "We plan to continue investing in future research and development activities."
+    )
+    for evidence_type in ("legal_regulatory_narrative", "restatement_narrative"):
+        item = _item(
+            subsection_title="Product and service development",
+            evidence_type=evidence_type,
+        )
+        assert not _is_relevant_narrative(item, quote, question, question)
+
+
+def test_real_microsoft_rd_table_and_management_explanation(client, monkeypatch):
+    from decimal import Decimal
+    from pathlib import Path
+
+    monkeypatch.setenv("LLM_PROVIDER", "none")
+    monkeypatch.setenv("ENABLE_DENSE_RETRIEVAL", "false")
+    monkeypatch.setenv("ENABLE_RERANKING", "false")
+    path = Path(__file__).resolve().parents[2] / "datasets/reports/microsoft-2025.pdf"
+    headers = {"X-Session-Id": "msft-combined-evidence"}
+    upload = client.post(
+        "/documents",
+        headers=headers,
+        files={"file": (path.name, path.read_bytes(), "application/pdf")},
+        data={"company": "Microsoft Corporation"},
+    )
+    assert upload.status_code == 202
+    did = upload.json()["document_id"]
+    result = client.post(
+        "/ask",
+        headers=headers,
+        json={
+            "document_id": did,
+            "question": "What was the change in research and development expenses between FY2024 and FY2025, and what reasons did management provide?",
+        },
+    )
+    assert result.status_code == 200
+    answer = result.json()
+    assert answer["status"] == "verified"
+    assert Decimal(answer["result"]["value"]) == Decimal(2978000000)
+    assert answer["result"]["unit"] == "USD"
+    assert {
+        o["period"]: Decimal(o["value"]) * o["scale"] for o in answer["operands"]
+    } == {
+        "FY2024": Decimal(29510000000),
+        "FY2025": Decimal(32488000000),
+    }
+    assert len(answer["citations"]) == 2
+    assert all(
+        c["pdf_page_index"] == 52 and len(c["bbox"]) == 4 for c in answer["citations"]
+    )
+    assert answer["narrative_status"] == "supported"
+    claims = answer["narrative_claims"]
+    assert len(claims) == 1
+    assert claims[0]["verified"] is True
+    assert claims[0]["claim_type"] == "management_attribution"
+    assert claims[0]["document_id"] == did
+    assert claims[0]["pdf_page_index"] == 42
+    assert "investments in cloud and AI engineering" in claims[0]["quote"]
+    assert "Activision Blizzard acquisition" in claims[0]["quote"]
+    assert len(claims[0]["bbox"]) == 4
+
+    # Independently inspect the cited source cells and statement text, not only
+    # the API's own verification flags.
+    with pymupdf.open(path) as pdf:
+        cells = [
+            pdf[c["pdf_page_index"]].get_textbox(pymupdf.Rect(c["bbox"]))
+            for c in answer["citations"]
+        ]
+        assert {cell.strip().replace(",", "") for cell in cells} == {"32488", "29510"}
+        text = " ".join(pdf[42].get_textbox(pymupdf.Rect(claims[0]["bbox"])).split())
+        assert claims[0]["quote"] in text

@@ -567,13 +567,10 @@ def _is_relevant_narrative(
         bool(_CAUSAL_QUESTION_RE.search(question))
         and (not is_disclose_query or has_explicit_causal)
         and not is_legal_query
-        and item.evidence_type
-        not in {
-            "legal_regulatory_narrative",
-            "restatement_narrative",
-        }
     )
     if causal_req:
+        # A section classification is not proof of causality. In particular, Item 1
+        # business descriptions may be indexed as legal/regulatory prose.
         if item.evidence_type == "policy_narrative" and not re.search(
             r"\b(?:accounting\s+polic|policy)\b", focus, re.IGNORECASE
         ):
