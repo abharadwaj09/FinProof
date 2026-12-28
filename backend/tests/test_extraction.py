@@ -315,3 +315,14 @@ def test_grid_word_prefix_recovery_uses_visible_source_word():
             [cell[0], cell[1] + 20, cell[2], cell[3] + 20],
         )
         assert row_label(items, words) == "otal current liabilities"
+
+
+@pytest.mark.parametrize("abbreviation", ["PP&E", "PPE"])
+def test_capex_exact_parenthetical_abbreviation(abbreviation):
+    label = f"Purchases of property, plant and equipment ({abbreviation})"
+    assert lookup("cash_flow", "investing", label) == "capex"
+    assert lookup("balance", "", label) is None
+    assert lookup("cash_flow", "investing", f"Proceeds from {label}") is None
+    assert lookup("cash_flow", "investing", label + " excluding subsidiaries") is None
+    # Preserve the source's cash-outflow convention rather than negating it.
+    assert parse_value("(1,250)") == Decimal(-1250)
