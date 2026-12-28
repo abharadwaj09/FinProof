@@ -19,6 +19,8 @@ from urllib.parse import urlparse
 import httpx
 import pymupdf
 
+from .integrity import read_questions, verify_question_set
+
 PDF_SIGNATURE = b"%PDF-"
 UPSTREAM_PDF_BASE = (
     "https://raw.githubusercontent.com/patronus-ai/financebench/"
@@ -270,12 +272,15 @@ def main() -> None:
     if args.output.exists():
         parser.error(f"Output already exists; choose a new path: {args.output}")
 
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    manifest_bytes = args.manifest.read_bytes()
+    manifest = json.loads(manifest_bytes)
+    raw, _ = read_questions(args.questions, manifest)
     question_rows = [
         json.loads(line)
-        for line in args.questions.read_text(encoding="utf-8-sig").splitlines()
+        for line in raw.decode("utf-8-sig").splitlines()
         if line.strip()
     ]
+    verify_question_set(question_rows, manifest, "all")
     docs = select_documents(manifest, question_rows, args.split)
 
     results: list[dict] = []
@@ -305,7 +310,7 @@ def main() -> None:
         "schema_version": 1,
         "split": args.split,
         "manifest_path": str(args.manifest),
-        "manifest_sha256": sha256_file(args.manifest),
+        "manifest_sha256": sha256_bytes(manifest_bytes),
         "pdf_dir": str(args.pdf_dir),
         "generated_at": datetime.now(UTC).isoformat(),
         "counts": {

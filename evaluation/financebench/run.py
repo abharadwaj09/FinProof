@@ -23,6 +23,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from .integrity import (
+    load_blind_question_bytes,
+    read_frozen_inputs,
+    verified_pdf_stream,
+    verify_question_set,
+)
+
 BASELINE_COMMIT = "1cc29fcbfdcd1fae6cf91ade9a84c4bde7500e83"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / "backend"
@@ -151,30 +158,7 @@ def load_blind_questions(
     split: str,
 ) -> list[dict]:
     """Load ONLY question metadata and text; never touch gold answers or evidence."""
-    if split == "all":
-        allowed_ids = None
-    else:
-        allowed_ids = set(manifest["split"][split]["question_ids"])
-    selected: list[dict] = []
-    with questions_path.open(encoding="utf-8-sig") as source:
-        for line in source:
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            qid = str(row["financebench_id"])
-            if allowed_ids is not None and qid not in allowed_ids:
-                continue
-            # Explicitly copy only non-gold fields.
-            selected.append(
-                {
-                    "financebench_id": qid,
-                    "company": row["company"],
-                    "doc_name": row["doc_name"],
-                    "question_type": row["question_type"],
-                    "question": row["question"],
-                }
-            )
-    return selected
+    return load_blind_question_bytes(questions_path.read_bytes(), manifest, split)
 
 
 def run_evaluation(
@@ -281,7 +265,7 @@ def run_evaluation(
                     ingest_error: str | None = None
                     http_status: int | None = None
                     try:
-                        with pdf_path.open("rb") as handle:
+                        with verified_pdf_stream(pdf_path, pdf_info) as handle:
                             resp = client.post(
                                 "/documents",
                                 headers=headers,
@@ -475,9 +459,11 @@ def main() -> None:
     integrity = verify_baseline_integrity(
         require_backend_match=not args.allow_backend_changes
     )
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    pdf_manifest = json.loads(args.pdf_manifest.read_text(encoding="utf-8"))
-    blind_questions = load_blind_questions(args.questions, manifest, args.split)
+    manifest, pdf_manifest, raw, manifest_hash, pdf_hash, question_hash = (
+        read_frozen_inputs(args.manifest, args.pdf_manifest, args.questions)
+    )
+    blind_questions = load_blind_question_bytes(raw, manifest, args.split)
+    verify_question_set(blind_questions, manifest, args.split)
 
     started_at = datetime.now(UTC).isoformat()
     run_data = run_evaluation(
@@ -505,8 +491,9 @@ def main() -> None:
             "session_isolation": "one X-Session-Id per document",
             "routes": ["POST /documents", "GET /documents/{id}/status", "POST /ask"],
         },
-        "manifest_sha256": sha256_file(args.manifest),
-        "pdf_manifest_sha256": sha256_file(args.pdf_manifest),
+        "manifest_sha256": manifest_hash,
+        "pdf_manifest_sha256": pdf_hash,
+        "question_file_sha256": question_hash,
         "started_at": started_at,
         "finished_at": finished_at,
         "peak_rss_mb": run_data["peak_rss_mb"],
