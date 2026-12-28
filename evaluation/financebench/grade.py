@@ -165,6 +165,46 @@ def apply_question_currency_scale(
     )
 
 
+_RATIO_TARGET = re.compile(
+    r"\b(?:what (?:is|was|are|were)|calculate|compute|determine|find)\b"
+    r"[^?!.]{0,160}?\bratio\b",
+    re.IGNORECASE,
+)
+_RATIO_NON_TARGET = re.compile(
+    r"\b(?:using|from|given|based on|assuming|according to|as input)\b",
+    re.IGNORECASE,
+)
+_RATIO_AMBIGUOUS = re.compile(
+    r"%|\b(?:percent\w*|pp|bps|basis points?|change|difference|growth|"
+    r"compare\w*|increase\w*|decrease\w*|in (?:days|years|usd|eur|gbp|"
+    r"thousands?|millions?|billions?))\b",
+    re.IGNORECASE,
+)
+
+
+def interpret_explicit_ratio_gold(
+    gold: ParsedQuantity, question: str
+) -> ParsedQuantity | None:
+    """Interpret a truly unlabeled numeric gold only for an explicit ratio target.
+
+    This is a supplemental diagnostic, never a substitution for the raw gold
+    grade. It neither converts percentages nor guesses units from a prediction.
+    """
+    if gold.unit_kind != "number" or gold.currency or gold.scale_label:
+        return None
+    match = NUMERIC_GOLD_RE.fullmatch(gold.raw.strip().replace("\u00a0", " "))
+    if not match or any(match.group(k) for k in ("cur_pre", "unit_post", "unit_post2")):
+        return None
+    target = _RATIO_TARGET.search(question)
+    if (
+        target is None
+        or _RATIO_NON_TARGET.search(target.group())
+        or _RATIO_AMBIGUOUS.search(question)
+    ):
+        return None
+    return ParsedQuantity(gold.value, "ratio", None, None, gold.raw)
+
+
 def compare_magnitude_quantities(gold: ParsedQuantity, pred: ParsedQuantity) -> dict:
     """Report magnitude agreement separately from sign convention agreement."""
     gold_magnitude = ParsedQuantity(
@@ -514,6 +554,14 @@ def grade_predictions(
                 if pred_qty is not None
                 else None
             )
+            ratio_gold = interpret_explicit_ratio_gold(
+                gold_qty, gold.get("question", "")
+            )
+            ratio_comparison = (
+                compare_quantities(ratio_gold, pred_qty)
+                if ratio_gold is not None and pred_qty is not None
+                else None
+            )
             magnitude_comparison = (
                 compare_magnitude_quantities(question_scale_gold, pred_qty)
                 if pred_qty is not None
@@ -571,6 +619,8 @@ def grade_predictions(
                         "scale_label": question_scale_gold.scale_label,
                     },
                     "question_scale_aware_comparison": question_scale_comparison,
+                    "explicit_ratio_unit_omitted": ratio_gold is not None,
+                    "supplemental_ratio_comparison": ratio_comparison,
                     "magnitude_and_sign_comparison": magnitude_comparison,
                     "failure_category": failure_cat,
                     "taxonomy_category": taxonomy_cat,
@@ -664,6 +714,19 @@ def grade_predictions(
         if r["question_scale_aware_comparison"]
         and r["question_scale_aware_comparison"]["tolerance_with_unit"]
     )
+    ratio_candidates = sum(r["explicit_ratio_unit_omitted"] for r in graded_numeric)
+    ratio_exact = sum(
+        1
+        for r in graded_numeric
+        if r["supplemental_ratio_comparison"]
+        and r["supplemental_ratio_comparison"]["exact_with_unit"]
+    )
+    ratio_tol = sum(
+        1
+        for r in graded_numeric
+        if r["supplemental_ratio_comparison"]
+        and r["supplemental_ratio_comparison"]["tolerance_with_unit"]
+    )
     magnitude_tol_unit = sum(
         1
         for r in graded_numeric
@@ -739,6 +802,14 @@ def grade_predictions(
             ),
             "question_scale_aware_tolerance_with_unit_and_currency": rate(
                 question_scale_tol_unit, num_total
+            ),
+            "explicit_ratio_unit_omitted_candidates": ratio_candidates,
+            "supplemental_ratio_exact_with_unit": rate(ratio_exact, ratio_candidates),
+            "supplemental_ratio_tolerance_with_unit": rate(ratio_tol, ratio_candidates),
+            "supplemental_ratio_caveat": (
+                "Separate diagnostic on explicitly requested ratios with truly unitless "
+                "gold answers only. Refusals remain in its denominator. No strict score, "
+                "failure classification, percentage conversion or original gold is changed."
             ),
             "magnitude_tolerance_with_unit_and_currency": rate(
                 magnitude_tol_unit, num_total
@@ -869,6 +940,10 @@ def write_reports(report: dict, out_dir: Path, predictions_sha256: str) -> None:
         f"- Unit & currency correct (among answered): **{fmt_rate(ns['unit_and_currency_correct_among_answered'])}**",
         f"- Question-scale-aware exact + unit/currency: **{fmt_rate(ns['question_scale_aware_exact_with_unit_and_currency'])}**",
         f"- Question-scale-aware tolerance + unit/currency: **{fmt_rate(ns['question_scale_aware_tolerance_with_unit_and_currency'])}**",
+        f"- Explicit ratio / unlabeled gold candidates: **{ns['explicit_ratio_unit_omitted_candidates']}**",
+        f"- Supplemental ratio exact with unit: **{fmt_rate(ns['supplemental_ratio_exact_with_unit'])}**",
+        f"- Supplemental ratio tolerance with unit: **{fmt_rate(ns['supplemental_ratio_tolerance_with_unit'])}**",
+        f"> {ns['supplemental_ratio_caveat']}",
         f"- Magnitude-only tolerance + unit/currency (sign ignored): **{fmt_rate(ns['magnitude_tolerance_with_unit_and_currency'])}**",
         f"- Sign match among magnitude matches: **{fmt_rate(ns['sign_match_among_magnitude_tolerance_matches'])}**",
         f"> {ns['scale_and_sign_caveat']}",

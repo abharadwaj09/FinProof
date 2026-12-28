@@ -12,6 +12,7 @@ from evaluation.financebench.grade import (
     compare_magnitude_quantities,
     compare_quantities,
     grade_predictions,
+    interpret_explicit_ratio_gold,
     is_valid_bbox,
     parse_gold_numeric,
     parse_system_quantity,
@@ -419,3 +420,113 @@ def test_question_scale_is_not_applied_twice_when_gold_has_scale_suffix():
 
     assert adjusted.value == Decimal(10000000)
     assert adjusted.scale_label == "million"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What was Acme's operating cash flow ratio in FY2024?",
+        "Calculate the current ratio for FY2024.",
+        "Determine the debt to equity ratio.",
+    ],
+)
+def test_explicit_ratio_interpretation_preserves_raw_gold(question):
+    gold = parse_gold_numeric("0.80")
+    assert gold is not None
+    interpreted = interpret_explicit_ratio_gold(gold, question)
+    assert interpreted is not None and interpreted.unit_kind == "ratio"
+    assert interpreted.value == gold.value and interpreted.raw == gold.raw
+    assert gold.unit_kind == "number"
+    pred = parse_system_quantity(
+        {"result": {"value": "0.80", "result_type": "ratio", "unit": "x"}}
+    )
+    assert pred is not None
+    assert not compare_quantities(gold, pred)["tolerance_with_unit"]
+    assert compare_quantities(interpreted, pred)["tolerance_with_unit"]
+
+
+@pytest.mark.parametrize(
+    "answer,question",
+    [
+        ("0.80%", "What was the operating cash flow ratio?"),
+        ("0.80x", "What was the operating cash flow ratio?"),
+        ("$0.80", "What was the operating cash flow ratio?"),
+        ("0.80 days", "What was the operating cash flow ratio?"),
+        ("0.80 years", "What was the operating cash flow ratio?"),
+        ("0.80 per share", "What was the operating cash flow ratio?"),
+        ("0.80 million", "What was the operating cash flow ratio?"),
+        ("0.80", "What was the operating cash flow ratio as a percentage?"),
+        ("0.80", "What was revenue using the current ratio?"),
+        ("0.80", "What was the change in current ratio?"),
+        ("0.80", "What was revenue?"),
+    ],
+)
+def test_ratio_interpretation_refuses_explicit_or_ambiguous_units(answer, question):
+    gold = parse_gold_numeric(answer)
+    assert gold is not None
+    assert interpret_explicit_ratio_gold(gold, question) is None
+
+
+def test_supplemental_ratio_grade_is_separate_from_strict_and_counts_refusals():
+    question = "What was the operating cash flow ratio in FY2024?"
+    common = {
+        "company": "Acme",
+        "doc_name": "ACME_2024_10K",
+        "question_type": "metrics-generated",
+        "question": question,
+    }
+    gold = [
+        {
+            **common,
+            "financebench_id": key,
+            "answer": "0.80",
+            "evidence": [{"evidence_page_num": 1}],
+        }
+        for key in ("verified", "refused", "percent", "wrong-sign")
+    ]
+    results = {
+        "verified": {
+            "status": "verified",
+            "result": {"value": "0.80", "result_type": "ratio", "unit": "x"},
+        },
+        "refused": {"status": "insufficient_evidence", "result": None},
+        "percent": {
+            "status": "verified",
+            "result": {"value": "0.80", "result_type": "percent", "unit": "%"},
+        },
+        "wrong-sign": {
+            "status": "verified",
+            "result": {"value": "-0.80", "result_type": "ratio", "unit": "x"},
+        },
+    }
+    predictions = [
+        {
+            **common,
+            "financebench_id": key,
+            "execution_status": "ok",
+            "latency_ms": 1,
+            "response": {**result, "citations": []},
+        }
+        for key, result in results.items()
+    ]
+    report = grade_predictions(
+        {
+            "predictions": predictions,
+            "ingestion": [],
+            "split": "development",
+            "split_label": "synthetic",
+            "integrity": {},
+            "config": {},
+        },
+        gold,
+        {"documents": []},
+    )
+    ns = report["numeric_summary"]
+    assert ns["tolerance_with_unit_and_currency"]["hits"] == 0
+    assert ns["explicit_ratio_unit_omitted_candidates"] == 4
+    assert ns["supplemental_ratio_tolerance_with_unit"] == {
+        "hits": 1,
+        "total": 4,
+        "pct": 25.0,
+    }
+    assert ns["supplemental_ratio_exact_with_unit"]["hits"] == 1

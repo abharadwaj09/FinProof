@@ -88,6 +88,7 @@ FinanceBench answers are not all simple numbers. In the pinned sample, all 50 me
 Report separate metrics:
 
 1. **Metrics-generated numeric score:** exact/declared-tolerance numeric match, unit match and answer coverage.
+   The supplemental ratio-unit diagnostic covers only questions explicitly asking for a ratio when the gold answer is a bare numeric value. The diagnostic interprets the omitted dimensionless unit without changing the value; stated units, percentages, changes and ambiguous targets are excluded. Refusals remain in its candidate denominator. The strict published-gold metrics and failure classes remain unchanged.
 2. **Domain-relevant and novel-generated:** numeric-only answers may be automatically graded; narrative answers require a documented human rubric/review. Do not use string similarity as a substitute for correctness.
 3. **Citation page precision and recall:** compare returned `pdf_page_index` values to the annotated zero-indexed evidence page set. Report citation bounding-box presence separately. Page agreement alone does not prove cell-level precision.
 4. **Verification safety:** count verified answers unsupported by annotated evidence, wrong-period/wrong-unit answers and incorrect refusals.
