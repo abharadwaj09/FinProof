@@ -87,6 +87,26 @@ multi-year comparisons and unsupported qualifiers cause clarification. The
 formula and its definition note are deterministic; a model cannot override
 these conventions. External benchmark coverage remains unmeasured.
 
+## Explicit operating cash flow ratio
+
+For a question naming the operating cash flow ratio and explicitly defining it
+as operating cash flow divided by total current liabilities, FinProof computes
+a dimensionless ratio for one fiscal year. The numerator must be the monetary
+cash-flow-statement operating cash flow; the denominator must be positive total
+current liabilities from the balance sheet. Both must have matching annual FY
+labels and the same known fiscal end date in the same filing. When the flow
+start date is available, its inclusive duration must represent an annual
+calendar or 52/53-week fiscal year. The primary-statement annual FY column is
+used when a start date is not extracted. Negative operating cash flow is valid.
+
+The source cells, scales/currency, issuer, consolidated scope or other matching
+scope, accounting basis, and restatement status still undergo the existing
+verification. A missing definition, alternate denominator, average/opening
+balance, percentage representation, adjustments, multiple years, or an
+unsupported issuer reference must not silently change the formula. The
+definition is included in the verified answer, and the plan is deterministic,
+not provider-dependent.
+
 ## Server Python replay
 
 For each otherwise-verified numeric calculation and direct lookup, the backend

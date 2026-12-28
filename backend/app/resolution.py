@@ -259,7 +259,11 @@ def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Pl
     if problem:
         return Plan(clarification=problem)
     explicit = {STATEMENTS[m[0]] for m in STATEMENT.finditer(text)}
-    if len(explicit) > 1:
+    if len(explicit) > 1 and not (
+        parsed.family == "operating_cash_flow_ratio"
+        and explicit == {"cash_flow", "balance"}
+        and parsed.expression is not None
+    ):
         return Plan(clarification="Which single statement should I use?")
     if parsed.operation == "multi_hop" and parsed.expression is not None:
         return _resolve_expression(parsed, rows, explicit, text)

@@ -44,6 +44,50 @@ def _year(fact: Fact) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def annual_operating_cash_flow_ratio(
+    node: Call, facts: dict[str, Fact]
+) -> StockFlowAlignment:
+    """Require annual flow and closing liability facts from the same filing."""
+    if node.op not in {"ratio", "divide", "margin"} or len(node.args) != 2:
+        return StockFlowAlignment(False)
+    if not all(isinstance(arg, str) for arg in node.args):
+        return StockFlowAlignment(False)
+    a, b = (facts[key] for key in node.args)
+    if {a.metric_normalized, b.metric_normalized} != {
+        "operating_cash_flow",
+        "current_liabilities",
+    }:
+        return StockFlowAlignment(False)
+    flow, stock = (a, b) if a.metric_normalized == "operating_cash_flow" else (b, a)
+    invalid = StockFlowAlignment(True)
+    if (
+        flow.document_id != stock.document_id
+        or flow.statement != "cash_flow"
+        or flow.period_type != "duration"
+        or stock.statement != "balance"
+        or stock.period_type != "instant"
+        or _year(flow) is None
+        or flow.period != stock.period
+        or flow.period_end_date is None
+        or flow.period_end_date != stock.period_end_date
+        or any(
+            f.fact_type != "monetary" or not f.value.is_finite() or f.scale <= 0
+            for f in (flow, stock)
+        )
+        or stock.value <= 0
+        or stock.period_start_date is not None
+        or (
+            flow.period_start_date is not None
+            and (flow.period_end_date - flow.period_start_date).days + 1
+            not in _ANNUAL_LENGTHS
+        )
+    ):
+        return invalid
+    return StockFlowAlignment(
+        True, FiscalAnchor(flow.period, flow.period_end_date, None)
+    )
+
+
 def _direct_annual_stock_flow(node: Call, facts: dict[str, Fact]) -> StockFlowAlignment:
     """Identify a direct annual flow and an average of opening/closing stocks."""
     if node.op not in {"ratio", "divide"} or len(node.args) != 2:

@@ -352,6 +352,14 @@ def question_check(question, company, rows, ids, formula):
     )
     request = RuleParser().parse(question, catalog)
     explicit = {STATEMENTS[m[0]] for m in STATEMENT.finditer(text)}
+    if (
+        request.family == "operating_cash_flow_ratio"
+        and explicit
+        and explicit != {"cash_flow", "balance"}
+    ):
+        return failed(
+            "The operating cash flow ratio requires both the cash flow statement and balance sheet."
+        )
 
     if (
         request.operation == "multi_hop"

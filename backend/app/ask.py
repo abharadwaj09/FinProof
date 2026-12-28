@@ -49,7 +49,7 @@ from .pipeline import UploadError, session_key
 from .question_parser.cross_doc import cross_doc_question_check, plan_cross_document
 from .question_parser.disclosure_plan import plan_disclosure
 from .question_parser.llm import LLMParser, configuration, parse_cross_document_with_llm
-from .question_parser.multihop import WORKING_CAPITAL_DAY_FAMILIES
+from .question_parser.multihop import DETERMINISTIC_FORMULA_FAMILIES
 from .question_parser.rules import ADVICE, LATEST, UNSAFE, Catalog, Parsed
 from .resolution import resolve
 from .storage import pdf_source
@@ -495,7 +495,7 @@ def sentence(parsed, data, question, definition_note=None):
             value = f"{Decimal(res['value']):.2f} percentage points"
         clean_note = definition_note.rstrip(".") if definition_note else None
         prominent_note = f" ({clean_note})" if clean_note else ""
-        if fam in WORKING_CAPITAL_DAY_FAMILIES:
+        if fam in DETERMINISTIC_FORMULA_FAMILIES:
             target = fam.replace("_", " ").capitalize()
             year = max(parsed.periods)
             return f"{target} for {year} was {value}{prominent_note}."
@@ -1441,7 +1441,7 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     diag_category: str | None = None
     if (
         plan.clarification
-        and parsed.family not in WORKING_CAPITAL_DAY_FAMILIES
+        and parsed.family not in DETERMINISTIC_FORMULA_FAMILIES
         and not UNSAFE.search(normalize(quant_question))
         and not ADVICE.search(normalize(quant_question))
         and "does not match" not in plan.clarification
