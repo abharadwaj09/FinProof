@@ -150,6 +150,13 @@ dimensions, time, scope and arithmetic. The ordered checks are
 8. Execute the exact backend-generated Decimal Python and require its result
    to match the calculation engine exactly.
 
+Question scope checks normalize bounded evidence-request phrases (for example,
+"calculate or extract the answer") without removing their trailing statement,
+issuer, or segment references. Analyst-perspective text and historical-name
+parentheticals remain visible to the closed grammar. Only an explicitly
+curated issuer rename can extend the accepted company-name set; arbitrary
+historical names and unrelated companies are not discarded.
+
 A failure in checks 1–6 or 8 withholds the number and yields
 `insufficient_evidence`. A plausibility warning alone yields
 `verified_with_caveats`. Otherwise status is `verified`. These checks

@@ -32,15 +32,30 @@ _INSTRUCTION_CLAUSES = (
         r"\bround\s+(?:(?:your\s+)?answer\s+)?to\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+decimal\s+places?\b",
         re.IGNORECASE,
     ),
-    re.compile(
-        r"\bapproach\s+the\s+question\s+by\s+assuming\b.*$",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\bbase\s+your\s+judgments?\b.*$",
-        re.IGNORECASE,
-    ),
 )
+
+# Normalize only recognizable instruction phrases, never the trailing source
+# or company/segment text. This avoids expanding the global word allow-list.
+_EVIDENCE_INSTRUCTIONS = (
+    (r"\b(?:calculate|compute) or extract the answer\b", "calculate the answer"),
+    (r"\bby relying on the details\b", "using the details"),
+    (r"\bplease utilize information\b", "please use information"),
+    (
+        (
+            r"\byou are an investment banker and your only resource(?: s)? "
+            r"to answer the following question is(?: are)?\b"
+        ),
+        "use",
+    ),
+    (r"\bclearly displayed in\b", "clearly shown in"),
+)
+
+
+def _normalize_evidence_instructions(text: str) -> str:
+    for pattern, replacement in _EVIDENCE_INSTRUCTIONS:
+        text = re.sub(pattern, replacement, text)
+    return text
+
 
 _GENERIC_BRAND_PREFIX = frozenset(
     {
@@ -427,20 +442,10 @@ def scope_problem(question, company, entity=None, peer_companies=None):
     # their words to the global allow-list, where they could hide company names.
     for instruction in _INSTRUCTION_CLAUSES:
         raw = instruction.sub(" ", raw)
-    # Normalize possessives before checking whether the filing issuer appears.
-    normalized_raw = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
-    current_company_named = any(
-        re.search(rf"\b(?:the\s+)?{re.escape(name)}\b", normalized_raw)
-        for name in names
-    )
-    if current_company_named:
-        raw = re.sub(
-            r"\(\s*formerly\s+known\s+as\s+[^)]*\)",
-            " ",
-            raw,
-            flags=re.IGNORECASE,
-        )
+    # Keep the historical parenthetical visible to the ordinary scope check.
+    # Only the curated pair above extends the accepted issuer names.
     text = normalize(re.sub(r"['’]s\b", "", raw, flags=re.IGNORECASE))
+    text = _normalize_evidence_instructions(text)
     text = re.sub(r"^(?:the)\s+", "", text)
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(rf"\b(?:the\s+)?{re.escape(name)}\b", " ", text)
