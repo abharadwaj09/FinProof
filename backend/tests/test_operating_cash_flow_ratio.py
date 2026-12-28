@@ -139,7 +139,14 @@ def test_fiscal_alignment_rejects_bad_evidence(key, field, value):
     assert result.applicable and result.anchor is None
 
 
-def test_bundled_pdf_ratio(client, monkeypatch):
+@pytest.mark.parametrize(
+    "statements",
+    [
+        "cash flow statement and balance sheet",
+        "statement of cash flows and statement of financial position",
+    ],
+)
+def test_bundled_pdf_ratio(client, monkeypatch, statements):
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.setenv("MAX_UPLOAD_BYTES", str(REPORT.stat().st_size))
     owner = {"X-Session-Id": "ocf-ratio-owner"}
@@ -153,7 +160,7 @@ def test_bundled_pdf_ratio(client, monkeypatch):
     doc = uploaded.json()["document_id"]
     question = BASE + (
         " defined as operating cash flow divided by current liabilities "
-        "using information from the cash flow statement and balance sheet"
+        f"using information from the {statements}"
     )
     response = client.post(
         "/ask", headers=owner, json={"document_id": doc, "question": question}
@@ -201,3 +208,27 @@ def test_question_verifies_operand_order_and_period():
     assert not question_check(
         BASE, "Example Corp", rows, ["F1", "F2"], "ratio(F1,F2)"
     ).passed
+
+
+def test_statement_aliases_do_not_allow_unrequested_evidence():
+    facts = _facts()
+    rows = list(facts.values())
+    q = BASE + " defined as operating cash flow divided by current liabilities"
+    assert question_check(
+        q + " using the statement of cash flows and statement of financial position",
+        "Example Corp",
+        rows,
+        ["F1", "F2"],
+        "ratio(F1,F2)",
+    ).passed
+    for source in (
+        "statement of financial position",
+        "statement of income and statement of cash flows",
+    ):
+        assert not question_check(
+            q + " using only the " + source,
+            "Example Corp",
+            rows,
+            ["F1", "F2"],
+            "ratio(F1,F2)",
+        ).passed
