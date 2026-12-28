@@ -32,8 +32,13 @@ class Footnote(BaseModel):
     disclosure_id: str | None = None
     bbox: list[float] | None = None
     relation_status: Literal[
-        "indexed_reference", "topic_candidate", "unresolved_marker"
+        "indexed_reference",
+        "source_reference_verified",
+        "topic_candidate",
+        "unresolved_marker",
     ] = "unresolved_marker"
+    reference_pdf_page_index: int | None = None
+    reference_bbox: list[float] | None = None
 
 
 def links(label: str, index: int, pages: list[str]) -> list[Footnote]:

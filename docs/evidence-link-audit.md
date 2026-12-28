@@ -25,3 +25,20 @@ Remaining 23C work: independently reopen source spans before asserting verified
 edges; define relation-specific validation and provenance; integrate validated
 relations into answer traces. The full frozen benchmark (23B), general table
 hierarchies (23D), legal evidence (23E) and OCR (23F) remain separate work.
+
+## Phase 23C.2 — independent proof of an inline PDF reference
+
+For an indexed explicit numbered note reference, the fact-detail route now
+reopens the same stored PDF. It verifies the fact's exact source-cell text and
+the complete inline label on the same physical row to the left, then locates a
+unique matching heading in the original PDF pages. The heading must match the
+indexed title and page and lie within the indexed heading box. Proof returns the
+original PDF row-label and heading boxes, their physical page indices, and the
+source excerpt (rather than the potentially stale index excerpt).
+
+Only this narrow relationship is called `source_reference_verified`.
+The bounds are 350 PDF pages and five million extracted characters; unsupported multiline labels, separate reference
+columns, missing source bytes, conflicting headings, and coordinate or text
+mismatches remain indexed-only. Topic matches are never promoted. This is
+not a claim that note contents qualify, define, contradict, or reconcile any
+statement amount; those still require relation-specific proof.
