@@ -143,3 +143,56 @@ binds the same exact question bytes.
 
 The first locally reproduced holdout comparison is documented in
 [the aggregate report](../../docs/financebench-heldout-2026-12-28.md).
+
+## Controlled Gemini comparison (post-baseline diagnostic)
+
+The runner defaults to no API. Explicitly opt in to compare the **same frozen
+split, PDFs, and committed backend** in three arms:
+
+- `deterministic`: rules only, zero provider attempts.
+- `api-assisted`: existing API-first eligible question parsing; deterministic
+  formula and policy guards remain authoritative.
+- `hybrid`: rules-first for complete local numeric plans; Gemini is available
+  for eligible unresolved plans. Both live modes allow optional narrative
+  retrieval-term expansion, not LLM-generated financial answers.
+
+The actual question and catalog metadata (metric names, periods, operations)
+can be sent to Gemini. No annotated answers, filing text, or extracted numeric
+facts are supplied to the parser. The comparison is not a new blind holdout.
+Keep production routing and the original submission unchanged.
+
+In a trusted Bash terminal, use an existing, authorized Gemini key. Do not
+paste it into chat, commit it, or put it into a command-line argument. Choose
+a Gemini model enabled for the project; the runner does not assume any model
+is available for free. A dedicated evaluation project/credential and no other
+concurrent traffic on its quota are recommended.
+
+```bash
+export LLM_PROVIDER=gemini
+read -rp 'Gemini model ID: ' LLM_MODEL
+export LLM_MODEL
+read -rsp 'Gemini API key: ' LLM_API_KEY; echo
+export LLM_API_KEY
+export LLM_MIN_INTERVAL_SECONDS=6.1
+set -e
+D=evaluation/financebench/results
+python -m evaluation.financebench.run --allow-backend-changes --mode deterministic --output "$D/paired-deterministic.json"
+python -m evaluation.financebench.run --allow-backend-changes --mode api-assisted --max-api-calls 40 --output "$D/paired-api-assisted.json"
+sleep 61
+python -m evaluation.financebench.run --allow-backend-changes --mode hybrid --max-api-calls 40 --output "$D/paired-hybrid.json"
+unset LLM_API_KEY
+python -m evaluation.financebench.compare --deterministic "$D/paired-deterministic.json" --api-assisted "$D/paired-api-assisted.json" --hybrid "$D/paired-hybrid.json" --manifest "$D/baseline-manifest.json" --pdf-manifest "$D/held-out-pdf-manifest.json" --questions evaluation/financebench/private_data/financebench_open_source.jsonl --output "$D/paired-comparison.json"
+```
+
+Use a new output prefix for each attempt. Run the live arms serially and wait at
+least 61 seconds between independent processes; within one isolated evaluation
+process, the runner enforces at least 6.1 seconds between every outbound
+generation attempt, including 429 retries (at most 10 RPM). The call cap is 40
+per live arm by default. This is a process-local limit, not a shared-project
+quota guarantee: avoid any other Gemini usage on that quota while testing.
+If an arm exhausts its budget or gets no nonempty provider content, its
+predictions are sealed but the CLI exits nonzero and comparison rejects it.
+HTTP failures, retries and missing token metadata are visible in the aggregate.
+Token totals are observed response counts, not billed cost; narrative answers
+must be independently reviewed and strict numerical failures among verified
+responses must be investigated before changing any production default.

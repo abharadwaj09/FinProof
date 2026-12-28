@@ -48,7 +48,12 @@ from .narrative import (
 from .pipeline import UploadError, session_key
 from .question_parser.cross_doc import cross_doc_question_check, plan_cross_document
 from .question_parser.disclosure_plan import plan_disclosure
-from .question_parser.llm import LLMParser, configuration, parse_cross_document_with_llm
+from .question_parser.llm import (
+    LLMParser,
+    configuration,
+    parse_cross_document_with_llm,
+    routing_mode,
+)
 from .question_parser.multihop import DETERMINISTIC_FORMULA_FAMILIES
 from .question_parser.rules import ADVICE, LATEST, UNSAFE, Catalog, Parsed
 from .resolution import resolve
@@ -255,6 +260,7 @@ class PlanCache:
             TAXONOMY_VERSION,
             PARSER_VERSION,
             configuration(),
+            routing_mode(),
             question.casefold(),
             doc.company,
             sha256(repr(index).encode()).digest(),

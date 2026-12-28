@@ -2,7 +2,8 @@
 
 Strictly blind to gold answers: only uploads verified PDFs via POST /documents
 and sends raw question text via POST /ask against a disposable SQLite stack
-with LLM_PROVIDER=none, dense retrieval disabled, and reranking disabled.
+with explicit provider routing, dense retrieval disabled, and reranking disabled.
+The default is deterministic; live modes require a securely injected key.
 Seals raw predictions in a create-only artifact before offline grading.
 """
 
@@ -12,7 +13,9 @@ import argparse
 import ctypes
 import ctypes.wintypes
 import json
+import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -161,12 +164,62 @@ def load_blind_questions(
     return load_blind_question_bytes(questions_path.read_bytes(), manifest, split)
 
 
+def evaluation_config(mode: str, max_api_calls: int) -> tuple[dict, dict]:
+    if mode not in {"deterministic", "api-assisted", "hybrid"}:
+        raise ValueError("Unknown evaluation mode")
+    if type(max_api_calls) is not int or not 1 <= max_api_calls <= 200:
+        raise ValueError("API call cap must be between 1 and 200")
+    live = mode != "deterministic"
+    provider = os.getenv("LLM_PROVIDER", "").lower() if live else "none"
+    model = os.getenv("LLM_MODEL", "") if live else ""
+    key = os.getenv("LLM_API_KEY", "") if live else ""
+    if live and (
+        provider != "gemini"
+        or not re.fullmatch(r"gemini-[a-zA-Z0-9_.-]+", model)
+        or not key.strip()
+    ):
+        raise ValueError(
+            "Live evaluation requires LLM_PROVIDER=gemini, LLM_MODEL and a securely injected LLM_API_KEY"
+        )
+    interval = float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "6.1")) if live else 0.0
+    timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "8")) if live else 8.0
+    if not (
+        math.isfinite(interval)
+        and (6.1 if live else 0) <= interval <= 60
+        and math.isfinite(timeout)
+        and 1 <= timeout <= 60
+    ):
+        raise ValueError("Invalid provider interval or timeout")
+    routing = "rules_first" if mode == "hybrid" else "api_first"
+    env = {
+        "LLM_PROVIDER": provider,
+        "LLM_MODEL": model,
+        "LLM_API_KEY": key,
+        "LLM_ROUTING": routing,
+        "LLM_MIN_INTERVAL_SECONDS": str(interval),
+        "LLM_TIMEOUT_SECONDS": str(timeout),
+    }
+    config = {
+        "provider_mode": mode,
+        "llm_provider": provider,
+        "llm_model": model,
+        "llm_routing": routing,
+        "max_api_calls": max_api_calls if live else 0,
+        "min_interval_seconds": interval,
+        "timeout_seconds": timeout,
+    }
+    return env, config
+
+
 def run_evaluation(
     questions: list[dict],
     pdf_manifest: dict,
     *,
     poll_timeout_s: float = 180.0,
+    mode: str = "deterministic",
+    max_api_calls: int = 40,
 ) -> dict:
+    provider_env, provider_config = evaluation_config(mode, max_api_calls)
     if str(BACKEND_DIR) not in sys.path:
         sys.path.insert(0, str(BACKEND_DIR))
 
@@ -186,8 +239,7 @@ def run_evaluation(
             "SEED_ON_START": "false",
             "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
             "UPLOAD_DIR": str(upload_dir),
-            "LLM_PROVIDER": "none",
-            "LLM_API_KEY": "",
+            **provider_env,
             "GEMINI_API_KEY": "",
             "OPENAI_API_KEY": "",
             "ENABLE_DENSE_RETRIEVAL": "false",
@@ -204,12 +256,22 @@ def run_evaluation(
                 env=os.environ.copy(),
             )
             from app.main import create_app
+            from app.question_parser.llm import reset_circuit_breaker
+            from app.question_parser.llm_usage import capture_provider_usage
+
+            reset_circuit_breaker()
 
             ingestion_records: list[dict] = []
             predictions: list[dict] = []
 
             app = create_app()
-            with TestClient(app) as client:
+            with (
+                capture_provider_usage(
+                    provider_config["max_api_calls"],
+                    max(6.1, provider_config["min_interval_seconds"]),
+                ) as usage,
+                TestClient(app) as client,
+            ):
                 for doc_index, doc_name in enumerate(sorted(by_doc, key=str.casefold)):
                     doc_questions = by_doc[doc_name]
                     pdf_info = pdf_map.get(doc_name)
@@ -405,6 +467,8 @@ def run_evaluation(
                 "ingestion": ingestion_records,
                 "predictions": predictions,
                 "peak_rss_mb": peak_rss_mb(),
+                "provider_config": provider_config,
+                "provider_usage": usage.snapshot(),
             }
         finally:
             for k, prev in old_env.items():
@@ -444,6 +508,13 @@ def main() -> None:
     )
     parser.add_argument("--poll-timeout", type=float, default=180.0)
     parser.add_argument(
+        "--mode",
+        choices=("deterministic", "api-assisted", "hybrid"),
+        default="deterministic",
+    )
+    parser.add_argument("--max-api-calls", type=int, default=40)
+
+    parser.add_argument(
         "--allow-backend-changes",
         action="store_true",
         help=(
@@ -456,6 +527,12 @@ def main() -> None:
     if args.output.exists():
         parser.error(f"Output already exists (create-only): {args.output}")
 
+    try:
+        evaluation_config(args.mode, args.max_api_calls)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.mode != "deterministic" and not args.allow_backend_changes:
+        parser.error("Live provider experiments require --allow-backend-changes")
     integrity = verify_baseline_integrity(
         require_backend_match=not args.allow_backend_changes
     )
@@ -467,7 +544,11 @@ def main() -> None:
 
     started_at = datetime.now(UTC).isoformat()
     run_data = run_evaluation(
-        blind_questions, pdf_manifest, poll_timeout_s=args.poll_timeout
+        blind_questions,
+        pdf_manifest,
+        poll_timeout_s=args.poll_timeout,
+        mode=args.mode,
+        max_api_calls=args.max_api_calls,
     )
     finished_at = datetime.now(UTC).isoformat()
 
@@ -483,7 +564,8 @@ def main() -> None:
         ),
         "integrity": integrity,
         "config": {
-            "llm_provider": "none",
+            **run_data["provider_config"],
+            "provider_usage": run_data["provider_usage"],
             "dense_retrieval": False,
             "reranking": False,
             "storage_backend": "local",
@@ -528,6 +610,18 @@ def main() -> None:
     print(json.dumps(artifact["counts"], indent=2))
     print(f"Peak RSS: {artifact['peak_rss_mb']} MiB")
     print(f"Sealed predictions: {args.output}")
+    print(json.dumps(run_data["provider_usage"], indent=2))
+    usage = run_data["provider_usage"]
+    if args.mode != "deterministic" and (
+        not usage["content_responses"] or usage["budget_rejections"]
+    ):
+        sys.exit(
+            "BLOCKED: no usable provider content or exhausted API budget; do not report this as a completed live comparison."
+        )
+    if args.mode == "deterministic" and (
+        usage["attempts"] or usage["budget_rejections"]
+    ):
+        sys.exit("BLOCKED: unexpected provider activity in deterministic arm")
 
 
 if __name__ == "__main__":

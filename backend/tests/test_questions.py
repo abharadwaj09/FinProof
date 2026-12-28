@@ -207,3 +207,64 @@ def test_statement_resolution(phrase, expected):
         assert plan.ids == (expected,)
     else:
         assert plan.clarification and not plan.ids
+
+
+def test_rules_first_skips_complete_rule_plan(provider, monkeypatch):
+    monkeypatch.setenv("LLM_ROUTING", "rules_first")
+    parser = LLMParser()
+    assert parser.parse(QUESTION, CAT).model_dump() == VALID
+    assert parser.trace["fallback"] == "rules_first"
+
+
+def test_gemini_usage_budget_counts_retry_and_preserves_fallback(provider, monkeypatch):
+    from app.question_parser.llm_usage import capture_provider_usage
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_ROUTING", "api_first")
+    monkeypatch.setattr("app.question_parser.llm.time.sleep", lambda _: None)
+    clock = [0.0]
+    monkeypatch.setattr("app.question_parser.llm_usage.monotonic", lambda: clock[0])
+    monkeypatch.setattr(
+        "app.question_parser.llm_usage.sleep",
+        lambda delay: clock.__setitem__(0, clock[0] + delay),
+    )
+    calls = []
+
+    def mock(url, **kwargs):
+        calls.append(1)
+        request = httpx.Request("POST", url)
+        if len(calls) == 1:
+            return httpx.Response(429, request=request)
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "candidates": [{"content": {"parts": [{"text": json.dumps(VALID)}]}}],
+                "usageMetadata": {
+                    "promptTokenCount": 41,
+                    "candidatesTokenCount": 21,
+                    "thoughtsTokenCount": 3,
+                },
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", mock)
+    with capture_provider_usage(2) as usage:
+        assert LLMParser().parse(QUESTION, CAT).model_dump() == VALID
+        fallback = LLMParser()
+        assert fallback.parse(QUESTION, CAT).model_dump() == VALID
+        assert fallback.trace["parser"] == "rules"
+        counts = usage.snapshot()
+    assert len(calls) == counts["attempts"] == 2
+    assert clock[0] >= 6.1
+    assert (
+        counts["rate_limited"]
+        == counts["content_responses"]
+        == counts["budget_rejections"]
+        == 1
+    )
+    assert (
+        counts["input_tokens"],
+        counts["output_tokens"],
+        counts["thinking_tokens"],
+    ) == (41, 21, 3)

@@ -16,6 +16,7 @@ from .expression import (
     iter_leaves,
     unsupported_exclusion_or_inclusion_error,
 )
+from .llm_usage import active_usage
 from .multihop import DETERMINISTIC_FORMULA_FAMILIES
 from .rules import OPERATIONS, Catalog, Parsed, RuleParser, requested_periods
 
@@ -107,6 +108,10 @@ def configuration():
     )
 
 
+def routing_mode():
+    return os.getenv("LLM_ROUTING", "api_first")
+
+
 def discover_gemini_models(
     api_key: str | None = None, *, timeout: float = 5.0
 ) -> list[str]:
@@ -169,6 +174,20 @@ class LLMParser:
             and not (rules.reason or "").startswith("No matching")
         ):
             self.trace["fallback"] = "policy"
+            return rules
+        mode = routing_mode()
+        if mode not in {"api_first", "rules_first"}:
+            self.trace["fallback"] = "invalid_routing"
+            return rules
+        if (
+            mode == "rules_first"
+            and rules.intent in {"lookup", "calculation"}
+            and not rules.reason
+            and not rules.needs_clarification
+            and rules.metrics
+            and rules.periods
+        ):
+            self.trace["fallback"] = "rules_first"
             return rules
         self.trace["provider"] = provider
         self.trace["model"] = model
@@ -338,7 +357,11 @@ class LLMParser:
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": gen_cfg,
             }
-        min_interval = float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "0"))
+        min_interval = (
+            0.0
+            if active_usage() is not None
+            else float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "0"))
+        )
         if min_interval > 0:
             global _LAST_REQUEST_AT
             wait = min_interval - (monotonic() - _LAST_REQUEST_AT)
@@ -347,7 +370,17 @@ class LLMParser:
         for attempt in range(2):
             if min_interval > 0:
                 _LAST_REQUEST_AT = monotonic()
-            response = httpx.post(url, headers=headers, json=body, timeout=timeout)
+            observer = active_usage()
+            if observer is not None:
+                observer.attempt()
+            try:
+                response = httpx.post(url, headers=headers, json=body, timeout=timeout)
+            except httpx.HTTPError:
+                if observer is not None:
+                    observer.network_error()
+                raise
+            if observer is not None:
+                observer.response(response.status_code)
             if response.status_code == 429 and attempt == 0:
                 headers_obj = getattr(response, "headers", None) or {}
                 retry_after = (
@@ -370,13 +403,19 @@ class LLMParser:
                 tokens_in=usage.get("prompt_tokens"),
                 tokens_out=usage.get("completion_tokens"),
             )
-            return data["choices"][0]["message"]["content"]
+            content = data["choices"][0]["message"]["content"]
+            if observer is not None and isinstance(content, str) and content.strip():
+                observer.content(usage, provider)
+            return content
         usage = data.get("usageMetadata", {})
         self.trace.update(
             tokens_in=usage.get("promptTokenCount"),
             tokens_out=usage.get("candidatesTokenCount"),
         )
-        return data["candidates"][0]["content"]["parts"][0]["text"]
+        content = data["candidates"][0]["content"]["parts"][0]["text"]
+        if observer is not None and isinstance(content, str) and content.strip():
+            observer.content(usage, provider)
+        return content
 
 
 def expand_query_terms_with_llm(question: str) -> list[str]:

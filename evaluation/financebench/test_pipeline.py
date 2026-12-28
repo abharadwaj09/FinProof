@@ -633,3 +633,80 @@ def test_zero_currency_requires_actual_zero():
     assert gold is not None and pred is not None
     assert not compare_quantities(gold, pred)["tolerance_with_unit"]
     assert not compare_magnitude_quantities(gold, pred)["sign_match"]
+
+
+def test_provider_modes_require_secure_key_and_default_off(monkeypatch):
+    from evaluation.financebench.run import evaluation_config
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_MODEL", "gemini-test")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="securely injected"):
+        evaluation_config("hybrid", 10)
+    monkeypatch.setenv("LLM_API_KEY", "test-secret")
+    env, config = evaluation_config("deterministic", 10)
+    assert env["LLM_API_KEY"] == "" and config["max_api_calls"] == 0
+    env, config = evaluation_config("hybrid", 10)
+    assert env["LLM_ROUTING"] == "rules_first" and config["llm_provider"] == "gemini"
+    assert "test-secret" not in str(config)
+    assert evaluation_config("api-assisted", 10)[1]["llm_routing"] == "api_first"
+    monkeypatch.setenv("LLM_MIN_INTERVAL_SECONDS", "5")
+    with pytest.raises(ValueError, match="Invalid provider interval"):
+        evaluation_config("hybrid", 10)
+
+
+def test_comparison_rejects_non_live_and_mismatched_arms():
+    from copy import deepcopy
+
+    from evaluation.financebench.compare import validate_arms
+
+    base = {
+        "split": "held_out",
+        "integrity": {"head_commit": "same"},
+        "manifest_sha256": "a",
+        "pdf_manifest_sha256": "b",
+        "question_file_sha256": "c",
+        "counts": {"documents": 1, "documents_ready": 1},
+        "config": {
+            "provider_mode": "deterministic",
+            "llm_provider": "none",
+            "llm_model": "",
+            "llm_routing": "api_first",
+            "dense_retrieval": False,
+            "reranking": False,
+            "max_api_calls": 0,
+            "min_interval_seconds": 0,
+            "timeout_seconds": 8,
+            "provider_usage": {
+                "attempts": 0,
+                "content_responses": 0,
+                "budget_rejections": 0,
+            },
+        },
+    }
+    api, hybrid = deepcopy(base), deepcopy(base)
+    for mode, routing, arm in (
+        ("api-assisted", "api_first", api),
+        ("hybrid", "rules_first", hybrid),
+    ):
+        arm["config"].update(
+            provider_mode=mode,
+            llm_provider="gemini",
+            llm_model="gemini-test",
+            llm_routing=routing,
+            max_api_calls=10,
+            min_interval_seconds=6.1,
+            provider_usage={
+                "attempts": 1,
+                "content_responses": 1,
+                "budget_rejections": 0,
+            },
+        )
+    validate_arms([base, api, hybrid])
+    hybrid["config"]["provider_usage"]["content_responses"] = 0
+    with pytest.raises(ValueError, match="Live provider"):
+        validate_arms([base, api, hybrid])
+    hybrid["config"]["provider_usage"]["content_responses"] = 1
+    hybrid["integrity"]["head_commit"] = "different"
+    with pytest.raises(ValueError, match="integrity"):
+        validate_arms([base, api, hybrid])
