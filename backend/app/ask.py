@@ -1441,6 +1441,12 @@ def ask(body: Question, request: Request, session_id: SessionID, db: DB) -> Resp
     diag_category: str | None = None
     if (
         plan.clarification
+        # A partial row label or cash-flow movement cannot establish a missing
+        # balance-sheet total. Keep the original refusal for these lookups.
+        and not (
+            parsed.operation == "lookup"
+            and set(parsed.metrics) & {"total_assets", "total_liabilities"}
+        )
         and parsed.family not in DETERMINISTIC_FORMULA_FAMILIES
         and not UNSAFE.search(normalize(quant_question))
         and not ADVICE.search(normalize(quant_question))
