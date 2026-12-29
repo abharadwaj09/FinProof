@@ -193,3 +193,225 @@
 .labMetric dd {
   text-wrap: balance;
 }
+
+
+/* Benchmark hero: compact copy and a non-interactive evidence illustration. */
+.lab .benchmarkHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.9fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  min-height: 224px;
+  padding: 1.4rem 0 1.65rem;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 1.5rem;
+}
+.lab .benchmarkHeroCopy {
+  min-width: 0;
+}
+.lab .benchmarkEyebrow {
+  color: var(--emerald);
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  margin: 0 0 0.6rem;
+}
+.lab .benchmarkHero h1 {
+  margin: 0;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+.lab .benchmarkSubtitle {
+  margin: 0.65rem 0 1.1rem;
+  max-width: 48rem;
+  color: var(--slate);
+}
+.lab .benchmarkHeroControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+}
+.lab .benchmarkHeroControls label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  color: var(--slate-strong);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.lab .benchmarkHeroControls select {
+  margin: 0;
+  min-height: 40px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.55rem 2rem 0.55rem 0.75rem;
+}
+.lab .benchmarkHeroArtwork {
+  min-width: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  padding: 0.75rem 0.5rem;
+}
+.lab .benchmarkArtworkGlow {
+  position: absolute;
+  z-index: -1;
+  width: 75%;
+  height: 75%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--emerald) 12%, transparent);
+  filter: blur(42px);
+}
+.lab .benchmarkFlowCard {
+  width: min(100%, 440px);
+  padding: 1rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 94%, var(--paper));
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--ink) 9%, transparent);
+  transform: rotate(-1.2deg);
+}
+.lab .benchmarkFlowTop,
+.lab .benchmarkFlowFooter,
+.lab .benchmarkFlowStep {
+  display: flex;
+  align-items: center;
+}
+.lab .benchmarkFlowTop {
+  gap: 0.55rem;
+  color: var(--slate);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.lab .benchmarkFlowMark {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  background: var(--emerald);
+  color: white;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+.lab .benchmarkFlowLive {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--verified);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+}
+.lab .benchmarkFlowLive i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--verified);
+}
+.lab .benchmarkFlowSteps {
+  padding: 0.55rem 0 0.7rem;
+}
+.lab .benchmarkFlowStep {
+  gap: 0.7rem;
+  min-height: 48px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.lab .benchmarkFlowIcon {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  border-radius: 9px;
+  background: var(--surface-tint);
+  color: var(--emerald);
+  font-weight: 800;
+  font-size: 0.75rem;
+}
+.lab .benchmarkFlowStep > span:nth-child(2),
+.lab .benchmarkFlowFooter > span:nth-child(2) {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.lab .benchmarkFlowStep b,
+.lab .benchmarkFlowFooter b {
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.lab .benchmarkFlowStep small,
+.lab .benchmarkFlowFooter small {
+  color: var(--slate);
+  font-size: 0.66rem;
+}
+.lab .benchmarkFlowTick {
+  margin-left: auto;
+  color: var(--verified);
+  font-weight: 800;
+}
+.lab .benchmarkFlowConnector {
+  height: 12px;
+  margin-left: 1.55rem;
+  border-left: 1px dashed var(--hairline-strong);
+}
+.lab .benchmarkFlowFooter {
+  gap: 0.65rem;
+  border-top: 1px solid var(--hairline);
+  padding-top: 0.75rem;
+}
+.lab .benchmarkFlowShield {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  background: var(--verified-bg);
+  color: var(--verified);
+  font-weight: 800;
+}
+.lab .benchmarkFlowArrow {
+  margin-left: auto;
+  color: var(--slate);
+}
+@media (max-width: 800px) {
+  .lab .benchmarkHero {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 0.82fr);
+    gap: 1rem;
+    min-height: 200px;
+  }
+}
+@media (max-width: 640px) {
+  .lab .benchmarkHero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+    padding-top: 0.7rem;
+  }
+  .lab .benchmarkHeroArtwork {
+    padding: 0.25rem 0 0.5rem;
+  }
+  .lab .benchmarkFlowCard {
+    width: min(100%, 440px);
+    transform: none;
+  }
+  .lab .benchmarkHeroControls {
+    align-items: flex-start;
+  }
+  .lab .benchmarkHeroControls label {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
