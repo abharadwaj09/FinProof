@@ -36,3 +36,29 @@ def test_cli_envelope(provider, monkeypatch):
     assert "untrusted excerpt" not in str(
         body.get("system_instruction") or body["messages"][0]
     )
+
+
+@pytest.mark.parametrize("number", ["-0.01", "0", "0.01"])
+def test_grade_preserves_sign_and_requires_nonblank_quote(number):
+    from .score import grade
+
+    question = {
+        "id": "small",
+        "category": "numeric",
+        "expected_value": "0.01",
+        "expected_unit": "percent",
+        "tolerance": "0.05",
+        "source_page": 1,
+    }
+    reply = {
+        "number": number,
+        "unit": "%",
+        "refused": False,
+        "pages": [1],
+        "evidence": [{"page": 1, "text": "Margin 0.01%"}],
+        "source": " ",
+    }
+    result = grade(question, reply)
+    assert result["numeric_correct"] == (number == "0.01")
+    assert not result["citation_correct"]
+    assert grade(question, {**reply, "source": "Margin 0.01%"})["citation_correct"]

@@ -177,6 +177,9 @@ def test_parse_gold_negative_parentheses_and_percent():
 def test_bbox_and_grade_predictions_separation():
     assert is_valid_bbox([1.0, 2.0, 3.0, 4.0]) is True
     assert is_valid_bbox([1.0, 2.0, 3.0]) is False
+    for invalid in ([1, 2, 1, 4], [1, 4, 2, 3], [-1, 2, 3, 4]):
+        assert not is_valid_bbox(invalid)
+    assert is_valid_bbox([0, 0, 1, 1])
     assert is_valid_bbox([True, 2.0, 3.0, 4.0]) is False
 
     gold_rows = [

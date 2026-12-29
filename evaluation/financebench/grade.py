@@ -362,6 +362,8 @@ def is_valid_bbox(bbox: object) -> bool:
             isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
             for v in bbox
         )
+        and 0 <= bbox[0] < bbox[2]
+        and 0 <= bbox[1] < bbox[3]
     )
 
 

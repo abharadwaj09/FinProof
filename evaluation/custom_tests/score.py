@@ -36,6 +36,8 @@ def grade(q, r):
         expected is not None
         and not r["refused"]
         and value is not None
+        and (value > 0) == (Decimal(expected) > 0)
+        and (value < 0) == (Decimal(expected) < 0)
         and abs(value - Decimal(expected)) <= Decimal(q["tolerance"])
     )
     correct = (
@@ -69,13 +71,14 @@ def grade(q, r):
     cited = (
         expected is not None and pages == {q["source_page"]} and bool(r.get("evidence"))
     )
-    if cited and r.get("source") is not None:
-        cited = bool(r["source"]) and all(
+    if cited and "source" in r:
+        cited = bool((r["source"] or "").strip()) and all(
             any(
-                line in d["text"] and d["page"] == q["source_page"]
+                line.strip() in d["text"] and d["page"] == q["source_page"]
                 for d in r["evidence"]
             )
             for line in r["source"].splitlines()
+            if line.strip()
         )
     return {
         **q,

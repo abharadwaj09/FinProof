@@ -147,7 +147,7 @@ def _pdf_note_markers_on_page(page) -> list[tuple[float, float, str]]:
 
 def _active_pdf_note_for_cell(pdf, page, index: int, box: pymupdf.Rect) -> str | None:
     """Independently determine active note number at (page, box) from PDF blocks."""
-    mid_x = page.rect.width * 0.46
+    mid_x = (page.rect * page.derotation_matrix).width * 0.46
     markers = _pdf_note_markers_on_page(page)
     has_two_cols = any(m[1] >= mid_x for m in markers) and any(
         m[1] < mid_x for m in markers
@@ -184,7 +184,11 @@ def _pdf_disclosure_caption(pdf, page, index: int, box: pymupdf.Rect) -> str:
     words = page.get_text("words", sort=True)
     # Local caption near table (220pt above box to 40pt below box for subheaders)
     local_words = [
-        w for w in words if box.y0 - 220 <= w[1] <= min(page.rect.height, box.y0 + 40)
+        w
+        for w in words
+        if box.y0 - 220
+        <= w[1]
+        <= min((page.rect * page.derotation_matrix).height, box.y0 + 40)
     ]
     local_txt = " ".join(w[4] for w in local_words)
     page_lines = page.get_text().splitlines()
@@ -465,8 +469,10 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                         line_clip = pymupdf.Rect(
                             0,
                             max(0.0, nb.y0 - 24),
-                            page.rect.width,
-                            min(page.rect.height, nb.y1 + 24),
+                            (page.rect * page.derotation_matrix).width,
+                            min(
+                                (page.rect * page.derotation_matrix).height, nb.y1 + 24
+                            ),
                         )
                         narr_cap = " ".join(
                             page.get_text("text", clip=line_clip).split()
@@ -492,7 +498,9 @@ def read_sources(path: PDFSource, rows: list[Fact]) -> Sources:
                 for f in cells:
                     try:
                         box = pymupdf.Rect(f.bbox)
-                        if box.is_empty or not page.rect.contains(box):
+                        if box.is_empty or not (
+                            page.rect * page.derotation_matrix
+                        ).contains(box):
                             errors[f.fact_id] = "Invalid source box."
                             continue
                         words = page.get_text("words", clip=box, sort=True)
