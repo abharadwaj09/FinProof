@@ -35,7 +35,7 @@ def _row_reference_box(page, fact: Fact) -> pymupdf.Rect | None:
     columns are intentionally not promoted by this narrow validator.
     """
     box = pymupdf.Rect(fact.bbox)
-    if box.is_empty or not page.rect.contains(box):
+    if box.is_empty or not (page.rect * page.derotation_matrix).contains(box):
         return None
     value_words = page.get_text("words", clip=box, sort=True)
     if not value_words or _line(" ".join(w[4] for w in value_words)) != _line(
@@ -147,7 +147,9 @@ def verify_note_references(
                     continue
                 page = pdf.load_page(found.pdf_page_index)
                 indexed_box = pymupdf.Rect(note.bbox)
-                if indexed_box.is_empty or not page.rect.contains(indexed_box):
+                if indexed_box.is_empty or not (
+                    page.rect * page.derotation_matrix
+                ).contains(indexed_box):
                     continue
                 # Rounded index boxes can differ from the PDF by a fraction
                 # of a point. The returned box is always the original hit.
