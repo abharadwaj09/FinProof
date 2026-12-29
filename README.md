@@ -6,6 +6,106 @@
 FinProof answers questions about annual reports, computes results from extracted
 figures and links each figure to its place in the PDF.
 
+## AICUXORA 2027 — AI/ML, Problem Statement PS-05
+
+**Hackathon:** AICUXORA 2027 (IncuX AI)  
+**Team:** HackSphere  
+**Problem statement:** PS-05 — *Hallucination-Resistant Tabular + Text Financial/Legal QA*  
+**Domain:** AI / ML  
+**Submission portal snapshot:** Reviewed; all 10 of 10 listed deliverable slots were marked complete.
+
+FinProof is a verifiable document-question-answering system for analysts, auditors, investors and research teams who need to answer multi-hop questions across long financial reports and regulatory PDFs. It is designed for documents containing nested tables, split labels, period columns and footnotes. Instead of treating an LLM response as proof, FinProof retrieves source-backed facts, checks issuer/period/scope/units, computes with deterministic Decimal arithmetic, independently replays the displayed calculation in restricted server-side Python, and links the answer to its PDF evidence. Unsupported or contradictory evidence must produce an insufficient-evidence response. The system is not a substitute for professional legal or investment advice.
+
+### AICUXORA submission deliverables
+
+The following records mirror the deliverable sections shown in the AICUXORA Project Submissions portal. The files were uploaded to the portal; the filenames below identify those submitted artifacts and do not imply that every attachment is also stored in this Git repository.
+
+| Portal section | Submitted artifact / value | Purpose |
+| --- | --- | --- |
+| Problem statement | **PS-05**, AI / ML — Hallucination-Resistant Tabular + Text Financial/Legal QA | Defines the challenge FinProof addresses. |
+| Architecture diagram | `Architecture_diagram.png` | Visual overview of ingestion, retrieval, calculation and verification. The architecture is also documented below in this README. |
+| Business use case | `FinProof_AI_Business_Use_Case.pdf` | Describes the analyst, audit, investment-research and document-review use cases and the need for evidence-backed answers. |
+| Demo video | Public video URL submitted in the AICUXORA portal | Walkthrough of the working prototype. Use the portal's saved URL as the canonical video link. |
+| Project documentation | `FinProof_AI_Project_Documentation.pdf` | Project overview, problem framing, design and implementation details. |
+| Feature list | `FinProof_AI_Feature_List.txt` | Summary of implemented product capabilities. |
+| Future roadmap | `FinProof_AI_Future_Roadmap.pdf` | Planned improvements, clearly distinguished from current functionality. |
+| Installation guide | `FinProof_AI_Installation_Guide.pdf` | Setup and run instructions; the maintained instructions are also in [Local setup](#local-setup) and [Deploy FinProof](docs/deployment.md). |
+| PowerPoint presentation | `FinProof_AI_PPT.pptx` | Hackathon pitch and technical presentation. |
+| README document | `FinProof_AI_README.pdf` | PDF export of the project README submitted through the portal. |
+| GitHub repository | [abharadwaj09/FinProof](https://github.com/abharadwaj09/FinProof) | Public source code, tests, issues and project history. |
+
+The demo video URL is intentionally referenced as the portal's canonical saved value because the URL text in the available submission screenshot is not legible enough to reproduce safely.
+
+### System architecture
+
+The production path is rules-first. An LLM provider is optional for question interpretation/planning; it is not the source of truth for financial values and cannot bypass evidence or verification checks.
+
+```mermaid
+flowchart TD
+    U["Analyst / researcher"] --> WEB["Next.js web application"]
+    WEB --> API["FastAPI API"]
+    API --> GUARD["Session ownership, request validation and limits"]
+    GUARD --> DOC["Document ingestion API"]
+    DOC --> STORE["Private PDF storage"]
+    DOC --> EXTRACT["PyMuPDF text and layout extraction"]
+    EXTRACT --> INDEX["Structured facts, table cells and disclosure index"]
+    INDEX --> DB[("PostgreSQL / SQLite")]
+    WEB --> ASK["Question API"]
+    ASK --> PLAN["Rules-first metric, period and intent parser"]
+    PLAN -. "Optional provider-assisted interpretation" .-> LLM["LLM adapter (optional)"]
+    PLAN --> RESOLVE["Metric, issuer, period, unit and scope resolution"]
+    RESOLVE --> EVIDENCE["Retrieve indexed facts and disclosures"]
+    EVIDENCE --> PDFCHECK["Re-open original PDF and verify text, page and bounding box"]
+    RESOLVE --> FORMULA["Validated formula / calculation plan"]
+    FORMULA --> ENGINE["Deterministic Decimal calculation engine"]
+    FORMULA --> PYTHON["Restricted server-executed Python Decimal replay"]
+    PDFCHECK --> GATE["Independent verification gate"]
+    ENGINE --> GATE
+    PYTHON --> GATE
+    GATE -->|"All required checks pass"| VERIFIED["Verified answer, formula, operands and linked citations"]
+    GATE -->|"Missing, ambiguous or conflicting evidence"| REFUSE["Insufficient evidence / safe refusal"]
+    VERIFIED --> WEB
+    REFUSE --> WEB
+```
+
+#### Verification boundary
+
+A numeric result is only eligible for **Verified** when the applicable checks succeed together:
+
+- The selected issuer, statement, fiscal period, reporting scope and units match the question and source.
+- Every operand is tied to a source fact whose text and PDF location are independently checked against the original document.
+- The formula is supported by the resolved metric definition and compatible operands.
+- The deterministic calculation engine recomputes the result.
+- The exact displayed server-executed Python Decimal replay succeeds and matches the calculation engine.
+- Required footnote, restatement and narrative evidence is independently checked when the question depends on it.
+
+A failed check, unsupported definition, missing period, ambiguous row or unverified source withholds the numeric result. Narrative answers require source-grounded excerpts and are not inferred from numeric tables alone.
+
+#### Runtime components
+
+| Layer | Responsibility |
+| --- | --- |
+| Web client | Document library, question interface, statements, evidence viewer and PDF highlighting. |
+| API and access controls | FastAPI routes, session ownership, input validation, rate limits and health/readiness probes. |
+| Ingestion and extraction | PDF validation, text/layout extraction and structured fact/disclosure indexing. |
+| Planning and retrieval | Metric recognition, period/scope resolution, disclosure retrieval and optional LLM-assisted interpretation. |
+| Calculation | Validated calculation programs, Decimal arithmetic and restricted Python replay. |
+| Verification | Independent source-PDF checks, unit/period/scope checks, recomputation and evidence validation. |
+| Persistence and storage | PostgreSQL or SQLite for metadata/facts and private object storage for uploaded PDFs. |
+
+The implementation and operational limits are described in [Filing support and limits](#filing-support-and-limits), [PS05 feature mapping](#ps05-feature-mapping), [Research and operational limits](docs/research.md) and [Deployment](docs/deployment.md). The architecture describes implemented control paths; it does not claim that every document type, legal question or financial metric is supported.
+
+### AICUXORA demo and reproducibility
+
+- **Live web app:** [FinProof](https://finproof-one.vercel.app)
+- **API health:** [Render /health](https://finproof.onrender.com/health)
+- **API readiness:** [Render /health/ready](https://finproof.onrender.com/health/ready)
+- **Source repository:** [GitHub](https://github.com/abharadwaj09/FinProof)
+- **Installation:** follow [Local setup](#local-setup) for development or [Deploy FinProof](docs/deployment.md) for hosted deployment.
+- **Demo report:** the bundled Apple FY2026 Form 10-K at `datasets/reports/apple-10k.pdf`.
+
+The Render service uses the free plan and can sleep when idle. The first request after an idle period may return a temporary gateway/loading response while the instance wakes; retry after startup and confirm both health and readiness return `{"status":"ok"}`. Health confirms the process is responding; readiness additionally checks database connectivity. A successful probe does not by itself prove that PDF storage, the schema, or every QA path is healthy.
+
 [Live app](https://finproof-one.vercel.app) · [Production API (Render)](https://finproof.onrender.com/health) · [Parallel API (Azure UAE North)](https://finproof-backend.greenpebble-206bceae.uaenorth.azurecontainerapps.io/health) · [Deploy](docs/deployment.md) · [Azure Container Apps](deploy/azure/README.md) · [Run locally](#local-setup)
 
 **[Phase 22L Fresh Frozen Evaluation](evaluation/phase22l/report.md)** — **15/16 (93.8%) numerical**, **19/20 (95.0%) overall**, **18/18 citations**, **4/4 expected refusals**, **0/20 incorrectly verified** on two previously unused official 2026 SEC EDGAR `ARS` filings (Pfizer + ExxonMobil, untouched before first execution, `LLM_PROVIDER=none`). See the full multi-filing matrix below (including preserved first-pass failures and the separate FinQA `159/1,127` frozen test result).
