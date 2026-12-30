@@ -10,6 +10,7 @@ import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/evidence";
 import { benchmark, explain, mock, type BenchmarkRun } from "@/lib/api";
+import FlowDiagram from "@/components/benchmark-flow-diagram";
 import "./lab.css";
 
 const systems: Record<string, string> = {
@@ -410,41 +411,46 @@ export default function Benchmark({
           Precomputed results
         </p>
       )}
-      <header className="flex flex-wrap justify-between gap-4 items-center">
-        <div>
+      <header className="benchmarkHero">
+        <div className="benchmarkHeroCopy">
           <h1 className="font-serif text-4xl md:text-5xl">Benchmark Lab</h1>
           <p>
             {panel === "Evaluation results"
               ? "Multi-filing Phase 22 evaluations & archived Apple FY2026 sets"
               : "Apple FY2026 · Primary financial statements (archived)"}
           </p>
+          <div className="benchmarkHeroControls">
+            <label className="benchmarkSetControl">
+              <span className="wideLabel">Question set </span>
+              <span className="shortLabel">Apple FY2026 · </span>
+              <select
+                aria-label="Question set"
+                value={version}
+                onChange={(e) => setVersion(e.target.value)}
+              >
+                <option value="v2">v2 · Pre-registered</option>
+                <option value="v1">v1 after · Tuned on v1</option>
+                <option value="original">v1 · Local runs</option>
+              </select>
+            </label>
+            {version === "original" && !mock && (
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  if (panel === "Evaluation results")
+                    setPanel("System comparison");
+                  void load(true);
+                }}
+              >
+                <Play size={16} />
+                Run benchmark
+              </Button>
+            )}
+          </div>
         </div>
-        {version === "original" && !mock && (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              if (panel === "Evaluation results")
-                setPanel("System comparison");
-              void load(true);
-            }}
-          >
-            <Play size={16} />
-            Run benchmark
-          </Button>
-        )}
-        <label>
-          <span className="wideLabel">Question set </span>
-          <span className="shortLabel">Apple FY2026 · </span>
-          <select
-            aria-label="Question set"
-            value={version}
-            onChange={(e) => setVersion(e.target.value)}
-          >
-            <option value="v2">v2 · Pre-registered</option>
-            <option value="v1">v1 after · Tuned on v1</option>
-            <option value="original">v1 · Local runs</option>
-          </select>
-        </label>
+        <div className="benchmarkHeroDiagram">
+          <FlowDiagram />
+        </div>
       </header>
       <nav className="benchNav" aria-label="Benchmark views">
         {[
