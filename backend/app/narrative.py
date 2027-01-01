@@ -103,6 +103,43 @@ _CAUSAL_RE = re.compile(
     r"\b(?:primarily due to|driven by|attributable to|resulted from|because of|due to|partially offset by|reflect(?:s|ed|ing)?|given\s+(?:our|the|a|an))\b",
     re.IGNORECASE,
 )
+_STRONG_CAUSAL_RE = re.compile(
+    r"\b(?:primarily due to|driven by|attributable to|resulted from|because of|due to|partially offset by|given\s+(?:our|the|a|an))\b",
+    re.IGNORECASE,
+)
+_REFLECT_RE = re.compile(r"\breflect(?:s|ed|ing)?\b", re.IGNORECASE)
+_CHANGE_CUE_RE = re.compile(
+    r"\b(?:increas(?:e|ed|es|ing)|decreas(?:e|ed|es|ing)|grew|growth|declin(?:e|ed|es|ing)|"
+    r"higher|lower|rise|rose|fell|drop(?:ped)?|chang(?:e|ed|es|ing)|improv(?:e|ed|ement)|"
+    r"expand(?:ed|ing)?|contract(?:ed|ing)?|offset)\b",
+    re.IGNORECASE,
+)
+_FY_YEAR_RE = re.compile(
+    r"\b(?:(?:fy|fiscal(?:\s+year)?)\s*['’]?(20\d\d|\d\d)|(20\d\d))\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_fiscal_years(text: str) -> list[str]:
+    years: list[str] = []
+    for short_or_full, bare in _FY_YEAR_RE.findall(text):
+        yr = short_or_full or bare
+        if len(yr) == 2:
+            yr = f"20{yr}"
+        years.append(yr)
+    return sorted(set(years))
+
+
+def _has_causal_attribution(sentence: str) -> bool:
+    if (
+        _STRONG_CAUSAL_RE.search(sentence)
+        or _NON_DRIVER_RE.search(sentence)
+        or _NEGATED_CAUSAL_RE.search(sentence)
+    ):
+        return True
+    # "reflects" is only causal when paired with a financial change/movement cue,
+    # not descriptive mission statements ("reflect our ongoing commitment").
+    return bool(_REFLECT_RE.search(sentence) and _CHANGE_CUE_RE.search(sentence))
 
 # Verbatim presence proves that a quote exists in the PDF, not that it answers
 # the question. These topic guards require a matching subject in the cited
@@ -146,6 +183,17 @@ _NARRATIVE_TOPIC_GUARDS = (
         re.compile(
             r"\b(?:income\s+tax|tax\s+expense|tax\s+benefit|taxes)\b", re.IGNORECASE
         ),
+    ),
+    (
+        re.compile(r"\b(?:r&d|research\s+and\s+development)\b", re.IGNORECASE),
+        re.compile(r"\b(?:r&d|research\s+and\s+development)\b", re.IGNORECASE),
+    ),
+    (
+        re.compile(
+            r"\b(?:sg&a|selling,?\s+general(?:\s+and\s+administrative)?)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(r"\b(?:sg&a|selling,?\s+general)\b", re.IGNORECASE),
     ),
 )
 # Separate the policy subject from the requested dimension and sales scope.
@@ -568,6 +616,8 @@ def _is_relevant_narrative(
         and (not is_disclose_query or has_explicit_causal)
         and not is_legal_query
     )
+    q_years = _extract_fiscal_years(focus)
+    item_years = _extract_fiscal_years(getattr(item, "period", None) or "")
     if causal_req:
         # A section classification is not proof of causality. In particular, Item 1
         # business descriptions may be indexed as legal/regulatory prose.
@@ -575,18 +625,25 @@ def _is_relevant_narrative(
             r"\b(?:accounting\s+polic|policy)\b", focus, re.IGNORECASE
         ):
             return False
-        if not (
-            _CAUSAL_RE.search(quote)
-            or _NON_DRIVER_RE.search(quote)
-            or _NEGATED_CAUSAL_RE.search(quote)
-        ):
-            return False
-        if _FUTURE_HYPOTHETICAL_RISK_RE.search(
-            quote
-        ) and not _HISTORICAL_EVENT_RE.search(quote):
+        sentences = _split_sentences(quote) or [quote]
+        target_yr = q_years[-1] if q_years else None
+        has_valid_causal = False
+        for sent in sentences:
+            if not _has_causal_attribution(sent):
+                continue
+            if _FUTURE_HYPOTHETICAL_RISK_RE.search(sent):
+                continue
+            if target_yr is not None:
+                sent_years = _extract_fiscal_years(sent)
+                if sent_years and target_yr not in sent_years:
+                    continue
+                if not sent_years and item_years and target_yr not in item_years:
+                    continue
+            has_valid_causal = True
+            break
+        if not has_valid_causal:
             return False
 
-    q_years = sorted(set(re.findall(r"(?:fy\s*)?(20\d\d)", focus, re.IGNORECASE)))
     if q_years:
         target_yr = q_years[-1]
         pair_matches = _COMPARE_PAIR_RE.findall(quote)

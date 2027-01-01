@@ -293,3 +293,150 @@ def test_real_microsoft_rd_table_and_management_explanation(client, monkeypatch)
         assert {cell.strip().replace(",", "") for cell in cells} == {"32488", "29510"}
         text = " ".join(pdf[42].get_textbox(pymupdf.Rect(claims[0]["bbox"])).split())
         assert claims[0]["quote"] in text
+
+
+# --- Phase 2 P0 narrative grounding safety regressions ---
+
+
+def _period_item(*, subsection_title="Results of Operations", period=None):
+    return SimpleNamespace(
+        evidence_type="mda_narrative",
+        subsection_title=subsection_title,
+        note_title=None,
+        text="",
+        qualifiers={},
+        period=period,
+    )
+
+
+def test_p0a_rejects_wrong_single_year_and_wrong_year_causal_sentence():
+    question = "Why did revenue increase in FY2025?"
+    item = _period_item(subsection_title="Revenue")
+    # Wrong single year
+    assert not _is_relevant_narrative(
+        item,
+        "In FY2022, revenue increased primarily due to cloud growth.",
+        question,
+        question,
+    )
+    # Wrong-year causal clause followed by requested year in an unrelated sentence
+    assert not _is_relevant_narrative(
+        item,
+        "In FY2022, revenue increased primarily due to cloud growth. The company will hold its annual meeting in 2025.",
+        question,
+        question,
+    )
+    # Wrong period metadata when quote has no explicit year
+    assert not _is_relevant_narrative(
+        _period_item(subsection_title="Revenue", period="FY2022"),
+        "Revenue increased primarily due to cloud growth.",
+        question,
+        question,
+    )
+
+
+def test_p0a_accepts_valid_comparisons_metadata_and_fy_notations():
+    item = _period_item(subsection_title="Revenue")
+    # Valid current-year vs prior-year comparison
+    assert _is_relevant_narrative(
+        item,
+        "Revenue increased in FY2025 compared with FY2024 primarily due to cloud growth.",
+        "Why did revenue increase in FY2025?",
+        "Why did revenue increase in FY2025?",
+    )
+    # Valid causal explanation without explicit year but with matching period metadata
+    assert _is_relevant_narrative(
+        _period_item(subsection_title="Revenue", period="FY2025"),
+        "Revenue increased primarily due to cloud growth.",
+        "Why did revenue increase in FY2025?",
+        "Why did revenue increase in FY2025?",
+    )
+    # Fiscal year notation variations
+    for question, quote in (
+        (
+            "Why did revenue increase in FY25?",
+            "Revenue increased in fiscal year 2025 primarily due to cloud growth.",
+        ),
+        (
+            "Why did revenue increase in fiscal 2025?",
+            "In FY 2025, revenue increased primarily due to cloud growth.",
+        ),
+    ):
+        assert _is_relevant_narrative(item, quote, question, question)
+
+
+def test_p0b_rejects_future_plan_with_historical_word_and_accepts_separate_outlook():
+    question = "Why did research and development expenses increase in FY2025?"
+    item = _period_item(subsection_title="Research and Development")
+    # Future-looking single sentence containing both causal cue and historical verb/year
+    assert not _is_relevant_narrative(
+        item,
+        "We plan to continue investing in AI due to demand that grew during 2025.",
+        question,
+        question,
+    )
+    # Pure historical attribution
+    assert _is_relevant_narrative(
+        item,
+        "Research and development expenses increased in FY2025 due to higher cloud engineering costs.",
+        question,
+        question,
+    )
+    # Valid historical attribution followed by a separate future outlook sentence
+    assert _is_relevant_narrative(
+        item,
+        "Research and development expenses increased in FY2025 due to higher cloud engineering costs. We expect to continue investing in AI in FY2026.",
+        question,
+        question,
+    )
+
+
+def test_p0c_context_sensitive_reflects_causal_wording():
+    question = "Why did research and development expenses increase in FY2025?"
+    item = _period_item(subsection_title="Research and Development")
+    # Descriptive business-objective statement (must reject)
+    assert not _is_relevant_narrative(
+        item,
+        "Research and development expenses for FY2025 reflect our ongoing commitment to innovation.",
+        question,
+        question,
+    )
+    # Valid change attribution using reflects/reflecting (must accept)
+    assert _is_relevant_narrative(
+        item,
+        "The increase in research and development expenses reflects higher personnel costs.",
+        question,
+        question,
+    )
+    assert _is_relevant_narrative(
+        item,
+        "Research and development expenses increased in FY2025, reflecting higher AI engineering costs.",
+        question,
+        question,
+    )
+
+
+def test_p0d_topic_guard_blocks_sga_for_rd_question_in_helper_and_builder():
+    question = "Why did research and development expenses increase in FY2025?"
+    sga_item = SimpleNamespace(
+        disclosure_id="d-sga",
+        document_id="doc-1",
+        evidence_type="mda_narrative",
+        source_section="mda",
+        note_number=None,
+        note_title=None,
+        subsection_title="SG&A",
+        row_label=None,
+        col_label=None,
+        metric_key=None,
+        table_caption=None,
+        raw_text=None,
+        text="Selling, general and administrative expenses increased primarily due to higher headcount.",
+        period="FY2025",
+        pdf_page_index=0,
+        printed_page_number=1,
+        bbox=[10, 10, 500, 50],
+        qualifiers={},
+    )
+    assert not _is_relevant_narrative(sga_item, sga_item.text, question, question)
+
