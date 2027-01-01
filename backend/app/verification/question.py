@@ -589,7 +589,7 @@ def disclosure_question_check(
 
     # Reject explicit foreign issuer references in the question without rejecting
     # legitimate disclosure note/metric vocabulary that appears in the selected facts.
-    from app.question_parser.scope import leading_brand_alias
+    from app.question_parser.scope import _LANGUAGE, leading_brand_alias
 
     allowed_issuer_toks: set[str] = set()
     for nm in company_names(issuer):
@@ -621,7 +621,9 @@ def disclosure_question_check(
     for pat, _key, lbl in _FOOTNOTE_METRICS:
         if pat.search(question):
             fn_metric_toks.update(normalize(lbl).split())
-    allowed_prop_toks = allowed_issuer_toks | _disc_stop | fact_ctx_toks | fn_metric_toks
+    allowed_prop_toks = (
+        allowed_issuer_toks | _LANGUAGE | _disc_stop | fact_ctx_toks | fn_metric_toks
+    )
     for m_prop in re.finditer(r"\b([A-Z][A-Za-z0-9&]{2,})(?:['’]s)?\b", question):
         raw_tok = m_prop.group(1)
         if re.fullmatch(r"FY\d{4}", raw_tok, re.IGNORECASE):
