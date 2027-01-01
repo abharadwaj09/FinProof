@@ -383,12 +383,23 @@ def row_label(items, words):
 _EPS_HEADING_RE = re.compile(
     r"\b(?:earnings|net\s+income|net\s+earnings|income|loss)"
     r"(?:\s*\([^)]*\))?"
-    r"(?:\s+attributable\s+to\s+[^,]+?)?"
+    r"(?:\s+attributable\s+to\s+(?P<entity>[^,]+?))?"
     r"\s+per\s+(?:common\s+|basic\s+|diluted\s+)?share\b",
     re.IGNORECASE,
 )
 _SHARES_HEADING_RE = re.compile(
     r"\bweighted[- ]average\b.*\bshares?\b|\bshares?\s+used\s+in\s+computing\b",
+    re.IGNORECASE,
+)
+_SHARES_FOR_EPS_RE = re.compile(
+    r"\bshares?\s+used\s+in\s+(?:computing|calculating)\b",
+    re.IGNORECASE,
+)
+_EXCLUDED_EPS_CONTEXT_RE = re.compile(
+    r"\b(?:continuing|discontinued)\s+operations?\b"
+    r"|\bsegments?\b"
+    r"|\bnon[- ]?controlling\b"
+    r"|\bsubsidiar(?:y|ies)\b",
     re.IGNORECASE,
 )
 _INLINE_EPS_RE = re.compile(
@@ -400,22 +411,32 @@ _INLINE_EPS_RE = re.compile(
 )
 
 
-def _basic_diluted_context(label: str) -> str | None:
+def _basic_diluted_context(label: str, company: str = "") -> str | None:
     """Classify an income-statement subheading for child Basic/Diluted rows.
 
-    Returns 'eps', 'shares', 'ambiguous', or None. Never guesses from bare
-    or unrelated headings.
+    Returns 'eps', 'shares', 'ambiguous', or None. Never guesses from bare,
+    unrelated, continuing/discontinued-operations, segment, or non-parent headings.
     """
     cleaned = re.sub(
         r"\s*(?:\((?:\d+|[a-z])\))?\s*:?\s*$", "", label.strip(), flags=re.IGNORECASE
     )
     if not cleaned:
         return None
-    is_eps = bool(_EPS_HEADING_RE.search(cleaned))
+    if _EXCLUDED_EPS_CONTEXT_RE.search(cleaned):
+        return "ambiguous"
+    eps_match = _EPS_HEADING_RE.search(cleaned)
+    is_eps = bool(eps_match)
     is_shares = bool(_SHARES_HEADING_RE.search(cleaned))
     if is_eps and is_shares:
+        if _SHARES_FOR_EPS_RE.search(cleaned) and not re.search(
+            r"\band\s+weighted[- ]average\b", cleaned, re.IGNORECASE
+        ):
+            return "shares"
         return "ambiguous"
     if is_eps:
+        ent = eps_match.group("entity")
+        if ent and not (company and company_names(company) & company_names(ent)):
+            return "ambiguous"
         return "eps"
     if is_shares:
         return "shares"
@@ -509,7 +530,7 @@ def extract(
             row_bd_context = None
             if statement == "income":
                 if not has_row_nums:
-                    ctx = _basic_diluted_context(label)
+                    ctx = _basic_diluted_context(label, doc.company or "")
                     if ctx is not None:
                         bd_context = None if ctx == "ambiguous" else ctx
                     elif label:
