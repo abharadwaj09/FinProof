@@ -380,6 +380,19 @@ def question_check(question, company, rows, ids, formula):
         return failed(
             "The operating cash flow ratio requires both the cash flow statement and balance sheet."
         )
+    if (
+        request.family in {"inventory_turnover", "return_on_assets"}
+        and explicit
+        and explicit != {"income", "balance"}
+    ):
+        label = (
+            "Inventory turnover"
+            if request.family == "inventory_turnover"
+            else "Return on assets"
+        )
+        return failed(
+            f"{label} requires both the income statement and balance sheet."
+        )
 
     if (
         request.operation == "multi_hop"

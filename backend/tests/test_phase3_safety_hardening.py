@@ -137,8 +137,8 @@ def test_stock_flow_rejects_zero_average_and_wrong_dimension():
     assert dimension("margin", [("monetary", "USD"), ("monetary", "USD")]) == ("percent", None)
 
 
-def test_margin_roa_currently_not_enabled_in_annual_stock_flow():
-    # Documents current behavior pending Team 2's exact ROA AST contract.
+def test_margin_roa_enabled_for_exact_approved_contract():
+    # Updated in Phase 4 after Team 2 supplied the exact ROA AST contract.
     ni = _mk_fact(
         fact_id="ni",
         metric_normalized="net_income",
@@ -153,7 +153,8 @@ def test_margin_roa_currently_not_enabled_in_annual_stock_flow():
     ta_p = _mk_fact(fact_id="tp", metric_normalized="total_assets", section="Assets", period="FY2023", period_end_date=date(2023, 12, 31), value=Decimal("1000"))
     ta_c = _mk_fact(fact_id="tc", metric_normalized="total_assets", section="Assets", period="FY2024", period_end_date=date(2024, 12, 31), value=Decimal("1200"))
     al = annual_stock_flow(parse("margin(ni,average(tp,tc))"), {"ni": ni, "tp": ta_p, "tc": ta_c})
-    assert al.applicable is False
+    assert al.applicable is True
+    assert al.anchor is not None
 
 
 # --- Task 3: Proper-name false-refusal reassessment ---

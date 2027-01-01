@@ -88,9 +88,40 @@ def annual_operating_cash_flow_ratio(
     )
 
 
+_DASH_PLACEHOLDERS = frozenset({"-", "–", "—", "−"})
+
+
+def is_exact_roa_margin(node: Call, facts: dict[str, Fact]) -> bool:
+    """Return True strictly for margin(net_income(income), average(total_assets(balance), total_assets(balance)))."""
+    if node.op != "margin" or len(node.args) != 2:
+        return False
+    left_arg, right_arg = node.args
+    if not (
+        isinstance(left_arg, str)
+        and isinstance(right_arg, Call)
+        and right_arg.op == "average"
+        and len(right_arg.args) == 2
+        and all(isinstance(arg, str) for arg in right_arg.args)
+    ):
+        return False
+    if left_arg not in facts or any(k not in facts for k in right_arg.args):
+        return False
+    flow = facts[left_arg]
+    stocks = [facts[k] for k in right_arg.args]
+    return (
+        flow.metric_normalized == "net_income"
+        and flow.statement == "income"
+        and all(
+            s.metric_normalized == "total_assets" and s.statement == "balance"
+            for s in stocks
+        )
+    )
+
+
 def _direct_annual_stock_flow(node: Call, facts: dict[str, Fact]) -> StockFlowAlignment:
     """Identify a direct annual flow and an average of opening/closing stocks."""
-    if node.op not in {"ratio", "divide"} or len(node.args) != 2:
+    exact_roa = is_exact_roa_margin(node, facts)
+    if node.op not in {"ratio", "divide"} and not exact_roa:
         return StockFlowAlignment(False)
     a, b = node.args
     if isinstance(a, str):
@@ -125,6 +156,31 @@ def _direct_annual_stock_flow(node: Call, facts: dict[str, Fact]) -> StockFlowAl
         or flow.period_end_date is None
     ):
         return invalid
+    # Formula-scoped non-negative endpoint and strictly positive average check
+    # for inventory turnover and return on assets (no ambiguous dash zeros).
+    is_inv_turnover = (
+        node.op == "ratio"
+        and flow.metric_normalized == "cost_of_revenue"
+        and flow.statement == "income"
+        and all(
+            s.metric_normalized == "inventory" and s.statement == "balance"
+            for s in stocks
+        )
+    )
+    if exact_roa or is_inv_turnover:
+        if any(
+            not f.value.is_finite()
+            or f.scale <= 0
+            or f.value < 0
+            or (getattr(f, "raw_text", "") or "").strip() in _DASH_PLACEHOLDERS
+            for f in stocks
+        ):
+            return invalid
+        if (
+            stocks[0].value * stocks[0].scale + stocks[1].value * stocks[1].scale
+            <= 0
+        ):
+            return invalid
     # Each endpoint is independently backed by a real cell and fiscal date.
     opening, closing = sorted(stocks, key=lambda f: f.period_end_date)
     start, end = opening.period_end_date, closing.period_end_date
