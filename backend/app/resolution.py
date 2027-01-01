@@ -2,12 +2,70 @@
 
 import re
 from dataclasses import dataclass
+from datetime import timedelta
 
-from .metrics import normalize, taxonomy
+from .metrics import DASHES, normalize, taxonomy
 from .models import Fact
 from .question_parser.expression import ConstNode, ExprNode, LeafRef
+from .question_parser.multihop import AVERAGE_BALANCE_RATIO_FAMILIES
 from .question_parser.rules import STATEMENT, STATEMENTS, Parsed
 from .question_parser.scope import scope_problem
+
+# Match backend/app/verification/temporal.py: 52-week (364), ordinary (365),
+# leap (366), and 53-week (371) annual fiscal periods.
+_ANNUAL_PERIOD_DAYS = frozenset({364, 365, 366, 371})
+_FY_LABEL = re.compile(r"^FY([0-9]{4})$")
+
+
+def _validate_average_balance_facts(facts_list: list[Fact]) -> str | None:
+    """Enforce annual continuity, positive non-dash average balances, and metadata alignment."""
+    flows = [f for f in facts_list if f.statement == "income"]
+    stocks = [f for f in facts_list if f.statement == "balance"]
+    if len(flows) != 1 or len(stocks) != 2:
+        return "Annual average-balance ratios require one income-statement flow and two annual balance-sheet stocks."
+    flow = flows[0]
+    if (
+        not flow.value.is_finite()
+        or flow.scale <= 0
+        or flow.period_end_date is None
+        or not _FY_LABEL.fullmatch(flow.period or "")
+    ):
+        return "Annual flow operand must be finite with valid fiscal-year date metadata."
+    flow_ptype = getattr(flow, "period_type", None)
+    if flow_ptype is not None and flow_ptype != "duration":
+        return "Annual flow operand must represent a duration period."
+    for s in stocks:
+        if (
+            not s.value.is_finite()
+            or s.scale <= 0
+            or s.value < 0
+            or s.period_end_date is None
+            or not _FY_LABEL.fullmatch(s.period or "")
+        ):
+            return "Positive annual balance-sheet endpoints with valid period-end dates are required."
+        if (s.raw_text or "").strip() in DASHES:
+            return "Ambiguous dash or missing balance-sheet value cannot be treated as zero."
+        stock_ptype = getattr(s, "period_type", None)
+        if stock_ptype is not None and stock_ptype != "instant":
+            return "Balance-sheet stock operands must represent instant periods."
+    opening, closing = sorted(stocks, key=lambda f: f.period_end_date)
+    if opening.period_end_date >= closing.period_end_date:
+        return "Opening and closing balance-sheet dates must be strictly increasing."
+    open_yr = int(_FY_LABEL.fullmatch(opening.period).group(1))
+    close_yr = int(_FY_LABEL.fullmatch(closing.period).group(1))
+    if close_yr != open_yr + 1 or closing.period != flow.period:
+        return "Opening and closing balances must be consecutive fiscal years aligned with the flow period."
+    if flow.period_end_date != closing.period_end_date:
+        return "Income-statement flow period-end date must match closing balance-sheet date."
+    gap_days = (closing.period_end_date - opening.period_end_date).days
+    if gap_days not in _ANNUAL_PERIOD_DAYS:
+        return f"Non-annual balance interval ({gap_days} days); expected 52/53-week or calendar annual period."
+    flow_start = getattr(flow, "period_start_date", None)
+    if flow_start is not None and flow_start != opening.period_end_date + timedelta(days=1):
+        return "Annual flow start date does not immediately follow the opening balance date."
+    if sum(s.value * s.scale for s in stocks) <= 0:
+        return "Average balance-sheet denominator must be strictly positive."
+    return None
 
 
 @dataclass(frozen=True)
@@ -149,6 +207,10 @@ def _resolve_expression(
     if err:
         return Plan(clarification=err)
     facts_list = list(bound.values())
+    if parsed.family in AVERAGE_BALANCE_RATIO_FAMILIES:
+        avg_err = _validate_average_balance_facts(facts_list)
+        if avg_err:
+            return Plan(clarification=avg_err)
     by_metric = {f.metric_normalized: f for f in facts_list}
     if (
         "current_debt" in by_metric
@@ -259,10 +321,18 @@ def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Pl
     if problem:
         return Plan(clarification=problem)
     explicit = {STATEMENTS[m[0]] for m in STATEMENT.finditer(text)}
-    if len(explicit) > 1 and not (
-        parsed.family == "operating_cash_flow_ratio"
-        and explicit == {"cash_flow", "balance"}
-        and parsed.expression is not None
+    if (
+        len(explicit) > 1
+        and not (
+            parsed.family == "operating_cash_flow_ratio"
+            and explicit == {"cash_flow", "balance"}
+            and parsed.expression is not None
+        )
+        and not (
+            parsed.family in AVERAGE_BALANCE_RATIO_FAMILIES
+            and explicit == {"income", "balance"}
+            and parsed.expression is not None
+        )
     ):
         return Plan(clarification="Which single statement should I use?")
     if parsed.operation == "multi_hop" and parsed.expression is not None:

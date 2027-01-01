@@ -8,6 +8,7 @@ from app.metrics import normalize
 from .multihop import (
     MULTIHOP_CONCEPT,
     normalize_ratio_slash,
+    strip_average_balance_ratio_phrases,
     strip_operating_cash_flow_ratio_phrases,
     strip_working_capital_day_phrases,
 )
@@ -503,8 +504,10 @@ def scope_problem(question, company, entity=None, peer_companies=None):
         r"\1 from \2",
         text,
     )
-    normalized_segment = strip_operating_cash_flow_ratio_phrases(
-        strip_working_capital_day_phrases(normalized_segment)
+    normalized_segment = strip_average_balance_ratio_phrases(
+        strip_operating_cash_flow_ratio_phrases(
+            strip_working_capital_day_phrases(normalized_segment)
+        )
     )
     rest = PHRASE.sub(
         " ",
