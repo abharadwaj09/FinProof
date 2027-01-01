@@ -327,6 +327,89 @@ def _verify_llm_multihop(
     return None
 
 
+_ROA_PARENT_NUMERATOR = re.compile(
+    r"\b(?:attributable to|excluding noncontrolling|after noncontrolling|"
+    r"parent(?:-attributable)? net income|common (?:shareholders|stockholders))\b"
+)
+_ROA_CONSOLIDATED_NCI_NUMERATOR = re.compile(
+    r"\b(?:including noncontrolling|before noncontrolling|"
+    r"total consolidated net income|net income before noncontrolling)\b"
+)
+
+
+def _roa_numerator_ambiguity_error(
+    text: str,
+    tree,
+    selected,
+    rows,
+    family: str | None = None,
+) -> str | None:
+    """Independently refuse ambiguous or mismatched ROA numerators."""
+    if not isinstance(tree, Call) or tree.op != "margin" or len(tree.args) != 2:
+        return None
+    left_arg, right_arg = tree.args
+    if not (
+        isinstance(left_arg, str)
+        and isinstance(right_arg, Call)
+        and right_arg.op == "average"
+        and len(right_arg.args) == 2
+        and all(isinstance(a, str) for a in right_arg.args)
+    ):
+        return None
+    if left_arg not in selected or any(a not in selected for a in right_arg.args):
+        return None
+    flow = selected[left_arg]
+    stocks = [selected[a] for a in right_arg.args]
+    is_roa_shape = (
+        flow.statement == "income"
+        and flow.metric_normalized
+        in {"net_income", "income_including_noncontrolling_interests"}
+        and all(
+            s.statement == "balance" and s.metric_normalized == "total_assets"
+            for s in stocks
+        )
+    )
+    if family != "return_on_assets" and not is_roa_shape:
+        return None
+    flow_metric = getattr(flow, "metric_normalized", None)
+    wants_parent = bool(_ROA_PARENT_NUMERATOR.search(text))
+    wants_total_consol = bool(_ROA_CONSOLIDATED_NCI_NUMERATOR.search(text))
+    if wants_parent and wants_total_consol:
+        return "Conflicting ROA numerator wording specifies both parent-attributable and consolidated net income including noncontrolling interests."
+    if wants_total_consol and flow_metric != "income_including_noncontrolling_interests":
+        return "Requested ROA numerator including noncontrolling interests is not supported by the selected parent-attributable net income fact."
+    if wants_parent and flow_metric != "net_income":
+        return "Requested parent-attributable ROA numerator does not match the selected consolidated net income fact."
+    if wants_parent or wants_total_consol:
+        return None
+    flow_scaled = flow.value * flow.scale
+    competing = [
+        r
+        for r in rows
+        if r.document_id == flow.document_id
+        and r.company == flow.company
+        and r.period == flow.period
+        and r.statement == "income"
+        and r.currency == flow.currency
+        and getattr(r, "scope", None) == getattr(flow, "scope", None)
+        and getattr(r, "reporting_basis", None) == getattr(flow, "reporting_basis", None)
+        and getattr(r, "restated", None) == getattr(flow, "restated", None)
+        and r.metric_normalized
+        in {"net_income", "income_including_noncontrolling_interests"}
+        and r.metric_normalized != flow_metric
+        and r.value.is_finite()
+        and r.scale > 0
+        and (r.value * r.scale) != flow_scaled
+    ]
+    if competing:
+        return (
+            "Ambiguous return on assets numerator: this filing reports both consolidated "
+            "net income (including noncontrolling interests) and net income attributable "
+            "to the parent for this period. Specify which numerator convention to use."
+        )
+    return None
+
+
 def question_check(question, company, rows, ids, formula):
     def failed(detail):
         return Check("scope", False, detail)
@@ -425,6 +508,11 @@ def question_check(question, company, rows, ids, formula):
             return failed(
                 "The selected statement or scope does not match the question."
             )
+        roa_err = _roa_numerator_ambiguity_error(
+            text, tree, selected, rows, request.family
+        )
+        if roa_err:
+            return failed(roa_err)
         return Check(
             "scope",
             True,
@@ -451,6 +539,11 @@ def question_check(question, company, rows, ids, formula):
             return failed(
                 "The selected statement or scope does not match the question."
             )
+        roa_err = _roa_numerator_ambiguity_error(
+            text, tree, selected, rows, request.family
+        )
+        if roa_err:
+            return failed(roa_err)
         return Check(
             "scope", True, "Company, statement, metrics and periods match the question."
         )
