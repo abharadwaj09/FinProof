@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 const api = process.env.NEXT_PUBLIC_API_URL;
+const fallbackApi = process.env.NEXT_PUBLIC_FALLBACK_API_URL?.trim() || "";
 const localPreview = process.env.NODE_ENV === "development" && api === "/api";
 if (
   process.env.NEXT_PUBLIC_MOCK === "1" &&
@@ -10,6 +11,16 @@ if (
     "Mock mode cannot be paired with a non-local API. Set NEXT_PUBLIC_MOCK=0.",
   );
 }
+function safeOrigin(value) {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
 export default {
   async rewrites() {
     return localPreview
@@ -17,9 +28,11 @@ export default {
       : [];
   },
   async headers() {
-    const origin = localPreview
+    const primaryOrigin = localPreview
       ? "'self'"
       : new URL(api || "http://127.0.0.1:8000").origin;
+    const fallbackOrigin = localPreview ? null : safeOrigin(fallbackApi);
+    const connectOrigins = [...new Set([primaryOrigin, fallbackOrigin].filter(Boolean))].join(" ");
     const issuer = process.env.NEXT_PUBLIC_OIDC_ISSUER;
     const dev = process.env.NODE_ENV === "development";
     const policy = [
@@ -33,7 +46,7 @@ export default {
       "style-src 'self' 'unsafe-inline'",
       "script-src 'self' 'unsafe-inline'" + (dev ? " 'unsafe-eval'" : ""),
       "connect-src 'self' " +
-        origin +
+        connectOrigins +
         (issuer ? " " + new URL(issuer).origin : "") +
         (dev ? " ws: wss:" : ""),
     ].join("; ");
