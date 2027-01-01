@@ -458,6 +458,39 @@ def _fact_semantic_compatible(query: str, fact: Fact) -> str | None:
         return "operating_cash_flow_vs_before_tax_interest_mismatch"
     if "trade receivable" in query.lower() and _BROADER_RECV_RE.search(label_ctx):
         return "trade_vs_broader_receivables_mismatch"
+    q_low = query.lower()
+    is_equity_capital_q = bool(
+        re.search(
+            r"\b(?:additional paid[- ]in capital|apic|par value|stockholders'? equity|shareholders'? equity)\b",
+            q_low,
+        )
+    )
+    is_share_count_q = (
+        not is_equity_capital_q
+        and bool(
+            re.search(
+                r"\b(?:(?:ordinary|common|basic|diluted|weighted[- ]average)\s+shares?\b|"
+                r"number of shares?\b|shares? outstanding\b|share count\b)\b",
+                q_low,
+            )
+        )
+        and not re.search(r"\b(?:per share|eps|earnings per share)\b", q_low)
+    )
+    if is_share_count_q:
+        if getattr(fact, "fact_type", None) != "count":
+            return "share_count_vs_non_count_mismatch"
+        # Never substitute weighted-average shares for point-in-time outstanding share counts.
+        asks_wa = bool(re.search(r"\bweighted[- ]average\b", q_low))
+        fact_metric = getattr(fact, "metric_normalized", None)
+        if (
+            not asks_wa
+            and re.search(r"\b(?:ordinary|actual|ending|period[- ]end)?\s*shares?\s+outstanding\b|\bnumber of shares?\s+outstanding\b", q_low)
+            and fact_metric in {"shares_basic", "shares_diluted"}
+        ):
+            return "weighted_average_vs_actual_outstanding_shares_mismatch"
+    is_eps_q = bool(re.search(r"\b(?:earnings per share|eps)\b", q_low))
+    if is_eps_q and getattr(fact, "fact_type", None) != "per_share":
+        return "eps_vs_non_per_share_mismatch"
     return None
 
 
