@@ -89,12 +89,44 @@ def _base_rows():
         _fact("f_oi_25", "operating_income", "Operating income", "FY2025", "250"),
         _fact("f_oi_24", "operating_income", "Operating income", "FY2024", "160"),
         _fact("f_ni_25", "net_income", "Net income", "FY2025", "180"),
-        _fact("f_inv_24", "inventory", "Inventories", "FY2024", "100", statement="balance"),
-        _fact("f_inv_25", "inventory", "Inventories", "FY2025", "200", statement="balance"),
-        _fact("f_ppe_24", "ppe", "Property, plant and equipment, net", "FY2024", "450", statement="balance"),
-        _fact("f_ppe_25", "ppe", "Property, plant and equipment, net", "FY2025", "550", statement="balance"),
-        _fact("f_ta_24", "total_assets", "Total assets", "FY2024", "1200", statement="balance"),
-        _fact("f_ta_25", "total_assets", "Total assets", "FY2025", "1800", statement="balance"),
+        _fact(
+            "f_inv_24", "inventory", "Inventories", "FY2024", "100", statement="balance"
+        ),
+        _fact(
+            "f_inv_25", "inventory", "Inventories", "FY2025", "200", statement="balance"
+        ),
+        _fact(
+            "f_ppe_24",
+            "ppe",
+            "Property, plant and equipment, net",
+            "FY2024",
+            "450",
+            statement="balance",
+        ),
+        _fact(
+            "f_ppe_25",
+            "ppe",
+            "Property, plant and equipment, net",
+            "FY2025",
+            "550",
+            statement="balance",
+        ),
+        _fact(
+            "f_ta_24",
+            "total_assets",
+            "Total assets",
+            "FY2024",
+            "1200",
+            statement="balance",
+        ),
+        _fact(
+            "f_ta_25",
+            "total_assets",
+            "Total assets",
+            "FY2025",
+            "1800",
+            statement="balance",
+        ),
     ]
 
 
@@ -129,11 +161,7 @@ def test_registry_contains_only_approved_average_balance_families():
 
 
 def test_fixed_asset_turnover_and_gross_net_ppe_remain_refused():
-    rows = [
-        r
-        for r in _base_rows()
-        if r.metric_normalized != "ppe"
-    ] + [
+    rows = [r for r in _base_rows() if r.metric_normalized != "ppe"] + [
         _fact(
             "f_ppe_24",
             "ppe",
@@ -188,20 +216,45 @@ def test_inventory_turnover_positive(question: str):
     assert parsed.family == "inventory_turnover"
     assert plan.clarification is None
     assert isinstance(res, evaluator.Result)
-    assert res.value == Decimal("5")
+    assert res.value == Decimal(5)
     assert res.unit == "ratio"
     assert chk is not None and chk.passed
 
 
 def test_inventory_turnover_compatible_mixed_scales():
     rows = [
-        _fact("f_cogs_25", "cost_of_revenue", "Cost of goods sold", "FY2025", "750", scale=1_000_000),
-        _fact("f_inv_24", "inventory", "Inventories", "FY2024", "100000", statement="balance", scale=1_000),
-        _fact("f_inv_25", "inventory", "Inventories", "FY2025", "200", statement="balance", scale=1_000_000),
+        _fact(
+            "f_cogs_25",
+            "cost_of_revenue",
+            "Cost of goods sold",
+            "FY2025",
+            "750",
+            scale=1_000_000,
+        ),
+        _fact(
+            "f_inv_24",
+            "inventory",
+            "Inventories",
+            "FY2024",
+            "100000",
+            statement="balance",
+            scale=1_000,
+        ),
+        _fact(
+            "f_inv_25",
+            "inventory",
+            "Inventories",
+            "FY2025",
+            "200",
+            statement="balance",
+            scale=1_000_000,
+        ),
     ]
-    _, plan, res, chk = _run("What was Acme Corp.'s inventory turnover in FY2025?", rows)
+    _, plan, res, chk = _run(
+        "What was Acme Corp.'s inventory turnover in FY2025?", rows
+    )
     assert plan.clarification is None
-    assert res.value == Decimal("5")
+    assert res.value == Decimal(5)
     assert res.unit == "ratio"
     assert chk.passed
 
@@ -209,12 +262,30 @@ def test_inventory_turnover_compatible_mixed_scales():
 def test_inventory_turnover_explicit_zero_opening_inventory_allowed():
     rows = [
         _fact("f_cogs_25", "cost_of_revenue", "Cost of goods sold", "FY2025", "600"),
-        _fact("f_inv_24", "inventory", "Inventories", "FY2024", "0", statement="balance", raw_text="0"),
-        _fact("f_inv_25", "inventory", "Inventories", "FY2025", "200", statement="balance", raw_text="200"),
+        _fact(
+            "f_inv_24",
+            "inventory",
+            "Inventories",
+            "FY2024",
+            "0",
+            statement="balance",
+            raw_text="0",
+        ),
+        _fact(
+            "f_inv_25",
+            "inventory",
+            "Inventories",
+            "FY2025",
+            "200",
+            statement="balance",
+            raw_text="200",
+        ),
     ]
-    _, plan, res, chk = _run("What was Acme Corp.'s inventory turnover in FY2025?", rows)
+    _, plan, res, chk = _run(
+        "What was Acme Corp.'s inventory turnover in FY2025?", rows
+    )
     assert plan.clarification is None
-    assert res.value == Decimal("6")
+    assert res.value == Decimal(6)
     assert res.unit == "ratio"
     assert chk.passed
 
@@ -232,7 +303,7 @@ def test_roa_positive(question: str):
     assert parsed.family == "return_on_assets"
     assert plan.clarification is None
     assert isinstance(res, evaluator.Result)
-    assert res.value == Decimal("12")
+    assert res.value == Decimal(12)
     assert res.unit == "%"
     assert chk is not None and chk.passed
 
@@ -246,7 +317,7 @@ def test_roa_legitimate_negative_net_income():
         rows,
     )
     assert plan.clarification is None
-    assert res.value == Decimal("-10")
+    assert res.value == Decimal(-10)
     assert res.unit == "%"
     assert chk.passed
 
@@ -280,12 +351,30 @@ def test_valid_annual_fiscal_period_lengths(open_end, close_end, flow_start, lab
             period_start_date=flow_start,
             period_end_date=close_end,
         ),
-        _fact("f_inv_open", "inventory", "Inventories", prior, "100", statement="balance", period_end_date=open_end),
-        _fact("f_inv_close", "inventory", "Inventories", curr, "200", statement="balance", period_end_date=close_end),
+        _fact(
+            "f_inv_open",
+            "inventory",
+            "Inventories",
+            prior,
+            "100",
+            statement="balance",
+            period_end_date=open_end,
+        ),
+        _fact(
+            "f_inv_close",
+            "inventory",
+            "Inventories",
+            curr,
+            "200",
+            statement="balance",
+            period_end_date=close_end,
+        ),
     ]
-    _, plan, res, chk = _run(f"What was Acme Corp.'s inventory turnover in {curr}?", rows)
+    _, plan, res, chk = _run(
+        f"What was Acme Corp.'s inventory turnover in {curr}?", rows
+    )
     assert plan.clarification is None, f"{label}: {plan.clarification}"
-    assert res.value == Decimal("5")
+    assert res.value == Decimal(5)
     assert chk.passed
 
 
@@ -300,22 +389,56 @@ def test_valid_annual_fiscal_period_lengths(open_end, close_end, flow_start, lab
 )
 def test_invalid_balance_date_gaps_refused(open_end, close_end, reason_tag):
     rows = [
-        _fact("f_cogs", "cost_of_revenue", "Cost of goods sold", "FY2025", "750", period_end_date=close_end),
-        _fact("f_inv_open", "inventory", "Inventories", "FY2024", "100", statement="balance", period_end_date=open_end),
-        _fact("f_inv_close", "inventory", "Inventories", "FY2025", "200", statement="balance", period_end_date=close_end),
+        _fact(
+            "f_cogs",
+            "cost_of_revenue",
+            "Cost of goods sold",
+            "FY2025",
+            "750",
+            period_end_date=close_end,
+        ),
+        _fact(
+            "f_inv_open",
+            "inventory",
+            "Inventories",
+            "FY2024",
+            "100",
+            statement="balance",
+            period_end_date=open_end,
+        ),
+        _fact(
+            "f_inv_close",
+            "inventory",
+            "Inventories",
+            "FY2025",
+            "200",
+            statement="balance",
+            period_end_date=close_end,
+        ),
     ]
-    _, plan, res, chk = _run("What was Acme Corp.'s inventory turnover in FY2025?", rows)
+    _, plan, res, chk = _run(
+        "What was Acme Corp.'s inventory turnover in FY2025?", rows
+    )
     assert plan.clarification is not None, f"{reason_tag} should have been refused"
     assert res is None and chk is None
 
 
 def test_missing_period_end_date_refused():
-    inv_open = _fact("f_inv_open", "inventory", "Inventories", "FY2024", "100", statement="balance")
+    inv_open = _fact(
+        "f_inv_open", "inventory", "Inventories", "FY2024", "100", statement="balance"
+    )
     inv_open.period_end_date = None
     rows = [
         _fact("f_cogs", "cost_of_revenue", "Cost of goods sold", "FY2025", "750"),
         inv_open,
-        _fact("f_inv_close", "inventory", "Inventories", "FY2025", "200", statement="balance"),
+        _fact(
+            "f_inv_close",
+            "inventory",
+            "Inventories",
+            "FY2025",
+            "200",
+            statement="balance",
+        ),
     ]
     _, plan, _, _ = _run("What was Acme Corp.'s inventory turnover in FY2025?", rows)
     assert plan.clarification is not None
@@ -324,8 +447,22 @@ def test_missing_period_end_date_refused():
 def test_nonconsecutive_fiscal_years_refused():
     rows = [
         _fact("f_cogs", "cost_of_revenue", "Cost of goods sold", "FY2025", "750"),
-        _fact("f_inv_open", "inventory", "Inventories", "FY2023", "100", statement="balance"),
-        _fact("f_inv_close", "inventory", "Inventories", "FY2025", "200", statement="balance"),
+        _fact(
+            "f_inv_open",
+            "inventory",
+            "Inventories",
+            "FY2023",
+            "100",
+            statement="balance",
+        ),
+        _fact(
+            "f_inv_close",
+            "inventory",
+            "Inventories",
+            "FY2025",
+            "200",
+            statement="balance",
+        ),
     ]
     _, plan, _, _ = _run("What was Acme Corp.'s inventory turnover in FY2025?", rows)
     assert plan.clarification is not None
@@ -339,8 +476,24 @@ def test_nonconsecutive_fiscal_years_refused():
 def test_ambiguous_dash_opening_inventory_refused():
     rows = [
         _fact("f_cogs", "cost_of_revenue", "Cost of goods sold", "FY2025", "600"),
-        _fact("f_inv_24", "inventory", "Inventories", "FY2024", "0", statement="balance", raw_text="—"),
-        _fact("f_inv_25", "inventory", "Inventories", "FY2025", "200", statement="balance", raw_text="200"),
+        _fact(
+            "f_inv_24",
+            "inventory",
+            "Inventories",
+            "FY2024",
+            "0",
+            statement="balance",
+            raw_text="—",
+        ),
+        _fact(
+            "f_inv_25",
+            "inventory",
+            "Inventories",
+            "FY2025",
+            "200",
+            statement="balance",
+            raw_text="200",
+        ),
     ]
     _, plan, _, _ = _run("What was Acme Corp.'s inventory turnover in FY2025?", rows)
     assert plan.clarification is not None
@@ -354,26 +507,78 @@ def test_ambiguous_dash_opening_inventory_refused():
         lambda rs: [r for r in rs if r.fact_id != "f_inv_25"],
         lambda rs: [r for r in rs if r.fact_id != "f_cogs_25"],
         lambda rs: [
-            _fact(r.fact_id, r.metric_normalized, r.metric_raw, r.period, "0" if r.metric_normalized == "inventory" else str(r.value), statement=r.statement)
+            _fact(
+                r.fact_id,
+                r.metric_normalized,
+                r.metric_raw,
+                r.period,
+                "0" if r.metric_normalized == "inventory" else str(r.value),
+                statement=r.statement,
+            )
             for r in rs
         ],
         lambda rs: [
-            _fact(r.fact_id, r.metric_normalized, r.metric_raw, r.period, "-50" if r.fact_id == "f_inv_24" else str(r.value), statement=r.statement)
+            _fact(
+                r.fact_id,
+                r.metric_normalized,
+                r.metric_raw,
+                r.period,
+                "-50" if r.fact_id == "f_inv_24" else str(r.value),
+                statement=r.statement,
+            )
             for r in rs
         ],
         lambda rs: [
-            _fact(r.fact_id, r.metric_normalized, r.metric_raw, r.period, str(r.value), statement=r.statement, currency=("EUR" if r.fact_id == "f_inv_24" else r.currency))
+            _fact(
+                r.fact_id,
+                r.metric_normalized,
+                r.metric_raw,
+                r.period,
+                str(r.value),
+                statement=r.statement,
+                currency=("EUR" if r.fact_id == "f_inv_24" else r.currency),
+            )
             for r in rs
         ],
         lambda rs: [
-            _fact(r.fact_id, r.metric_normalized, r.metric_raw, r.period, str(r.value), statement=r.statement, reporting_basis=("IFRS" if r.fact_id == "f_inv_24" else r.reporting_basis))
+            _fact(
+                r.fact_id,
+                r.metric_normalized,
+                r.metric_raw,
+                r.period,
+                str(r.value),
+                statement=r.statement,
+                reporting_basis=(
+                    "IFRS" if r.fact_id == "f_inv_24" else r.reporting_basis
+                ),
+            )
             for r in rs
         ],
         lambda rs: [
-            _fact(r.fact_id, r.metric_normalized, r.metric_raw, r.period, str(r.value), statement=r.statement, scope=("segment" if r.fact_id == "f_inv_24" else r.scope))
+            _fact(
+                r.fact_id,
+                r.metric_normalized,
+                r.metric_raw,
+                r.period,
+                str(r.value),
+                statement=r.statement,
+                scope=("segment" if r.fact_id == "f_inv_24" else r.scope),
+            )
             for r in rs
         ],
-        lambda rs: rs + [_fact("f_inv_25_dup", "inventory", "Inventories", "FY2025", "205", statement="balance")],
+        lambda rs: (
+            rs
+            + [
+                _fact(
+                    "f_inv_25_dup",
+                    "inventory",
+                    "Inventories",
+                    "FY2025",
+                    "205",
+                    statement="balance",
+                )
+            ]
+        ),
     ],
 )
 def test_inventory_turnover_adversarial_data_refused(rows_mod):
@@ -418,6 +623,6 @@ def test_nonzero_percentage_point_diff_vs_relative_percent_change():
         _base_rows(),
     )
     assert plan.clarification is None
-    assert res.value == Decimal("5")
+    assert res.value == Decimal(5)
     assert res.unit == "pp"
     assert chk.passed

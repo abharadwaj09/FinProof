@@ -176,10 +176,7 @@ def _direct_annual_stock_flow(node: Call, facts: dict[str, Fact]) -> StockFlowAl
             for f in stocks
         ):
             return invalid
-        if (
-            stocks[0].value * stocks[0].scale + stocks[1].value * stocks[1].scale
-            <= 0
-        ):
+        if stocks[0].value * stocks[0].scale + stocks[1].value * stocks[1].scale <= 0:
             return invalid
     # Each endpoint is independently backed by a real cell and fiscal date.
     opening, closing = sorted(stocks, key=lambda f: f.period_end_date)

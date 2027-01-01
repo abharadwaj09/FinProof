@@ -544,4 +544,3 @@ def test_p3d_build_narrative_response_refuses_dropped_material_qualifier(
     )
     assert bundle.narrative_status == "unavailable"
     assert bundle.narrative_claims == []
-

@@ -36,7 +36,10 @@ def _roa_numerator_ambiguity_error(
     wants_total_consol = bool(_ROA_CONSOLIDATED_NCI_NUMERATOR.search(text))
     if wants_parent and wants_total_consol:
         return "Conflicting ROA numerator wording specifies both parent-attributable and consolidated net income including noncontrolling interests."
-    if wants_total_consol and flow_metric != "income_including_noncontrolling_interests":
+    if (
+        wants_total_consol
+        and flow_metric != "income_including_noncontrolling_interests"
+    ):
         return "Requested ROA numerator including noncontrolling interests is not supported by the selected parent-attributable net income fact."
     if wants_parent and flow_metric != "net_income":
         return "Requested parent-attributable ROA numerator does not match the selected consolidated net income fact."
@@ -52,7 +55,8 @@ def _roa_numerator_ambiguity_error(
         and r.statement == "income"
         and r.currency == flow.currency
         and getattr(r, "scope", None) == getattr(flow, "scope", None)
-        and getattr(r, "reporting_basis", None) == getattr(flow, "reporting_basis", None)
+        and getattr(r, "reporting_basis", None)
+        == getattr(flow, "reporting_basis", None)
         and getattr(r, "restated", None) == getattr(flow, "restated", None)
         and r.metric_normalized
         in {"net_income", "income_including_noncontrolling_interests"}
@@ -107,7 +111,9 @@ def _validate_average_balance_facts(
         or flow.period_end_date is None
         or not _FY_LABEL.fullmatch(flow.period or "")
     ):
-        return "Annual flow operand must be finite with valid fiscal-year date metadata."
+        return (
+            "Annual flow operand must be finite with valid fiscal-year date metadata."
+        )
     flow_ptype = getattr(flow, "period_type", None)
     if flow_ptype is not None and flow_ptype != "duration":
         return "Annual flow operand must represent a duration period."
@@ -138,7 +144,9 @@ def _validate_average_balance_facts(
     if gap_days not in _ANNUAL_PERIOD_DAYS:
         return f"Non-annual balance interval ({gap_days} days); expected 52/53-week or calendar annual period."
     flow_start = getattr(flow, "period_start_date", None)
-    if flow_start is not None and flow_start != opening.period_end_date + timedelta(days=1):
+    if flow_start is not None and flow_start != opening.period_end_date + timedelta(
+        days=1
+    ):
         return "Annual flow start date does not immediately follow the opening balance date."
     if sum(s.value * s.scale for s in stocks) <= 0:
         return "Average balance-sheet denominator must be strictly positive."

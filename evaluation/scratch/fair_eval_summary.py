@@ -33,8 +33,10 @@ def summarize_graded_report(report: dict[str, Any]) -> dict[str, Any]:
     graded_numeric = report.get("graded_numeric")
     narrative_review = report.get("narrative_review")
     citation_rows = report.get("citation_rows")
-    if not isinstance(graded_numeric, list):
+    if graded_numeric is None:
         raise ValueError("Input report is missing 'graded_numeric' list.")
+    if not isinstance(graded_numeric, list):
+        raise TypeError("Input report 'graded_numeric' must be a list.")
 
     nar_list = narrative_review if isinstance(narrative_review, list) else []
     total_questions = len(graded_numeric) + len(nar_list)
@@ -76,9 +78,16 @@ def summarize_graded_report(report: dict[str, Any]) -> dict[str, Any]:
                     incorrectly_verified += 1
                 else:
                     incorrectly_verified_with_caveats += 1
-            if comp and comp.get("unit_match") is True and comp.get("currency_match") is True:
+            if (
+                comp
+                and comp.get("unit_match") is True
+                and comp.get("currency_match") is True
+            ):
                 unit_ok += 1
-            if isinstance(mag, dict) and mag.get("magnitude_tolerance_with_unit") is True:
+            if (
+                isinstance(mag, dict)
+                and mag.get("magnitude_tolerance_with_unit") is True
+            ):
                 sign_denom += 1
                 if mag.get("sign_match") is True:
                     sign_ok += 1
@@ -137,8 +146,12 @@ def summarize_graded_report(report: dict[str, Any]) -> dict[str, Any]:
     # Page-level citation metrics (explicitly labeled as page-level).
     cit_level = "page_level"
     if isinstance(citation_rows, list) and citation_rows:
-        pred_pages_total = sum(len(r.get("predicted_pages_zero_idx") or []) for r in citation_rows)
-        gold_pages_total = sum(len(r.get("gold_evidence_pages_zero_idx") or []) for r in citation_rows)
+        pred_pages_total = sum(
+            len(r.get("predicted_pages_zero_idx") or []) for r in citation_rows
+        )
+        gold_pages_total = sum(
+            len(r.get("gold_evidence_pages_zero_idx") or []) for r in citation_rows
+        )
         page_hits = sum(len(r.get("matching_pages") or []) for r in citation_rows)
         cit_precision = _rate(page_hits, pred_pages_total)
         cit_recall = _rate(page_hits, gold_pages_total)
@@ -162,7 +175,9 @@ def summarize_graded_report(report: dict[str, Any]) -> dict[str, Any]:
             "answer_coverage": _rate(answered_numeric, num_total),
             "accuracy_among_answered": _rate(correct, answered_numeric),
             "strict_overall_accuracy": _rate(correct, num_total),
-            "unit_and_currency_correct_among_answered": _rate(unit_ok, answered_numeric),
+            "unit_and_currency_correct_among_answered": _rate(
+                unit_ok, answered_numeric
+            ),
             "sign_correct_among_magnitude_matches": _rate(sign_ok, sign_denom)
             if sign_denom
             else _rate(None, None),
@@ -199,7 +214,9 @@ def summarize_graded_report(report: dict[str, Any]) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("summary_json", type=Path, help="Path to a graded summary.json file")
+    parser.add_argument(
+        "summary_json", type=Path, help="Path to a graded summary.json file"
+    )
     args = parser.parse_args()
     data = json.loads(args.summary_json.read_text(encoding="utf-8"))
     print(json.dumps(summarize_graded_report(data), indent=2))

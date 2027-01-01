@@ -12,7 +12,18 @@ from app.resolution import resolve
 from app.verification.question import question_check
 
 
-def _mk(fid: str, *, metric, metric_raw, ftype, val, scale=1000, currency="USD", statement="balance", period="FY2026"):
+def _mk(
+    fid: str,
+    *,
+    metric,
+    metric_raw,
+    ftype,
+    val,
+    scale=1000,
+    currency="USD",
+    statement="balance",
+    period="FY2026",
+):
     return SimpleNamespace(
         fact_id=fid,
         document_id="d1",
@@ -139,7 +150,9 @@ def test_5_basic_and_diluted_eps_preserve_per_share():
         plan = resolve(q, parsed, rows, "Apple Inc.")
         assert plan.clarification is None
         assert plan.ids == (expected_id,)
-        assert question_check(q, "Apple Inc.", rows, list(plan.ids), plan.formula).passed
+        assert question_check(
+            q, "Apple Inc.", rows, list(plan.ids), plan.formula
+        ).passed
 
 
 def test_6_explicit_common_stock_and_apic_preserved():

@@ -23,7 +23,9 @@ def _fixtures_dir() -> Path:
     configured = os.getenv("FINPROOF_DEV_FIXTURES_DIR", "").strip()
     if configured:
         return Path(configured)
-    return Path(__file__).resolve().parents[2] / "evaluation" / "phase22c" / "candidates"
+    return (
+        Path(__file__).resolve().parents[2] / "evaluation" / "phase22c" / "candidates"
+    )
 
 
 def _require_fixture(filename: str) -> Path:
@@ -60,8 +62,12 @@ def _extract_page(pdf_path: Path, page_idx: int, statement: str = "income"):
 
 
 def _by_raw_and_period(facts, raw_text: str, period: str):
-    matches = [f for f in facts if f.raw_text.strip() == raw_text and f.period == period]
-    assert len(matches) == 1, f"Expected 1 fact for {raw_text!r} {period}, got {matches}"
+    matches = [
+        f for f in facts if f.raw_text.strip() == raw_text and f.period == period
+    ]
+    assert len(matches) == 1, (
+        f"Expected 1 fact for {raw_text!r} {period}, got {matches}"
+    )
     return matches[0]
 
 
@@ -89,7 +95,9 @@ def _make_income_pdf(
     return pdf
 
 
-def _extract_synth(pdf, *, company: str = "Acme Holdings Inc.", doc_id: str = "synth-f1"):
+def _extract_synth(
+    pdf, *, company: str = "Acme Holdings Inc.", doc_id: str = "synth-f1"
+):
     doc = Document(
         document_id=doc_id,
         session_hash="fix1-synth",
@@ -128,8 +136,13 @@ def test_pg_fy2024_eps_recovered_with_per_share_scale():
     ) == ("eps_diluted", "per_share", 1, "USD")
     assert diluted.value == Decimal("6.02")
     assert sources.check([basic, diluted]).passed
-    assert _match_fact("eps_basic", "FY2024", facts, set(), "basic eps 2024")[0] is basic
-    assert _match_fact("eps_diluted", "FY2024", facts, set(), "diluted eps 2024")[0] is diluted
+    assert (
+        _match_fact("eps_basic", "FY2024", facts, set(), "basic eps 2024")[0] is basic
+    )
+    assert (
+        _match_fact("eps_diluted", "FY2024", facts, set(), "diluted eps 2024")[0]
+        is diluted
+    )
 
 
 def test_pepsico_fy2024_eps_and_weighted_average_shares():
@@ -141,15 +154,33 @@ def test_pepsico_fy2024_eps_and_weighted_average_shares():
     sh_basic = _by_raw_and_period(facts, "1,373", "FY2024")
     sh_diluted = _by_raw_and_period(facts, "1,378", "FY2024")
 
-    assert (basic.metric_normalized, basic.fact_type, basic.scale) == ("eps_basic", "per_share", 1)
-    assert (diluted.metric_normalized, diluted.fact_type, diluted.scale) == ("eps_diluted", "per_share", 1)
-    assert (sh_basic.metric_normalized, sh_basic.fact_type, sh_basic.scale, sh_basic.currency) == (
+    assert (basic.metric_normalized, basic.fact_type, basic.scale) == (
+        "eps_basic",
+        "per_share",
+        1,
+    )
+    assert (diluted.metric_normalized, diluted.fact_type, diluted.scale) == (
+        "eps_diluted",
+        "per_share",
+        1,
+    )
+    assert (
+        sh_basic.metric_normalized,
+        sh_basic.fact_type,
+        sh_basic.scale,
+        sh_basic.currency,
+    ) == (
         "shares_basic",
         "count",
         1_000_000,
         None,
     )
-    assert (sh_diluted.metric_normalized, sh_diluted.fact_type, sh_diluted.scale, sh_diluted.currency) == (
+    assert (
+        sh_diluted.metric_normalized,
+        sh_diluted.fact_type,
+        sh_diluted.scale,
+        sh_diluted.currency,
+    ) == (
         "shares_diluted",
         "count",
         1_000_000,
@@ -167,10 +198,26 @@ def test_nike_fy2024_eps_and_preserves_shares():
     sh_basic = _by_raw_and_period(facts, "1,517.6", "FY2024")
     sh_diluted = _by_raw_and_period(facts, "1,529.7", "FY2024")
 
-    assert (basic.metric_normalized, basic.fact_type, basic.scale) == ("eps_basic", "per_share", 1)
-    assert (diluted.metric_normalized, diluted.fact_type, diluted.scale) == ("eps_diluted", "per_share", 1)
-    assert (sh_basic.metric_normalized, sh_basic.fact_type, sh_basic.scale) == ("shares_basic", "count", 1_000_000)
-    assert (sh_diluted.metric_normalized, sh_diluted.fact_type, sh_diluted.scale) == ("shares_diluted", "count", 1_000_000)
+    assert (basic.metric_normalized, basic.fact_type, basic.scale) == (
+        "eps_basic",
+        "per_share",
+        1,
+    )
+    assert (diluted.metric_normalized, diluted.fact_type, diluted.scale) == (
+        "eps_diluted",
+        "per_share",
+        1,
+    )
+    assert (sh_basic.metric_normalized, sh_basic.fact_type, sh_basic.scale) == (
+        "shares_basic",
+        "count",
+        1_000_000,
+    )
+    assert (sh_diluted.metric_normalized, sh_diluted.fact_type, sh_diluted.scale) == (
+        "shares_diluted",
+        "count",
+        1_000_000,
+    )
     assert sources.check([basic, diluted, sh_basic, sh_diluted]).passed
 
 
@@ -180,13 +227,23 @@ def test_intel_fy2023_weighted_average_shares_and_inline_eps():
 
     sh_basic = _by_raw_and_period(facts, "4,190", "FY2023")
     sh_diluted = _by_raw_and_period(facts, "4,212", "FY2023")
-    assert (sh_basic.metric_normalized, sh_basic.fact_type, sh_basic.scale, sh_basic.currency) == (
+    assert (
+        sh_basic.metric_normalized,
+        sh_basic.fact_type,
+        sh_basic.scale,
+        sh_basic.currency,
+    ) == (
         "shares_basic",
         "count",
         1_000_000,
         None,
     )
-    assert (sh_diluted.metric_normalized, sh_diluted.fact_type, sh_diluted.scale, sh_diluted.currency) == (
+    assert (
+        sh_diluted.metric_normalized,
+        sh_diluted.fact_type,
+        sh_diluted.scale,
+        sh_diluted.currency,
+    ) == (
         "shares_diluted",
         "count",
         1_000_000,
@@ -235,10 +292,22 @@ def test_eps_headings_with_and_without_colon_and_footnote_marker(heading):
         _, facts = _extract_synth(pdf)
     b25 = _by_raw_and_period(facts, "2.50", "FY2025")
     d25 = _by_raw_and_period(facts, "2.45", "FY2025")
-    assert (b25.metric_normalized, b25.fact_type, b25.scale) == ("eps_basic", "per_share", 1)
-    assert (d25.metric_normalized, d25.fact_type, d25.scale) == ("eps_diluted", "per_share", 1)
+    assert (b25.metric_normalized, b25.fact_type, b25.scale) == (
+        "eps_basic",
+        "per_share",
+        1,
+    )
+    assert (d25.metric_normalized, d25.fact_type, d25.scale) == (
+        "eps_diluted",
+        "per_share",
+        1,
+    )
     rev = _by_raw_and_period(facts, "1000", "FY2025")
-    assert (rev.metric_normalized, rev.fact_type, rev.scale) == ("revenue", "monetary", 1_000_000)
+    assert (rev.metric_normalized, rev.fact_type, rev.scale) == (
+        "revenue",
+        "monetary",
+        1_000_000,
+    )
 
 
 @pytest.mark.parametrize(
@@ -351,7 +420,10 @@ def test_bare_basic_diluted_and_context_leakage_guards():
     assert _by_raw_and_period(facts, "150", "FY2025").metric_normalized is None
     assert _by_raw_and_period(facts, "160", "FY2025").metric_normalized is None
     # Existing mapping on Operating income must remain intact.
-    assert _by_raw_and_period(facts, "300", "FY2025").metric_normalized == "operating_income"
+    assert (
+        _by_raw_and_period(facts, "300", "FY2025").metric_normalized
+        == "operating_income"
+    )
 
 
 def test_negative_and_zero_eps():
@@ -363,12 +435,14 @@ def test_negative_and_zero_eps():
     ]
     with _make_income_pdf(rows) as pdf:
         _, facts = _extract_synth(pdf)
-    b25 = [f for f in facts if f.metric_normalized == "eps_basic" and f.period == "FY2025"][0]
+    b25 = next(
+        f for f in facts if f.metric_normalized == "eps_basic" and f.period == "FY2025"
+    )
     b24 = _by_raw_and_period(facts, "0.00", "FY2024")
     d24 = _by_raw_and_period(facts, "-", "FY2024")
     assert (b25.value, b25.fact_type, b25.scale) == (Decimal("-1.25"), "per_share", 1)
     assert (b24.value, b24.fact_type, b24.scale) == (Decimal("0.00"), "per_share", 1)
-    assert (d24.value, d24.fact_type, d24.scale) == (Decimal("0"), "per_share", 1)
+    assert (d24.value, d24.fact_type, d24.scale) == (Decimal(0), "per_share", 1)
 
 
 def test_eps_heading_does_not_leak_across_page_boundary():

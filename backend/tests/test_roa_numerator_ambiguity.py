@@ -8,7 +8,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pymupdf
-import pytest
 
 from app.calculation_engine.parser import parse
 from app.question_parser.rules import Catalog, RuleParser
@@ -356,7 +355,11 @@ def test_gate_d_inv_date_gap_18m_full_independent_verify(tmp_path: Path):
     pdf_path = tmp_path / "acme_gap_18m.pdf"
     doc = pymupdf.open()
     page = doc.new_page(width=612, height=792)
-    page.insert_text((40, 50), "Acme Corp. Consolidated Financial Statements ($ in millions)", fontsize=11)
+    page.insert_text(
+        (40, 50),
+        "Acme Corp. Consolidated Financial Statements ($ in millions)",
+        fontsize=11,
+    )
     page.insert_text((40, 90), "Cost of goods sold", fontsize=10)
     page.insert_text((320, 90), "600", fontsize=10)
     page.insert_text((40, 130), "Inventories FY2024 (2024-06-30)", fontsize=10)
@@ -413,9 +416,13 @@ def test_gate_d_inv_date_gap_18m_full_independent_verify(tmp_path: Path):
         tree,
         {"cogs25": cogs25, "inv24": inv24, "inv25": inv25},
         pdf_path,
-        Decimal("6"),
+        Decimal(6),
     )
     final = status(checks)
     failed = [(c.name, c.passed, c.detail) for c in checks if not c.passed]
-    assert final == "insufficient_evidence", f"Expected refusal, got {final}; checks={checks}"
-    assert any(name == "period" and passed is False for name, passed, _ in failed), failed
+    assert final == "insufficient_evidence", (
+        f"Expected refusal, got {final}; checks={checks}"
+    )
+    assert any(name == "period" and passed is False for name, passed, _ in failed), (
+        failed
+    )

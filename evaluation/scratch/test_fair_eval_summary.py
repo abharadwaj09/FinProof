@@ -93,8 +93,16 @@ def test_summarize_graded_report_counts_incorrectly_verified_and_caveats():
     assert num["answer_coverage"] == {"hits": 3, "total": 5, "pct": 60.0}
     assert num["accuracy_among_answered"] == {"hits": 1, "total": 3, "pct": 33.3}
     assert num["strict_overall_accuracy"] == {"hits": 1, "total": 5, "pct": 20.0}
-    assert num["unit_and_currency_correct_among_answered"] == {"hits": 2, "total": 3, "pct": 66.7}
-    assert num["sign_correct_among_magnitude_matches"] == {"hits": 1, "total": 2, "pct": 50.0}
+    assert num["unit_and_currency_correct_among_answered"] == {
+        "hits": 2,
+        "total": 3,
+        "pct": 66.7,
+    }
+    assert num["sign_correct_among_magnitude_matches"] == {
+        "hits": 1,
+        "total": 2,
+        "pct": 50.0,
+    }
 
     nar = summary["narrative"]
     assert nar["total_narrative_questions"] == 2
@@ -134,7 +142,11 @@ def test_summarize_graded_report_uses_explicit_answerability_labels():
     ref = summary["refusal_breakdown"]
     assert ref["correct_refusals"] == {"hits": 1, "total": 1, "pct": 100.0}
     assert ref["over_refusals"] == {"hits": 1, "total": 1, "pct": 100.0}
-    assert summary["citations"]["page_precision"] == {"hits": None, "total": None, "pct": None}
+    assert summary["citations"]["page_precision"] == {
+        "hits": None,
+        "total": None,
+        "pct": None,
+    }
 
 
 def test_summarize_graded_report_requires_graded_numeric():

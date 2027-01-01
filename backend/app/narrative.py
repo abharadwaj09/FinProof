@@ -158,6 +158,8 @@ def _drops_material_qualifier(item_text: str, quote: str) -> bool:
         if s_norm not in q_norm and _MATERIAL_QUALIFIER_RE.search(sent):
             return True
     return False
+
+
 _FY_YEAR_RE = re.compile(
     r"\b(?:(?:fy|fiscal(?:\s+year)?)\s*['’]?(20\d\d|\d\d)|(20\d\d))\b",
     re.IGNORECASE,
@@ -184,6 +186,7 @@ def _has_causal_attribution(sentence: str) -> bool:
     # "reflects" is only causal when paired with a financial change/movement cue,
     # not descriptive mission statements ("reflect our ongoing commitment").
     return bool(_REFLECT_RE.search(sentence) and _CHANGE_CUE_RE.search(sentence))
+
 
 # Verbatim presence proves that a quote exists in the PDF, not that it answers
 # the question. These topic guards require a matching subject in the cited

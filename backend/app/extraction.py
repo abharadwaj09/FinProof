@@ -622,7 +622,9 @@ def extract(
                         clean_bd = re.sub(r"[\s:.,]+", "", clean).lower()
                         if clean_bd in ("basic", "diluted"):
                             metric = f"{row_bd_context}_{clean_bd}"
-                    if not metric and (m_eps := _INLINE_EPS_RE.fullmatch(clean.strip())):
+                    if not metric and (
+                        m_eps := _INLINE_EPS_RE.fullmatch(clean.strip())
+                    ):
                         ent = m_eps.group("entity")
                         if not ent or (
                             doc.company

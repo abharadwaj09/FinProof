@@ -484,7 +484,10 @@ def _fact_semantic_compatible(query: str, fact: Fact) -> str | None:
         fact_metric = getattr(fact, "metric_normalized", None)
         if (
             not asks_wa
-            and re.search(r"\b(?:ordinary|actual|ending|period[- ]end)?\s*shares?\s+outstanding\b|\bnumber of shares?\s+outstanding\b", q_low)
+            and re.search(
+                r"\b(?:ordinary|actual|ending|period[- ]end)?\s*shares?\s+outstanding\b|\bnumber of shares?\s+outstanding\b",
+                q_low,
+            )
             and fact_metric in {"shares_basic", "shares_diluted"}
         ):
             return "weighted_average_vs_actual_outstanding_shares_mismatch"

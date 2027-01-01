@@ -376,7 +376,10 @@ def _roa_numerator_ambiguity_error(
     wants_total_consol = bool(_ROA_CONSOLIDATED_NCI_NUMERATOR.search(text))
     if wants_parent and wants_total_consol:
         return "Conflicting ROA numerator wording specifies both parent-attributable and consolidated net income including noncontrolling interests."
-    if wants_total_consol and flow_metric != "income_including_noncontrolling_interests":
+    if (
+        wants_total_consol
+        and flow_metric != "income_including_noncontrolling_interests"
+    ):
         return "Requested ROA numerator including noncontrolling interests is not supported by the selected parent-attributable net income fact."
     if wants_parent and flow_metric != "net_income":
         return "Requested parent-attributable ROA numerator does not match the selected consolidated net income fact."
@@ -392,7 +395,8 @@ def _roa_numerator_ambiguity_error(
         and r.statement == "income"
         and r.currency == flow.currency
         and getattr(r, "scope", None) == getattr(flow, "scope", None)
-        and getattr(r, "reporting_basis", None) == getattr(flow, "reporting_basis", None)
+        and getattr(r, "reporting_basis", None)
+        == getattr(flow, "reporting_basis", None)
         and getattr(r, "restated", None) == getattr(flow, "restated", None)
         and r.metric_normalized
         in {"net_income", "income_including_noncontrolling_interests"}
@@ -473,9 +477,7 @@ def question_check(question, company, rows, ids, formula):
             if request.family == "inventory_turnover"
             else "Return on assets"
         )
-        return failed(
-            f"{label} requires both the income statement and balance sheet."
-        )
+        return failed(f"{label} requires both the income statement and balance sheet.")
 
     if (
         request.operation == "multi_hop"
@@ -686,7 +688,20 @@ def disclosure_question_check(
         qual_toks = {
             t
             for t in seg_m.group(1).split()
-            if len(t) >= 2 and t not in {"the", "for", "of", "in", "by", "and", "from", "its", "this", "each"}
+            if len(t) >= 2
+            and t
+            not in {
+                "the",
+                "for",
+                "of",
+                "in",
+                "by",
+                "and",
+                "from",
+                "its",
+                "this",
+                "each",
+            }
         }
         if qual_toks and not (qual_toks <= fact_ctx_toks):
             return failed(
@@ -704,24 +719,150 @@ def disclosure_question_check(
     if lead:
         allowed_issuer_toks.add(lead)
     _disc_stop = {
-        "what", "which", "when", "where", "how", "why", "who", "was", "were", "is", "are",
-        "did", "does", "do", "in", "on", "at", "of", "to", "for", "from", "by", "with", "and",
-        "or", "the", "a", "an", "as", "vs", "versus", "between", "through", "during", "note",
-        "notes", "item", "part", "table", "schedule", "form", "reconcile", "reconciliation",
-        "compare", "compared", "difference", "change", "total", "combined", "sum", "plus",
-        "minus", "calculate", "compute", "find", "give", "show", "report", "reported",
-        "restated", "original", "originally", "consolidated", "usd", "eur", "gbp", "inr",
-        "gaap", "ifrs", "sec", "fy", "q", "january", "february", "march", "april", "may",
-        "june", "july", "august", "september", "october", "november", "december",
-        "north", "south", "east", "west", "united", "states", "percent", "percentage",
-        "ratio", "margin", "revenue", "revenues", "sales", "net", "gross", "income",
-        "operating", "cash", "debt", "term", "maturity", "maturities", "inventory",
-        "inventories", "raw", "materials", "finished", "goods", "work", "process",
-        "services", "products", "deferred", "tax", "taxes", "payable", "foreign",
-        "domestic", "bank", "banks", "balances", "balance", "sheet", "statement",
-        "statements", "principal", "current", "liabilities", "assets", "equity",
-        "expense", "expenses", "research", "development", "selling", "general",
-        "administrative", "share", "percent", "points", "basis",
+        "what",
+        "which",
+        "when",
+        "where",
+        "how",
+        "why",
+        "who",
+        "was",
+        "were",
+        "is",
+        "are",
+        "did",
+        "does",
+        "do",
+        "in",
+        "on",
+        "at",
+        "of",
+        "to",
+        "for",
+        "from",
+        "by",
+        "with",
+        "and",
+        "or",
+        "the",
+        "a",
+        "an",
+        "as",
+        "vs",
+        "versus",
+        "between",
+        "through",
+        "during",
+        "note",
+        "notes",
+        "item",
+        "part",
+        "table",
+        "schedule",
+        "form",
+        "reconcile",
+        "reconciliation",
+        "compare",
+        "compared",
+        "difference",
+        "change",
+        "total",
+        "combined",
+        "sum",
+        "plus",
+        "minus",
+        "calculate",
+        "compute",
+        "find",
+        "give",
+        "show",
+        "report",
+        "reported",
+        "restated",
+        "original",
+        "originally",
+        "consolidated",
+        "usd",
+        "eur",
+        "gbp",
+        "inr",
+        "gaap",
+        "ifrs",
+        "sec",
+        "fy",
+        "q",
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+        "north",
+        "south",
+        "east",
+        "west",
+        "united",
+        "states",
+        "percent",
+        "percentage",
+        "ratio",
+        "margin",
+        "revenue",
+        "revenues",
+        "sales",
+        "net",
+        "gross",
+        "income",
+        "operating",
+        "cash",
+        "debt",
+        "term",
+        "maturity",
+        "maturities",
+        "inventory",
+        "inventories",
+        "raw",
+        "materials",
+        "finished",
+        "goods",
+        "work",
+        "process",
+        "services",
+        "products",
+        "deferred",
+        "tax",
+        "taxes",
+        "payable",
+        "foreign",
+        "domestic",
+        "bank",
+        "banks",
+        "balances",
+        "balance",
+        "sheet",
+        "statement",
+        "statements",
+        "principal",
+        "current",
+        "liabilities",
+        "assets",
+        "equity",
+        "expense",
+        "expenses",
+        "research",
+        "development",
+        "selling",
+        "general",
+        "administrative",
+        "share",
+        "points",
+        "basis",
     }
     fn_metric_toks: set[str] = set()
     for pat, _key, lbl in _FOOTNOTE_METRICS:

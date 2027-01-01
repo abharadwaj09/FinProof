@@ -21,7 +21,9 @@ from app.verification.checks import status, verify
 def _build_eur_disclosure_pdf(target: Path) -> tuple[Path, list[float], list[float]]:
     doc = pymupdf.open()
     page = doc.new_page(width=612, height=792)
-    page.insert_text((40, 50), "Notes to Consolidated Financial Statements", fontsize=12)
+    page.insert_text(
+        (40, 50), "Notes to Consolidated Financial Statements", fontsize=12
+    )
     page.insert_text((40, 74), "Note 2 - Revenue", fontsize=11)
     page.insert_text((40, 96), "(in millions EUR)", fontsize=10)
     page.insert_text((320, 120), "2024", fontsize=10)
@@ -37,7 +39,9 @@ def _build_eur_disclosure_pdf(target: Path) -> tuple[Path, list[float], list[flo
     return target, b_2024, b_2023
 
 
-def test_verify_rejects_authentic_eur_disclosure_cells_mislabeled_as_usd(tmp_path: Path):
+def test_verify_rejects_authentic_eur_disclosure_cells_mislabeled_as_usd(
+    tmp_path: Path,
+):
     pdf_path, b_2024, b_2023 = _build_eur_disclosure_pdf(tmp_path / "eur_note.pdf")
     f24 = SimpleNamespace(
         fact_id="d_24",
@@ -49,7 +53,7 @@ def test_verify_rejects_authentic_eur_disclosure_cells_mislabeled_as_usd(tmp_pat
         period_type="duration",
         period_start_date=date(2024, 1, 1),
         period_end_date=date(2024, 12, 31),
-        value=Decimal("500"),
+        value=Decimal(500),
         raw_text="500",
         scale=1000000,
         currency="USD",  # Deliberately wrong: PDF caption is "(in millions €)"
@@ -73,7 +77,7 @@ def test_verify_rejects_authentic_eur_disclosure_cells_mislabeled_as_usd(tmp_pat
             "period": "FY2023",
             "period_start_date": date(2023, 1, 1),
             "period_end_date": date(2023, 12, 31),
-            "value": Decimal("400"),
+            "value": Decimal(400),
             "raw_text": "400",
             "bbox": b_2023,
         }
@@ -83,7 +87,7 @@ def test_verify_rejects_authentic_eur_disclosure_cells_mislabeled_as_usd(tmp_pat
         tree,
         {"d_24": f24, "d_23": f23},
         pdf_path,
-        Decimal("100000000"),
+        Decimal(100000000),
     )
     assert status(checks) == "insufficient_evidence"
     failed = {c.name for c in checks if not c.passed}
