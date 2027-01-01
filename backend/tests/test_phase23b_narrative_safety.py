@@ -440,3 +440,108 @@ def test_p0d_topic_guard_blocks_sga_for_rd_question_in_helper_and_builder():
     )
     assert not _is_relevant_narrative(sga_item, sga_item.text, question, question)
 
+
+# --- Phase 3 adversarial direction and material qualifier regressions ---
+
+
+def test_p3c_rejects_contradictory_direction_and_preserves_valid_attributions():
+    inc_q = "Why did research and development expenses increase in FY2025?"
+    dec_q = "Why did research and development expenses decrease in FY2025?"
+    item = _period_item(subsection_title="Research and Development", period="FY2025")
+
+    # Contradictory directions must reject
+    assert not _is_relevant_narrative(
+        item,
+        "Research and development expenses decreased in FY2025 due to lower staffing costs.",
+        inc_q,
+        inc_q,
+    )
+    assert not _is_relevant_narrative(
+        item,
+        "Research and development expenses increased in FY2025 due to higher staffing costs.",
+        dec_q,
+        dec_q,
+    )
+    # Matching directions, negation, non-driver, and offsetting factors must remain accepted
+    assert _is_relevant_narrative(
+        item,
+        "Research and development expenses increased in FY2025 due to higher staffing costs.",
+        inc_q,
+        inc_q,
+    )
+    assert _is_relevant_narrative(
+        item,
+        "Research and development expenses decreased in FY2025 due to lower staffing costs.",
+        dec_q,
+        dec_q,
+    )
+    assert _is_relevant_narrative(
+        item,
+        "Research and development expenses increased in FY2025, which was not due to staffing costs.",
+        inc_q,
+        inc_q,
+    )
+    assert _is_relevant_narrative(
+        item,
+        "Research and development expenses changed in FY2025 due to several factors, none of which were significant.",
+        inc_q,
+        inc_q,
+    )
+    assert _is_relevant_narrative(
+        item,
+        "Research and development expenses increased in FY2025 due to higher AI costs, partially offset by lower contractor expenses.",
+        inc_q,
+        inc_q,
+    )
+
+
+def test_p3d_build_narrative_response_refuses_dropped_material_qualifier(
+    tmp_path, monkeypatch
+):
+    from app.narrative import build_narrative_response
+
+    monkeypatch.setenv("LLM_PROVIDER", "none")
+    monkeypatch.setenv("ENABLE_DENSE_RETRIEVAL", "false")
+    text = (
+        "Research and development expenses increased in FY2025 primarily due to "
+        "higher AI cloud engineering costs and additional hiring across core product teams. "
+        "We also continued supporting legacy enterprise platforms during the transition period. "
+        "However, this increase was partially offset by lower contractor expenses and the "
+        "divestiture of a smaller unit."
+    )
+    pdf_path = tmp_path / "qualifier.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_textbox(pymupdf.Rect(50, 50, 550, 400), text)
+        pdf.save(pdf_path)
+
+    doc = SimpleNamespace(document_id="doc-1", company="Acme Corp")
+    item = SimpleNamespace(
+        disclosure_id="d-qual",
+        document_id="doc-1",
+        evidence_type="mda_narrative",
+        source_section="mda",
+        note_number=None,
+        note_title=None,
+        subsection_title="Research and Development",
+        row_label=None,
+        col_label=None,
+        metric_key=None,
+        table_caption=None,
+        raw_text=None,
+        text=text,
+        period="FY2025",
+        pdf_page_index=0,
+        printed_page_number=1,
+        bbox=[50, 50, 550, 400],
+        qualifiers={},
+    )
+    bundle = build_narrative_response(
+        "Why did research and development expenses increase in FY2025?",
+        doc,
+        [item],
+        pdf_path,
+    )
+    assert bundle.narrative_status == "unavailable"
+    assert bundle.narrative_claims == []
+

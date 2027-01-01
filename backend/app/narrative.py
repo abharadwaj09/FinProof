@@ -109,11 +109,55 @@ _STRONG_CAUSAL_RE = re.compile(
 )
 _REFLECT_RE = re.compile(r"\breflect(?:s|ed|ing)?\b", re.IGNORECASE)
 _CHANGE_CUE_RE = re.compile(
-    r"\b(?:increas(?:e|ed|es|ing)|decreas(?:e|ed|es|ing)|grew|growth|declin(?:e|ed|es|ing)|"
+    r"\b(?:increas(?:e|ed|es|ing)|decreas(?:e|ed|es|ing)|grew|growth|declin(?:e|ed|ing)|"
     r"higher|lower|rise|rose|fell|drop(?:ped)?|chang(?:e|ed|es|ing)|improv(?:e|ed|ement)|"
     r"expand(?:ed|ing)?|contract(?:ed|ing)?|offset)\b",
     re.IGNORECASE,
 )
+_INCREASE_DIR_RE = re.compile(
+    r"\b(?:increas(?:e|ed|es|ing)|grew|growth|ris(?:e|en|ing)|rose|higher|expand(?:ed|ing)?)\b",
+    re.IGNORECASE,
+)
+_DECREASE_DIR_RE = re.compile(
+    r"\b(?:decreas(?:e|ed|es|ing)|declin(?:e|ed|es|ing)|fell|drop(?:ped)?|lower|contract(?:ed|ing)?)\b",
+    re.IGNORECASE,
+)
+_OFFSET_SPLIT_RE = re.compile(r"\b(?:partially\s+)?offset\s+by\b", re.IGNORECASE)
+_MATERIAL_QUALIFIER_RE = re.compile(
+    r"\b(?:however,?|partially\s+offset\s+by|offset\s+by|was\s+not\s+due\s+to|"
+    r"were\s+not\s+due\s+to|not\s+(?:primarily\s+)?driven\s+by|except\s+(?:for|that)|"
+    r"subject\s+to)\b",
+    re.IGNORECASE,
+)
+
+
+def _direction_conflicts(question: str, sentence: str) -> bool:
+    q_inc = bool(_INCREASE_DIR_RE.search(question))
+    q_dec = bool(_DECREASE_DIR_RE.search(question))
+    if q_inc == q_dec:
+        return False
+    # Inspect the primary direction before any offsetting clause so legitimate
+    # "increased ... partially offset by lower ..." attributions remain valid.
+    primary = _OFFSET_SPLIT_RE.split(sentence, maxsplit=1)[0]
+    s_inc = bool(_INCREASE_DIR_RE.search(primary))
+    s_dec = bool(_DECREASE_DIR_RE.search(primary))
+    if s_inc == s_dec:
+        return False
+    return (q_inc and s_dec) or (q_dec and s_inc)
+
+
+def _drops_material_qualifier(item_text: str, quote: str) -> bool:
+    if _MATERIAL_QUALIFIER_RE.search(quote):
+        return False
+    q_norm = " ".join(quote.split())
+    full_sents = _split_sentences(item_text)
+    if not q_norm or len(full_sents) <= 1:
+        return False
+    for sent in full_sents:
+        s_norm = " ".join(sent.split())
+        if s_norm not in q_norm and _MATERIAL_QUALIFIER_RE.search(sent):
+            return True
+    return False
 _FY_YEAR_RE = re.compile(
     r"\b(?:(?:fy|fiscal(?:\s+year)?)\s*['’]?(20\d\d|\d\d)|(20\d\d))\b",
     re.IGNORECASE,
@@ -633,6 +677,10 @@ def _is_relevant_narrative(
                 continue
             if _FUTURE_HYPOTHETICAL_RISK_RE.search(sent):
                 continue
+            if not (
+                _NON_DRIVER_RE.search(sent) or _NEGATED_CAUSAL_RE.search(sent)
+            ) and _direction_conflicts(question, sent):
+                continue
             if target_yr is not None:
                 sent_years = _extract_fiscal_years(sent)
                 if sent_years and target_yr not in sent_years:
@@ -943,6 +991,12 @@ def build_narrative_response(
     for item, score in selected[:candidate_limit]:
         quote, ctype = _pick_grounded_excerpt(item, focus)
         if not _is_relevant_narrative(item, quote, question, focus):
+            continue
+        if (
+            _CAUSAL_QUESTION_RE.search(question)
+            and not is_legal_q
+            and _drops_material_qualifier(item.text, quote)
+        ):
             continue
         facet_score = _policy_evidence_score(focus, quote) if policy_query else 0
         proposed.append((item, quote, ctype, facet_score, score))
