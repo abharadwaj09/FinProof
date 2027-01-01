@@ -11,11 +11,18 @@ if (
     "Mock mode cannot be paired with a non-local API. Set NEXT_PUBLIC_MOCK=0.",
   );
 }
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 function safeOrigin(value) {
   if (!value) return null;
   try {
     const parsed = new URL(value);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+      return null;
+    }
+    const isLocal = LOCAL_HOSTS.has(parsed.hostname);
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+      return null;
+    }
     return parsed.origin;
   } catch {
     return null;

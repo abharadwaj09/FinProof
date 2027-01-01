@@ -23,11 +23,17 @@ function failStatus(status) {
   });
 }
 
-test("parseFallbackUrl rejects invalid, non-http, empty, and duplicate URLs", () => {
+test("parseFallbackUrl rejects invalid, insecure remote, credentialed, query, fragment, and duplicate URLs", () => {
   assert.equal(parseFallbackUrl(undefined, PRIMARY), undefined);
   assert.equal(parseFallbackUrl("", PRIMARY), undefined);
   assert.equal(parseFallbackUrl("not-a-url", PRIMARY), undefined);
   assert.equal(parseFallbackUrl("ftp://fallback.example", PRIMARY), undefined);
+  assert.equal(parseFallbackUrl("http://fallback.example", PRIMARY), undefined);
+  assert.equal(parseFallbackUrl("https://user:pass@fallback.example", PRIMARY), undefined);
+  assert.equal(parseFallbackUrl("https://fallback.example?token=1", PRIMARY), undefined);
+  assert.equal(parseFallbackUrl("https://fallback.example#frag", PRIMARY), undefined);
+  assert.equal(parseFallbackUrl("http://127.0.0.1:8001/", PRIMARY), "http://127.0.0.1:8001");
+  assert.equal(parseFallbackUrl("http://localhost:8001", PRIMARY), "http://localhost:8001");
   assert.equal(parseFallbackUrl(PRIMARY + "/", PRIMARY), undefined);
   assert.equal(parseFallbackUrl("https://fallback.example/", PRIMARY), FALLBACK);
 });

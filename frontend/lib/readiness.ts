@@ -14,12 +14,18 @@ export interface FailoverOptions {
   now?: () => number;
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 export function normalizeBaseUrl(raw: string | undefined): string | undefined {
   const trimmed = raw?.trim();
   if (!trimmed) return undefined;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+      return undefined;
+    }
+    const isLocal = LOCAL_HOSTS.has(parsed.hostname);
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
       return undefined;
     }
     return trimmed.replace(/\/$/, "");
