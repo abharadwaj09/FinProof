@@ -1,5 +1,10 @@
 import { accountMode, bearer } from "./account";
-import { ready } from "./readiness";
+import {
+  invalidateBackend,
+  isQualifyingOutageStatus,
+  parseFallbackUrl,
+  ready,
+} from "./readiness";
 import type { components } from "./schema";
 type Schemas = components["schemas"];
 export type Doc = Schemas["Summary"];
@@ -11,6 +16,11 @@ export const mock = process.env.NEXT_PUBLIC_MOCK === "1";
 const base = (
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
+const fallbackBase = parseFallbackUrl(
+  process.env.NEXT_PUBLIC_FALLBACK_API_URL,
+  base,
+);
+// Keep session and history keys pinned to the configured primary origin.
 export const storage = mock ? "fp.recorded" : "fp." + base;
 function session() {
   const key = storage + ".session";
@@ -33,19 +43,68 @@ const messages: Record<string, string> = {
 export function explain(e: unknown) {
   return e instanceof Error ? e.message : "Request failed. Try again.";
 }
+function isSafeGet(options: RequestInit) {
+  const method = (options.method || "GET").toUpperCase();
+  return method === "GET" || method === "HEAD";
+}
+function isAbortError(err: unknown) {
+  return (
+    (err instanceof DOMException && err.name === "AbortError") ||
+    (err instanceof Error && err.name === "AbortError")
+  );
+}
 async function request(path: string, options: RequestInit = {}) {
-  await ready(base);
+  const signal = options.signal ?? undefined;
+  const canRetryGet = isSafeGet(options) && Boolean(fallbackBase);
+  let target = await ready(base, fallbackBase, signal);
   const headers = new Headers(options.headers);
   if (accountMode) headers.set("Authorization", await bearer());
   else headers.set("X-Session-Id", session());
-  const response = await fetch(base + path, {
-    ...options,
-    headers,
-    cache: "no-store",
-    redirect: "error",
-  }).catch(() => {
-    throw Error("Cannot reach FinProof. Check the API connection and retry.");
-  });
+
+  const send = (endpoint: string) =>
+    fetch(endpoint + path, {
+      ...options,
+      headers,
+      cache: "no-store",
+      redirect: "error",
+    });
+
+  let response: Response;
+  try {
+    response = await send(target);
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    invalidateBackend(target);
+    if (canRetryGet) {
+      target = await ready(base, fallbackBase, signal, target);
+      try {
+        response = await send(target);
+      } catch (retryErr) {
+        if (isAbortError(retryErr)) throw retryErr;
+        invalidateBackend(target);
+        throw Error(
+          "Cannot reach FinProof. Check the API connection and retry.",
+        );
+      }
+    } else {
+      throw Error("Cannot reach FinProof. Check the API connection and retry.");
+    }
+  }
+
+  if (isQualifyingOutageStatus(response.status)) {
+    invalidateBackend(target);
+    if (canRetryGet && !signal?.aborted) {
+      target = await ready(base, fallbackBase, signal, target);
+      response = await send(target).catch((retryErr) => {
+        if (isAbortError(retryErr)) throw retryErr;
+        invalidateBackend(target);
+        throw Error(
+          "Cannot reach FinProof. Check the API connection and retry.",
+        );
+      });
+    }
+  }
+
   if (!response.ok) {
     const problem = (await response
       .json()
