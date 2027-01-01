@@ -534,13 +534,117 @@ def disclosure_question_check(
 
     issuer = company or getattr(facts[0], "company", "")
     prob = scope_problem(question, issuer)
-    if prob and "The requested company does not match" in prob:
+    if prob and any(
+        marker in prob
+        for marker in (
+            "The requested company does not match",
+            "historical issuer name is not verified",
+            "cannot establish the requested company",
+            "is ambiguous across selected filings",
+        )
+    ):
         return failed(prob)
     if any(
         not company_names(issuer).intersection(company_names(getattr(f, "company", "")))
         for f in facts
     ):
         return failed("The selected facts belong to another company.")
+
+    # Reject explicit standalone/unconsolidated scope when evidence is consolidated,
+    # and reject named segment/division/region qualifiers absent from selected evidence.
+    text = normalize(question)
+    fact_ctx = " ".join(
+        normalize(
+            " ".join(
+                str(getattr(f, attr, "") or "")
+                for attr in (
+                    "row_label",
+                    "subsection_title",
+                    "note_title",
+                    "section",
+                    "metric_raw",
+                )
+            )
+        )
+        for f in facts
+    )
+    fact_ctx_toks = set(fact_ctx.split())
+    if re.search(r"\b(?:standalone|unconsolidated|parent[- ]only)\b", text) and any(
+        getattr(f, "scope", None) == "consolidated" for f in facts
+    ):
+        return failed("The selected reporting scope does not match the question.")
+    for seg_m in re.finditer(
+        r"\b([a-z][a-z0-9]*(?:\s+[a-z][a-z0-9]*)?)\s+(?:segment|division|region|subsidiary|geography|geographic)\b",
+        text,
+    ):
+        qual_toks = {
+            t
+            for t in seg_m.group(1).split()
+            if len(t) >= 2 and t not in {"the", "for", "of", "in", "by", "and", "from", "its", "this", "each"}
+        }
+        if qual_toks and not (qual_toks <= fact_ctx_toks):
+            return failed(
+                "The requested segment or reporting scope does not match the disclosure evidence."
+            )
+
+    # Reject explicit foreign issuer references in the question without rejecting
+    # legitimate disclosure note/metric vocabulary that appears in the selected facts.
+    from app.question_parser.scope import leading_brand_alias
+
+    allowed_issuer_toks: set[str] = set()
+    for nm in company_names(issuer):
+        allowed_issuer_toks.update(nm.split())
+    lead = leading_brand_alias(issuer)
+    if lead:
+        allowed_issuer_toks.add(lead)
+    _disc_stop = {
+        "what", "which", "when", "where", "how", "why", "who", "was", "were", "is", "are",
+        "did", "does", "do", "in", "on", "at", "of", "to", "for", "from", "by", "with", "and",
+        "or", "the", "a", "an", "as", "vs", "versus", "between", "through", "during", "note",
+        "notes", "item", "part", "table", "schedule", "form", "reconcile", "reconciliation",
+        "compare", "compared", "difference", "change", "total", "combined", "sum", "plus",
+        "minus", "calculate", "compute", "find", "give", "show", "report", "reported",
+        "restated", "original", "originally", "consolidated", "usd", "eur", "gbp", "inr",
+        "gaap", "ifrs", "sec", "fy", "q", "january", "february", "march", "april", "may",
+        "june", "july", "august", "september", "october", "november", "december",
+        "north", "south", "east", "west", "united", "states", "percent", "percentage",
+        "ratio", "margin", "revenue", "revenues", "sales", "net", "gross", "income",
+        "operating", "cash", "debt", "term", "maturity", "maturities", "inventory",
+        "inventories", "raw", "materials", "finished", "goods", "work", "process",
+        "services", "products", "deferred", "tax", "taxes", "payable", "foreign",
+        "domestic", "bank", "banks", "balances", "balance", "sheet", "statement",
+        "statements", "principal", "current", "liabilities", "assets", "equity",
+        "expense", "expenses", "research", "development", "selling", "general",
+        "administrative", "share", "percent", "points", "basis",
+    }
+    fn_metric_toks: set[str] = set()
+    for pat, _key, lbl in _FOOTNOTE_METRICS:
+        if pat.search(question):
+            fn_metric_toks.update(normalize(lbl).split())
+    allowed_prop_toks = allowed_issuer_toks | _disc_stop | fact_ctx_toks | fn_metric_toks
+    for m_prop in re.finditer(r"\b([A-Z][A-Za-z0-9&]{2,})(?:['’]s)?\b", question):
+        raw_tok = m_prop.group(1)
+        if re.fullmatch(r"FY\d{4}", raw_tok, re.IGNORECASE):
+            continue
+        low_tok = raw_tok.lower()
+        if low_tok in allowed_prop_toks:
+            continue
+        # Only treat as a foreign entity if possessive (e.g. "IBM's"), or Title/mixed-case
+        # proper name (never bare ALL-CAPS financial acronyms like CET1, EBITDA, EPS).
+        is_possessive = m_prop.group(0).endswith(("'s", "’s"))
+        has_lower = any(c.islower() for c in raw_tok)
+        prefix = question[: m_prop.start()]
+        after_entity_ctx = bool(
+            re.search(
+                r"\b(?:was|were|is|are|for|of|by|from|between|in|about|does|did)\s+$",
+                prefix,
+                re.IGNORECASE,
+            )
+        )
+        if is_possessive or (has_lower and (after_entity_ctx or m_prop.start() > 0)):
+            return failed(
+                f"The requested company reference '{raw_tok}' does not match this filing."
+            )
 
     # Reject company-level disclosures mislabeled as consolidated on a company-only filing
     stmt_scopes = {getattr(r, "scope", None) for r in rows if getattr(r, "scope", None)}

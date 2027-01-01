@@ -577,8 +577,11 @@ def valid_unit(f, caption):
             elif (
                 f.currency != "USD"
                 or (
-                    re.search(r"\b(?:inr|crore|lakh)\b|₹", target_cap)
-                    and not re.search(r"\$|usd|dollars?", target_cap)
+                    re.search(
+                        r"\b(?:inr|crore|lakh|eur|euros?|gbp|pounds?|cad|aud|canadian|australian)\b|[₹€£]",
+                        target_cap,
+                    )
+                    and not re.search(r"\$|\busd\b|dollars?", target_cap)
                 )
                 or not re.search(
                     r"\$|\busd\b|dollars?|millions?|thousands?|billions?", target_cap
