@@ -10,6 +10,7 @@ from .expression import ExprNode, unsupported_exclusion_or_inclusion_error
 from .multihop import (
     normalize_ratio_slash,
     plan_multihop,
+    strip_average_balance_ratio_phrases,
     strip_operating_cash_flow_ratio_phrases,
     strip_working_capital_day_concepts,
 )
@@ -144,8 +145,10 @@ class RuleParser:
     def parse(self, question: str, catalog: Catalog) -> Parsed:
         text = normalize(normalize_ratio_slash(question))
         periods = requested_periods(text, catalog)
-        labels = strip_operating_cash_flow_ratio_phrases(
-            strip_working_capital_day_concepts(STATEMENT.sub(" ", text))
+        labels = strip_average_balance_ratio_phrases(
+            strip_operating_cash_flow_ratio_phrases(
+                strip_working_capital_day_concepts(STATEMENT.sub(" ", text))
+            )
         )
         # Normalize prepositional segment phrasing like "revenue came from services".
         labels = re.sub(

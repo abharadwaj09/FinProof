@@ -6,6 +6,8 @@ from decimal import ROUND_HALF_EVEN, Context, Decimal, DecimalException, localco
 from app.calculation_engine.parser import Call, Const
 from app.models import Fact
 
+from .temporal import is_exact_roa_margin
+
 # Independent constant table (do not import evaluator's mapping).
 _CONST_SPECS: dict[tuple[str, str], tuple[Decimal, tuple[str, str | None]]] = {
     ("1", "scalar"): (Decimal(1), ("scalar", None)),
@@ -114,7 +116,9 @@ def recompute_steps(
                 number = left / right
             case "margin":
                 number = (left / right) * Decimal(100)
-                if number < 0 or number > 100:
+                if not is_exact_roa_margin(expr, facts) and (
+                    number < 0 or number > 100
+                ):
                     warnings.append("Margin outside 0–100%.")
             case "percent_change":
                 number = ((left - right) / right) * Decimal(100)

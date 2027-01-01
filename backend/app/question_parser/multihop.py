@@ -98,9 +98,49 @@ WORKING_CAPITAL_DAY_CONCEPTS = {
 }
 WORKING_CAPITAL_DAY_FAMILIES = frozenset(WORKING_CAPITAL_DAY_CONCEPTS)
 OPERATING_CASH_FLOW_RATIO = "operating_cash_flow_ratio"
-DETERMINISTIC_FORMULA_FAMILIES = WORKING_CAPITAL_DAY_FAMILIES | {
-    OPERATING_CASH_FLOW_RATIO
+# Annual stock/flow ratios with a preceding balance endpoint. A turnover
+# question never uses a closing balance silently. ROA requires an explicit
+# numerator/denominator definition because accounting variants exist.
+# Fixed-asset turnover is intentionally deferred until structured gross/net
+# PP&E metadata is available from extraction.
+_AVERAGE_BALANCE_SPECS = {
+    "inventory_turnover": (
+        r"inventory turnover(?: ratio)?",
+        r"(?:cogs|cost of goods sold|cost of sales|cost of revenue)",
+        r"average inventor(?:y|ies)",
+        "cost_of_revenue",
+        "inventory",
+        "ratio",
+        "Annual cost of revenue divided by average opening and closing inventories.",
+    ),
+    "return_on_assets": (
+        r"return on (?:total )?assets",
+        r"(?:net income|net earnings|net profit)",
+        r"average total assets",
+        "net_income",
+        "total_assets",
+        "margin",
+        "Annual net income divided by average opening and closing total assets, expressed as a percentage.",
+    ),
 }
+AVERAGE_BALANCE_RATIO_FAMILIES = frozenset(_AVERAGE_BALANCE_SPECS)
+_AVERAGE_BALANCE_NAMES = {
+    family: re.compile(rf"\b{spec[0]}\b")
+    for family, spec in _AVERAGE_BALANCE_SPECS.items()
+}
+_AVERAGE_BALANCE_DEFINITIONS = {
+    family: re.compile(rf"\b{spec[1]} (?:divided by|over) {spec[2]}\b")
+    for family, spec in _AVERAGE_BALANCE_SPECS.items()
+}
+_AVERAGE_BALANCE_SLASH = {
+    family: re.compile(rf"\b({spec[1]})\s*/\s*({spec[2]})\b", re.IGNORECASE)
+    for family, spec in _AVERAGE_BALANCE_SPECS.items()
+}
+DETERMINISTIC_FORMULA_FAMILIES = (
+    WORKING_CAPITAL_DAY_FAMILIES
+    | {OPERATING_CASH_FLOW_RATIO}
+    | AVERAGE_BALANCE_RATIO_FAMILIES
+)
 _OCF_RATIO_NAME = re.compile(r"\boperating cash flow ratio\b")
 _OCF_NUMERATOR = (
     r"(?:operating cash flows?|cash flows? from operations|cash from operations|"
@@ -117,9 +157,13 @@ _OCF_RATIO_SLASH = re.compile(
 
 def normalize_ratio_slash(question: str) -> str:
     """Preserve explicit division through the punctuation-stripping normalizer."""
-    if not re.search(r"\boperating\s+cash\s+flow\s+ratio\b", question, re.IGNORECASE):
-        return question
-    return _OCF_RATIO_SLASH.sub(r"\1 divided by \2", question)
+    if re.search(r"\boperating\s+cash\s+flow\s+ratio\b", question, re.IGNORECASE):
+        return _OCF_RATIO_SLASH.sub(r"\1 divided by \2", question)
+    normalized = " ".join(re.findall(r"[a-z0-9]+", question.casefold()))
+    for family, name_pattern in _AVERAGE_BALANCE_NAMES.items():
+        if name_pattern.search(normalized):
+            return _AVERAGE_BALANCE_SLASH[family].sub(r"\1 divided by \2", question)
+    return question
 
 
 def strip_operating_cash_flow_ratio_phrases(text: str) -> str:
@@ -198,6 +242,112 @@ def _plan_operating_cash_flow_ratio(
             ],
         ),
         definition_note="Annual operating cash flow divided by total current liabilities at fiscal year end.",
+    )
+
+
+def strip_average_balance_ratio_phrases(text: str) -> str:
+    """Remove closed formula names/definitions but never unfamiliar qualifiers."""
+    for family, name in _AVERAGE_BALANCE_NAMES.items():
+        if name.search(text):
+            text = _AVERAGE_BALANCE_DEFINITIONS[family].sub(" ", name.sub(" ", text))
+    return text
+
+
+def _plan_average_balance_ratio(
+    question: str,
+    text: str,
+    metrics: list[str],
+    periods: list[str],
+    catalog_metrics: set[str],
+    catalog_periods: tuple[str, ...],
+) -> MultiHopPlan | None:
+    named = [
+        family for family, name in _AVERAGE_BALANCE_NAMES.items() if name.search(text)
+    ]
+    if not named:
+        return None
+    family = named[0]
+    _, _, _, flow, stock, operation, note = _AVERAGE_BALANCE_SPECS[family]
+    expected = [flow, stock]
+
+    def clarify(reason: str) -> MultiHopPlan:
+        return MultiHopPlan(
+            family, expected, periods, needs_clarification=True, reason=reason
+        )
+
+    definitions = _AVERAGE_BALANCE_DEFINITIONS[family].findall(text)
+    remainder = strip_average_balance_ratio_phrases(text)
+    # Bare inventory turnover has the conventional COGS / average inventory
+    # definition. The other two definitions must be explicit, not inferred.
+    if (
+        len(named) != 1
+        or len(definitions) > 1
+        or (not definitions and family != "inventory_turnover")
+        or metrics
+        or MULTIHOP_CONCEPT.search(remainder)
+        or _OCF_RATIO_NAME.search(remainder)
+        or any(p.search(remainder) for p in WORKING_CAPITAL_DAY_CONCEPTS.values())
+        or re.search(r"[+*=]", question)
+        or re.search(r"\b\d+\b", _YEAR.sub(" ", remainder))
+        or re.search(
+            r"\b(?:average|mean|divided|over|opening|beginning|closing|ending|"
+            r"quarter\w*|q[1-4]|monthly|trailing|annualized|compared?|"
+            r"excluding|including|plus|minus|times|multiplied|or|adjusted|"
+            r"not|instead|less|subtract|add|half|double|negative|inverse|"
+            r"reciprocal|days|growth|change|difference|increase|decrease|"
+            r"reported|gross|segment| usd |dollars?|millions?|billions?)\b",
+            remainder,
+        )
+        or (
+            operation == "ratio"
+            and (
+                "%" in question
+                or PERCENT_WORDS.search(remainder)
+                or re.search(r"\bpercents?\b|\bpercentages?\b", remainder)
+            )
+        )
+        or (
+            operation == "margin"
+            and re.search(r"\b(?:as (?:a )?ratio|in units? of ratio)\b", remainder)
+        )
+        or re.search(
+            r"\b(?:in (?:units? of )?(?:usd|eur|gbp|inr|dollars?|millions?|billions?|thousands?|currency))\b",
+            remainder,
+        )
+        or len(re.findall(r"/", question)) > 1
+        or ("/" in question and not definitions)
+    ):
+        return clarify("Specify one annual calculation with this definition: " + note)
+    if len(periods) != 1:
+        return clarify("Choose one fiscal year for the annual calculation.")
+    period = periods[0]
+    opening = f"FY{int(period[2:]) - 1}"
+    if period not in catalog_periods or opening not in catalog_periods:
+        return clarify(
+            "Both the requested year and preceding annual balance period must be available."
+        )
+    if not set(expected).issubset(catalog_metrics):
+        return clarify(
+            "The requested annual income-statement flow and balance-sheet stocks are unavailable."
+        )
+    return MultiHopPlan(
+        family,
+        expected,
+        [period, opening],
+        expression=ExprNode(
+            op=operation,
+            args=[
+                LeafRef(metric=flow, period=period, statement="income"),
+                ExprNode(
+                    op="average",
+                    args=[
+                        LeafRef(metric=stock, period=opening, statement="balance"),
+                        LeafRef(metric=stock, period=period, statement="balance"),
+                    ],
+                ),
+            ],
+        ),
+        definition_note=note,
     )
 
 
@@ -563,6 +713,11 @@ def plan_multihop(
     catalog_periods: tuple[str, ...],
 ) -> MultiHopPlan | None:
     catalog_metrics = set(catalog_metrics_tuple)
+    average_plan = _plan_average_balance_ratio(
+        question, text, metrics, periods, catalog_metrics, catalog_periods
+    )
+    if average_plan is not None:
+        return average_plan
     ocf_plan = _plan_operating_cash_flow_ratio(
         question, text, metrics, periods, catalog_metrics, catalog_periods
     )

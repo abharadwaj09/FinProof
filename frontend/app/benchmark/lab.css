@@ -9,6 +9,405 @@
   border-bottom: 1px solid var(--slate);
   margin-bottom: 1.5rem;
 }
+.lab header.benchmarkHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 430px);
+  align-items: center;
+  gap: 1.5rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+  margin-bottom: 0.5rem;
+}
+.lab .benchmarkHeroCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.lab .benchmarkHeroCopy p {
+  margin: 0;
+}
+.lab .benchmarkHeroControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 0.65rem;
+}
+.lab .benchmarkSetControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--slate);
+  font-size: 0.9rem;
+}
+.lab .benchmarkSetControl select {
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+}
+.lab .benchmarkHeroDiagram {
+  width: 100%;
+  min-width: 0;
+  margin-block: -0.75rem -1rem;
+}
+@media (width < 900px) {
+  .lab header.benchmarkHero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .lab .benchmarkHeroDiagram {
+    max-width: 440px;
+    margin-block: 0;
+  }
+}
+
+/* FinProof Flow isometric diagram (scoped from provided HTML) */
+.fp-iso {
+  --fp-paper: #ffffff;
+  --fp-surface: #fafbff;
+  --fp-hairline: #dbdfe8;
+  --fp-ink: #101116;
+  --fp-slate: #535d70;
+  --fp-slate-strong: #39445a;
+  --fp-muted: #8591ab;
+  --fp-brand: #0035fa;
+  --fp-link: #0035fa;
+  --fp-verified: #007755;
+  --anatomy-page: var(--fp-paper);
+  --anatomy-card: var(--fp-surface);
+  --anatomy-text: var(--fp-slate);
+  --anatomy-strong: var(--fp-ink);
+  --anatomy-muted: var(--fp-muted);
+  --anatomy-paper: var(--fp-surface);
+  --anatomy-face: #ffffff;
+  --anatomy-top: #ffffff;
+  --anatomy-shade-0: #dfe5f2;
+  --anatomy-shade-1: #e7ecf7;
+  --anatomy-shade-2: #eef2fb;
+  --anatomy-shade-3: #f5f7fd;
+  --anatomy-lit-top: #e6ebff;
+  --anatomy-lit-shade: #d2ddff;
+  --anatomy-hi: #39445a;
+  --anatomy-mid: #8591ab;
+  --anatomy-lo: #b9c3d8;
+  --anatomy-faint: #dbdfe8;
+  --anatomy-lit: var(--fp-brand);
+  --anatomy-halo: #6e7fa6;
+  --anatomy-halo-opacity: 0.22;
+  --anatomy-dot: #535d70;
+  --anatomy-red: #e5484d;
+  --anatomy-blue: var(--fp-brand);
+  --anatomy-green: var(--fp-verified);
+  --anatomy-weight: 0.6px;
+  --anatomy-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --anatomy-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-theme="dark"] .fp-iso {
+  --fp-paper: #181818;
+  --fp-surface: #202020;
+  --fp-hairline: #404040;
+  --fp-ink: #f5f5f5;
+  --fp-slate: #bdbdbd;
+  --fp-slate-strong: #d5d5d5;
+  --fp-muted: #787878;
+  --fp-brand: #2354f5;
+  --fp-link: #86abff;
+  --fp-verified: #58e5ba;
+  --anatomy-page: var(--fp-paper);
+  --anatomy-card: var(--fp-surface);
+  --anatomy-text: var(--fp-slate);
+  --anatomy-strong: var(--fp-ink);
+  --anatomy-muted: var(--fp-muted);
+  --anatomy-paper: var(--fp-surface);
+  --anatomy-face: #282828;
+  --anatomy-top: #2d2d2d;
+  --anatomy-shade-0: #141414;
+  --anatomy-shade-1: #191919;
+  --anatomy-shade-2: #1e1e1e;
+  --anatomy-shade-3: #232323;
+  --anatomy-lit-top: #1e2f5c;
+  --anatomy-lit-shade: #172447;
+  --anatomy-hi: #d5d5d5;
+  --anatomy-mid: #787878;
+  --anatomy-lo: #4a4a4a;
+  --anatomy-faint: #323232;
+  --anatomy-lit: var(--fp-link);
+  --anatomy-halo: #000000;
+  --anatomy-halo-opacity: 0.65;
+  --anatomy-dot: #bdbdbd;
+  --anatomy-blue: var(--fp-link);
+  --anatomy-green: var(--fp-verified);
+}
+.fp-iso .iso-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.fp-iso .iso-svg path,
+.fp-iso .iso-svg circle {
+  vector-effect: non-scaling-stroke;
+}
+.fp-iso .iso-fill {
+  fill: var(--anatomy-paper);
+  stroke: none;
+}
+.fp-iso .iso-solid[data-lit] > .iso-fill {
+  fill: var(--anatomy-face);
+}
+.fp-iso .iso-shade,
+.fp-iso .iso-top {
+  stroke: none;
+}
+.fp-iso .iso-shade[data-shade="0"] {
+  fill: var(--anatomy-shade-0);
+}
+.fp-iso .iso-shade[data-shade="1"] {
+  fill: var(--anatomy-shade-1);
+}
+.fp-iso .iso-shade[data-shade="2"] {
+  fill: var(--anatomy-shade-2);
+}
+.fp-iso .iso-shade[data-shade="3"] {
+  fill: var(--anatomy-shade-3);
+}
+.fp-iso .iso-top {
+  fill: var(--anatomy-top);
+}
+.fp-iso .iso-solid[data-lit] > .iso-top {
+  fill: var(--anatomy-lit-top);
+}
+.fp-iso .iso-solid[data-lit] > .iso-shade {
+  fill: var(--anatomy-lit-shade);
+}
+.fp-iso .iso-solid[data-lit] > .iso-edge {
+  stroke: var(--anatomy-lit);
+}
+.fp-iso .iso-halo {
+  fill: var(--anatomy-halo);
+  stroke: none;
+  filter: blur(9px);
+  opacity: var(--anatomy-halo-opacity);
+  transform: translateY(3px);
+}
+.fp-iso .iso-line {
+  fill: none;
+  stroke: var(--anatomy-lo);
+  stroke-width: var(--anatomy-weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fp-iso .iso-line[data-tone="hi"] {
+  stroke: var(--anatomy-hi);
+}
+.fp-iso .iso-line[data-tone="mid"] {
+  stroke: var(--anatomy-mid);
+}
+.fp-iso .iso-line[data-tone="lo"] {
+  stroke: var(--anatomy-lo);
+}
+.fp-iso .iso-line[data-tone="faint"] {
+  stroke: var(--anatomy-faint);
+}
+.fp-iso .iso-line[data-tone="lit"] {
+  stroke: var(--anatomy-lit);
+}
+.fp-iso .iso-line[data-tone="red"] {
+  stroke: var(--anatomy-red);
+}
+.fp-iso .iso-line[data-tone="green"] {
+  stroke: var(--anatomy-green);
+}
+.fp-iso .iso-line[data-tone="blue"] {
+  stroke: var(--anatomy-blue);
+}
+.fp-iso .iso-line[data-dotted] {
+  stroke-dasharray: 0.01 3.5;
+  stroke-width: 1;
+}
+.fp-iso .iso-line[data-dashed] {
+  stroke-dasharray: 3 3;
+}
+.fp-iso .iso-line[data-flow] {
+  stroke-dasharray: 2 6;
+  animation: iso-flow 1600ms linear infinite;
+}
+.fp-iso .iso-wire-end {
+  fill: var(--anatomy-paper);
+  stroke: var(--anatomy-lo);
+  stroke-width: var(--anatomy-weight);
+}
+.fp-iso .iso-wire[data-tone="hi"] .iso-wire-end {
+  stroke: var(--anatomy-hi);
+}
+.fp-iso .iso-wire[data-tone="mid"] .iso-wire-end {
+  stroke: var(--anatomy-mid);
+}
+.fp-iso .iso-wire[data-tone="faint"] .iso-wire-end {
+  stroke: var(--anatomy-faint);
+}
+.fp-iso .iso-wire[data-tone="lit"] .iso-wire-end {
+  stroke: var(--anatomy-lit);
+}
+.fp-iso .iso-dots circle {
+  fill: var(--anatomy-dot);
+  stroke: none;
+  opacity: 0.32;
+}
+.fp-iso .iso-dots[data-tone="hi"] circle {
+  opacity: 0.85;
+}
+.fp-iso .iso-dots[data-tone="mid"] circle {
+  opacity: 0.45;
+}
+.fp-iso .iso-dots[data-tone="lo"] circle {
+  opacity: 0.22;
+}
+.fp-iso .iso-dots[data-tone="faint"] circle {
+  opacity: 0.12;
+}
+.fp-iso .iso-face-text {
+  fill: var(--anatomy-mid);
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+.fp-iso .iso-face-text[data-tone="hi"] {
+  fill: var(--anatomy-hi);
+}
+.fp-iso .iso-face-text[data-tone="lo"] {
+  fill: var(--anatomy-lo);
+}
+.fp-iso .iso-face-text[data-tone="faint"] {
+  fill: var(--anatomy-faint);
+}
+.fp-iso .fp-cpu-screen-bg {
+  fill: #e6ebff;
+  stroke: none;
+}
+.fp-iso .fp-cpu-sub {
+  fill: #39445a;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+.fp-iso .fp-cpu-big {
+  fill: #0035fa;
+  font-family: var(--anatomy-mono);
+}
+.fp-iso .fp-screen-bg {
+  fill: #def7ed;
+  stroke: none;
+}
+.fp-iso .fp-screen-glare {
+  fill: #ffffff;
+  opacity: 0.28;
+  stroke: none;
+  pointer-events: none;
+}
+.fp-iso .fp-scr-pill {
+  fill: #ffffff;
+  stroke: var(--fp-verified);
+  stroke-width: 0.55;
+}
+.fp-iso .fp-screen-text text {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.fp-iso .fp-scr-status {
+  fill: var(--fp-verified);
+}
+.fp-iso .fp-scr-big {
+  fill: #101116;
+}
+.fp-iso .fp-scr-sub {
+  fill: #39445a;
+}
+.fp-iso .fp-scr-dim {
+  fill: #535d70;
+}
+.fp-iso .fp-scr-rule {
+  stroke: #9edbc4;
+}
+.fp-iso .fp-row-glow {
+  opacity: 0.85;
+  stroke-width: 1.2;
+}
+.fp-iso .fp-pulse-link {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0;
+  pointer-events: none;
+}
+.fp-iso .fp-pulse-blue {
+  stroke: var(--fp-brand);
+  filter: drop-shadow(0 0 3.5px var(--fp-brand));
+}
+.fp-iso .fp-pulse-green {
+  stroke: var(--fp-verified);
+  filter: drop-shadow(0 0 3.5px var(--fp-verified));
+}
+.fp-iso .fp-led {
+  fill: var(--fp-hairline);
+  stroke: var(--fp-surface);
+  stroke-width: 0.4;
+  transition: fill 120ms ease;
+}
+.fp-iso .fp-led[data-on="1"] {
+  fill: var(--fp-brand);
+  filter: drop-shadow(0 0 3px var(--fp-brand));
+}
+:root[data-theme="dark"] .fp-iso .fp-cpu-screen-bg {
+  fill: #14203d;
+}
+:root[data-theme="dark"] .fp-iso .fp-cpu-sub {
+  fill: #86abff;
+}
+:root[data-theme="dark"] .fp-iso .fp-cpu-big {
+  fill: #f5f5f5;
+}
+:root[data-theme="dark"] .fp-iso .fp-screen-bg {
+  fill: #103931;
+}
+:root[data-theme="dark"] .fp-iso .fp-screen-glare {
+  opacity: 0.06;
+}
+:root[data-theme="dark"] .fp-iso .fp-scr-pill {
+  fill: #0a2620;
+}
+:root[data-theme="dark"] .fp-iso .fp-scr-big {
+  fill: #f5f5f5;
+}
+:root[data-theme="dark"] .fp-iso .fp-scr-sub {
+  fill: #bdbdbd;
+}
+:root[data-theme="dark"] .fp-iso .fp-scr-dim {
+  fill: #8fd9c2;
+}
+:root[data-theme="dark"] .fp-iso .fp-scr-rule {
+  stroke: #245e4f;
+}
+:root[data-theme="dark"] .fp-iso .fp-pulse-blue {
+  stroke: var(--fp-link);
+  filter: drop-shadow(0 0 3.5px var(--fp-link));
+}
+:root[data-theme="dark"] .fp-iso .fp-led[data-on="1"] {
+  fill: var(--fp-link);
+  filter: drop-shadow(0 0 3px var(--fp-link));
+}
+@keyframes iso-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-iso .iso-line[data-flow] {
+    animation: none;
+  }
+}
 .lab p {
   color: var(--slate);
   line-height: 1.65;

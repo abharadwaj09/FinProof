@@ -574,17 +574,48 @@ def valid_unit(f, caption):
                     r"\$|\busd\b|€|\beur\b|₹|\binr\b", target_cap
                 ):
                     return False
-            elif (
-                f.currency != "USD"
-                or (
-                    re.search(r"\b(?:inr|crore|lakh)\b|₹", target_cap)
-                    and not re.search(r"\$|usd|dollars?", target_cap)
+            else:
+                has_explicit_usd = bool(
+                    re.search(
+                        r"\busd\b|\bu\.?s\.?\s*dollars?\b|\bunited\s+states\s+dollars?\b",
+                        target_cap,
+                        re.IGNORECASE,
+                    )
                 )
-                or not re.search(
-                    r"\$|\busd\b|dollars?|millions?|thousands?|billions?", target_cap
+                has_foreign_dollar = bool(
+                    re.search(
+                        r"\b(?:cad|aud|canadian|australian)\b|\bcad\$|\baud\$",
+                        target_cap,
+                        re.IGNORECASE,
+                    )
                 )
-            ):
-                return False
+                has_bare_dollar = bool(
+                    re.search(r"\$|\bdollars?\b", target_cap, re.IGNORECASE)
+                )
+                has_other_currency = bool(
+                    re.search(
+                        r"\b(?:inr|crore|lakh|eur|euros?|gbp|pounds?)\b|[₹€£]",
+                        target_cap,
+                        re.IGNORECASE,
+                    )
+                )
+                if (
+                    f.currency != "USD"
+                    or (has_foreign_dollar and not has_explicit_usd)
+                    or (
+                        has_other_currency
+                        and not (
+                            has_explicit_usd
+                            or (has_bare_dollar and not has_foreign_dollar)
+                        )
+                    )
+                    or not (
+                        has_explicit_usd
+                        or has_bare_dollar
+                        or re.search(r"millions?|thousands?|billions?", target_cap)
+                    )
+                ):
+                    return False
         if f.fact_type in {"percent", "ratio", "per_share"}:
             return f.scale == 1
         match = re.search(r"\b(thousands?|millions?|billions?)\b", target_cap)
