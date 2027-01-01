@@ -380,6 +380,69 @@ def row_label(items, words):
     return " ".join(selected)
 
 
+_EPS_HEADING_RE = re.compile(
+    r"\b(?:earnings|net\s+income|net\s+earnings|income|loss)"
+    r"(?:\s*\([^)]*\))?"
+    r"(?:\s+attributable\s+to\s+(?P<entity>[^,]+?))?"
+    r"\s+per\s+(?:common\s+|basic\s+|diluted\s+)?share\b",
+    re.IGNORECASE,
+)
+_SHARES_HEADING_RE = re.compile(
+    r"\bweighted[- ]average\b.*\bshares?\b|\bshares?\s+used\s+in\s+computing\b",
+    re.IGNORECASE,
+)
+_SHARES_FOR_EPS_RE = re.compile(
+    r"\bshares?\s+used\s+in\s+(?:computing|calculating)\b",
+    re.IGNORECASE,
+)
+_EXCLUDED_EPS_CONTEXT_RE = re.compile(
+    r"\b(?:continuing|discontinued)\s+operations?\b"
+    r"|\bsegments?\b"
+    r"|\bnon[- ]?controlling\b"
+    r"|\bsubsidiar(?:y|ies)\b",
+    re.IGNORECASE,
+)
+_INLINE_EPS_RE = re.compile(
+    r"^(?:net\s+)?(?:earnings|income)(?:\s*\([^)]*\))?"
+    r"\s+per\s+(?:common\s+)?share"
+    r"(?:\s+attributable\s+to\s+(?P<entity>.+?))?"
+    r"\s*[—–\-:,]\s*(?P<kind>basic|diluted)$",
+    re.IGNORECASE,
+)
+
+
+def _basic_diluted_context(label: str, company: str = "") -> str | None:
+    """Classify an income-statement subheading for child Basic/Diluted rows.
+
+    Returns 'eps', 'shares', 'ambiguous', or None. Never guesses from bare,
+    unrelated, continuing/discontinued-operations, segment, or non-parent headings.
+    """
+    cleaned = re.sub(
+        r"\s*(?:\((?:\d+|[a-z])\))?\s*:?\s*$", "", label.strip(), flags=re.IGNORECASE
+    )
+    if not cleaned:
+        return None
+    if _EXCLUDED_EPS_CONTEXT_RE.search(cleaned):
+        return "ambiguous"
+    eps_match = _EPS_HEADING_RE.search(cleaned)
+    is_eps = bool(eps_match)
+    is_shares = bool(_SHARES_HEADING_RE.search(cleaned))
+    if is_eps and is_shares:
+        if _SHARES_FOR_EPS_RE.search(cleaned) and not re.search(
+            r"\band\s+weighted[- ]average\b", cleaned, re.IGNORECASE
+        ):
+            return "shares"
+        return "ambiguous"
+    if is_eps:
+        ent = eps_match.group("entity")
+        if ent and not (company and company_names(company) & company_names(ent)):
+            return "ambiguous"
+        return "eps"
+    if is_shares:
+        return "shares"
+    return None
+
+
 def extract(
     page,
     text,
@@ -441,6 +504,7 @@ def extract(
     for number, group in enumerate(groups):
         table_id = f"{statement}:{page.number}:{number}"
         row_stack = []
+        bd_context = None
         for row, items in enumerate(group):
             label = row_label(items, words)
             # Supplementary tables may repeat the fiscal header on the same
@@ -463,6 +527,31 @@ def extract(
                 c_idx > 0 and isinstance(raw, str) and parse_value(raw) is not None
                 for c_idx, (raw, _) in enumerate(items)
             )
+            row_bd_context = None
+            if statement == "income":
+                if not has_row_nums:
+                    ctx = _basic_diluted_context(label, doc.company or "")
+                    if ctx is not None:
+                        bd_context = None if ctx == "ambiguous" else ctx
+                    elif label:
+                        # Any unrelated non-numeric heading terminates scope.
+                        bd_context = None
+                else:
+                    clean_bd = re.sub(
+                        r"\s*\((?:notes? [^)]*|[a-z]|\d+)\)\s*$",
+                        "",
+                        label,
+                        flags=re.IGNORECASE,
+                    )
+                    clean_bd = re.sub(r"[\s:.,]+", "", clean_bd).lower()
+                    if bd_context in ("eps", "shares") and clean_bd in (
+                        "basic",
+                        "diluted",
+                    ):
+                        row_bd_context = bd_context
+                    else:
+                        # Any unrelated numeric row terminates heading scope.
+                        bd_context = None
             if label and not has_row_nums:
                 while row_stack and row_stack[-1][0] >= label_x - 3.0:
                     row_stack.pop()
@@ -529,6 +618,19 @@ def extract(
                         metric = "income_including_noncontrolling_interests"
                     if re.fullmatch("profit", clean, re.IGNORECASE) and not metric:
                         metric = "net_income"
+                    if not metric and row_bd_context in ("eps", "shares"):
+                        clean_bd = re.sub(r"[\s:.,]+", "", clean).lower()
+                        if clean_bd in ("basic", "diluted"):
+                            metric = f"{row_bd_context}_{clean_bd}"
+                    if not metric and (
+                        m_eps := _INLINE_EPS_RE.fullmatch(clean.strip())
+                    ):
+                        ent = m_eps.group("entity")
+                        if not ent or (
+                            doc.company
+                            and company_names(doc.company) & company_names(ent)
+                        ):
+                            metric = f"eps_{m_eps.group('kind').lower()}"
                 kind, scale = units(caption, metric, raw)
                 center = (box[0] + box[2]) / 2
                 matches = [c for c in columns if abs(c[0] - center) < radius]

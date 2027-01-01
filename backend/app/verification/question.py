@@ -327,6 +327,93 @@ def _verify_llm_multihop(
     return None
 
 
+_ROA_PARENT_NUMERATOR = re.compile(
+    r"\b(?:attributable to|excluding noncontrolling|after noncontrolling|"
+    r"parent(?:-attributable)? net income|common (?:shareholders|stockholders))\b"
+)
+_ROA_CONSOLIDATED_NCI_NUMERATOR = re.compile(
+    r"\b(?:including noncontrolling|before noncontrolling|"
+    r"total consolidated net income|net income before noncontrolling)\b"
+)
+
+
+def _roa_numerator_ambiguity_error(
+    text: str,
+    tree,
+    selected,
+    rows,
+    family: str | None = None,
+) -> str | None:
+    """Independently refuse ambiguous or mismatched ROA numerators."""
+    if not isinstance(tree, Call) or tree.op != "margin" or len(tree.args) != 2:
+        return None
+    left_arg, right_arg = tree.args
+    if not (
+        isinstance(left_arg, str)
+        and isinstance(right_arg, Call)
+        and right_arg.op == "average"
+        and len(right_arg.args) == 2
+        and all(isinstance(a, str) for a in right_arg.args)
+    ):
+        return None
+    if left_arg not in selected or any(a not in selected for a in right_arg.args):
+        return None
+    flow = selected[left_arg]
+    stocks = [selected[a] for a in right_arg.args]
+    is_roa_shape = (
+        flow.statement == "income"
+        and flow.metric_normalized
+        in {"net_income", "income_including_noncontrolling_interests"}
+        and all(
+            s.statement == "balance" and s.metric_normalized == "total_assets"
+            for s in stocks
+        )
+    )
+    if family != "return_on_assets" and not is_roa_shape:
+        return None
+    flow_metric = getattr(flow, "metric_normalized", None)
+    wants_parent = bool(_ROA_PARENT_NUMERATOR.search(text))
+    wants_total_consol = bool(_ROA_CONSOLIDATED_NCI_NUMERATOR.search(text))
+    if wants_parent and wants_total_consol:
+        return "Conflicting ROA numerator wording specifies both parent-attributable and consolidated net income including noncontrolling interests."
+    if (
+        wants_total_consol
+        and flow_metric != "income_including_noncontrolling_interests"
+    ):
+        return "Requested ROA numerator including noncontrolling interests is not supported by the selected parent-attributable net income fact."
+    if wants_parent and flow_metric != "net_income":
+        return "Requested parent-attributable ROA numerator does not match the selected consolidated net income fact."
+    if wants_parent or wants_total_consol:
+        return None
+    flow_scaled = flow.value * flow.scale
+    competing = [
+        r
+        for r in rows
+        if r.document_id == flow.document_id
+        and r.company == flow.company
+        and r.period == flow.period
+        and r.statement == "income"
+        and r.currency == flow.currency
+        and getattr(r, "scope", None) == getattr(flow, "scope", None)
+        and getattr(r, "reporting_basis", None)
+        == getattr(flow, "reporting_basis", None)
+        and getattr(r, "restated", None) == getattr(flow, "restated", None)
+        and r.metric_normalized
+        in {"net_income", "income_including_noncontrolling_interests"}
+        and r.metric_normalized != flow_metric
+        and r.value.is_finite()
+        and r.scale > 0
+        and (r.value * r.scale) != flow_scaled
+    ]
+    if competing:
+        return (
+            "Ambiguous return on assets numerator: this filing reports both consolidated "
+            "net income (including noncontrolling interests) and net income attributable "
+            "to the parent for this period. Specify which numerator convention to use."
+        )
+    return None
+
+
 def question_check(question, company, rows, ids, formula):
     def failed(detail):
         return Check("scope", False, detail)
@@ -380,6 +467,17 @@ def question_check(question, company, rows, ids, formula):
         return failed(
             "The operating cash flow ratio requires both the cash flow statement and balance sheet."
         )
+    if (
+        request.family in {"inventory_turnover", "return_on_assets"}
+        and explicit
+        and explicit != {"income", "balance"}
+    ):
+        label = (
+            "Inventory turnover"
+            if request.family == "inventory_turnover"
+            else "Return on assets"
+        )
+        return failed(f"{label} requires both the income statement and balance sheet.")
 
     if (
         request.operation == "multi_hop"
@@ -412,6 +510,11 @@ def question_check(question, company, rows, ids, formula):
             return failed(
                 "The selected statement or scope does not match the question."
             )
+        roa_err = _roa_numerator_ambiguity_error(
+            text, tree, selected, rows, request.family
+        )
+        if roa_err:
+            return failed(roa_err)
         return Check(
             "scope",
             True,
@@ -438,6 +541,11 @@ def question_check(question, company, rows, ids, formula):
             return failed(
                 "The selected statement or scope does not match the question."
             )
+        roa_err = _roa_numerator_ambiguity_error(
+            text, tree, selected, rows, request.family
+        )
+        if roa_err:
+            return failed(roa_err)
         return Check(
             "scope", True, "Company, statement, metrics and periods match the question."
         )
@@ -534,13 +642,258 @@ def disclosure_question_check(
 
     issuer = company or getattr(facts[0], "company", "")
     prob = scope_problem(question, issuer)
-    if prob and "The requested company does not match" in prob:
+    if prob and any(
+        marker in prob
+        for marker in (
+            "The requested company does not match",
+            "historical issuer name is not verified",
+            "cannot establish the requested company",
+            "is ambiguous across selected filings",
+        )
+    ):
         return failed(prob)
     if any(
         not company_names(issuer).intersection(company_names(getattr(f, "company", "")))
         for f in facts
     ):
         return failed("The selected facts belong to another company.")
+
+    # Reject explicit standalone/unconsolidated scope when evidence is consolidated,
+    # and reject named segment/division/region qualifiers absent from selected evidence.
+    text = normalize(question)
+    fact_ctx = " ".join(
+        normalize(
+            " ".join(
+                str(getattr(f, attr, "") or "")
+                for attr in (
+                    "row_label",
+                    "subsection_title",
+                    "note_title",
+                    "section",
+                    "metric_raw",
+                )
+            )
+        )
+        for f in facts
+    )
+    fact_ctx_toks = set(fact_ctx.split())
+    if re.search(r"\b(?:standalone|unconsolidated|parent[- ]only)\b", text) and any(
+        getattr(f, "scope", None) == "consolidated" for f in facts
+    ):
+        return failed("The selected reporting scope does not match the question.")
+    for seg_m in re.finditer(
+        r"\b([a-z][a-z0-9]*(?:\s+[a-z][a-z0-9]*)?)\s+(?:segment|division|region|subsidiary|geography|geographic)\b",
+        text,
+    ):
+        qual_toks = {
+            t
+            for t in seg_m.group(1).split()
+            if len(t) >= 2
+            and t
+            not in {
+                "the",
+                "for",
+                "of",
+                "in",
+                "by",
+                "and",
+                "from",
+                "its",
+                "this",
+                "each",
+            }
+        }
+        if qual_toks and not (qual_toks <= fact_ctx_toks):
+            return failed(
+                "The requested segment or reporting scope does not match the disclosure evidence."
+            )
+
+    # Reject explicit foreign issuer references in the question without rejecting
+    # legitimate disclosure note/metric vocabulary that appears in the selected facts.
+    from app.question_parser.scope import _LANGUAGE, leading_brand_alias
+
+    allowed_issuer_toks: set[str] = set()
+    for nm in company_names(issuer):
+        allowed_issuer_toks.update(nm.split())
+    lead = leading_brand_alias(issuer)
+    if lead:
+        allowed_issuer_toks.add(lead)
+    _disc_stop = {
+        "what",
+        "which",
+        "when",
+        "where",
+        "how",
+        "why",
+        "who",
+        "was",
+        "were",
+        "is",
+        "are",
+        "did",
+        "does",
+        "do",
+        "in",
+        "on",
+        "at",
+        "of",
+        "to",
+        "for",
+        "from",
+        "by",
+        "with",
+        "and",
+        "or",
+        "the",
+        "a",
+        "an",
+        "as",
+        "vs",
+        "versus",
+        "between",
+        "through",
+        "during",
+        "note",
+        "notes",
+        "item",
+        "part",
+        "table",
+        "schedule",
+        "form",
+        "reconcile",
+        "reconciliation",
+        "compare",
+        "compared",
+        "difference",
+        "change",
+        "total",
+        "combined",
+        "sum",
+        "plus",
+        "minus",
+        "calculate",
+        "compute",
+        "find",
+        "give",
+        "show",
+        "report",
+        "reported",
+        "restated",
+        "original",
+        "originally",
+        "consolidated",
+        "usd",
+        "eur",
+        "gbp",
+        "inr",
+        "gaap",
+        "ifrs",
+        "sec",
+        "fy",
+        "q",
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+        "north",
+        "south",
+        "east",
+        "west",
+        "united",
+        "states",
+        "percent",
+        "percentage",
+        "ratio",
+        "margin",
+        "revenue",
+        "revenues",
+        "sales",
+        "net",
+        "gross",
+        "income",
+        "operating",
+        "cash",
+        "debt",
+        "term",
+        "maturity",
+        "maturities",
+        "inventory",
+        "inventories",
+        "raw",
+        "materials",
+        "finished",
+        "goods",
+        "work",
+        "process",
+        "services",
+        "products",
+        "deferred",
+        "tax",
+        "taxes",
+        "payable",
+        "foreign",
+        "domestic",
+        "bank",
+        "banks",
+        "balances",
+        "balance",
+        "sheet",
+        "statement",
+        "statements",
+        "principal",
+        "current",
+        "liabilities",
+        "assets",
+        "equity",
+        "expense",
+        "expenses",
+        "research",
+        "development",
+        "selling",
+        "general",
+        "administrative",
+        "share",
+        "points",
+        "basis",
+    }
+    fn_metric_toks: set[str] = set()
+    for pat, _key, lbl in _FOOTNOTE_METRICS:
+        if pat.search(question):
+            fn_metric_toks.update(normalize(lbl).split())
+    allowed_prop_toks = (
+        allowed_issuer_toks | _LANGUAGE | _disc_stop | fact_ctx_toks | fn_metric_toks
+    )
+    for m_prop in re.finditer(r"\b([A-Z][A-Za-z0-9&]{2,})(?:['’]s)?\b", question):
+        raw_tok = m_prop.group(1)
+        if re.fullmatch(r"FY\d{4}", raw_tok, re.IGNORECASE):
+            continue
+        low_tok = raw_tok.lower()
+        if low_tok in allowed_prop_toks:
+            continue
+        # Only treat as a foreign entity if possessive (e.g. "IBM's"), or Title/mixed-case
+        # proper name (never bare ALL-CAPS financial acronyms like CET1, EBITDA, EPS).
+        is_possessive = m_prop.group(0).endswith(("'s", "’s"))
+        has_lower = any(c.islower() for c in raw_tok)
+        prefix = question[: m_prop.start()]
+        after_entity_ctx = bool(
+            re.search(
+                r"\b(?:was|were|is|are|for|of|by|from|between|in|about|does|did)\s+$",
+                prefix,
+                re.IGNORECASE,
+            )
+        )
+        if is_possessive or (has_lower and (after_entity_ctx or m_prop.start() > 0)):
+            return failed(
+                f"The requested company reference '{raw_tok}' does not match this filing."
+            )
 
     # Reject company-level disclosures mislabeled as consolidated on a company-only filing
     stmt_scopes = {getattr(r, "scope", None) for r in rows if getattr(r, "scope", None)}

@@ -2,12 +2,159 @@
 
 import re
 from dataclasses import dataclass
+from datetime import timedelta
 
-from .metrics import normalize, taxonomy
+from .metrics import DASHES, normalize, taxonomy
 from .models import Fact
 from .question_parser.expression import ConstNode, ExprNode, LeafRef
+from .question_parser.multihop import AVERAGE_BALANCE_RATIO_FAMILIES
 from .question_parser.rules import STATEMENT, STATEMENTS, Parsed
 from .question_parser.scope import scope_problem
+
+# Match backend/app/verification/temporal.py: 52-week (364), ordinary (365),
+# leap (366), and 53-week (371) annual fiscal periods.
+_ANNUAL_PERIOD_DAYS = frozenset({364, 365, 366, 371})
+_FY_LABEL = re.compile(r"^FY([0-9]{4})$")
+_ROA_PARENT_NUMERATOR = re.compile(
+    r"\b(?:attributable to|excluding noncontrolling|after noncontrolling|"
+    r"parent(?:-attributable)? net income|common (?:shareholders|stockholders))\b"
+)
+_ROA_CONSOLIDATED_NCI_NUMERATOR = re.compile(
+    r"\b(?:including noncontrolling|before noncontrolling|"
+    r"total consolidated net income|net income before noncontrolling)\b"
+)
+
+
+def _roa_numerator_ambiguity_error(
+    text: str, flow: Fact, rows: list[Fact]
+) -> str | None:
+    """Refuse ambiguous or mismatched ROA numerator when consolidated+NCI income coexists."""
+    flow_metric = getattr(flow, "metric_normalized", None)
+    if flow_metric not in {"net_income", "income_including_noncontrolling_interests"}:
+        return None
+    wants_parent = bool(_ROA_PARENT_NUMERATOR.search(text))
+    wants_total_consol = bool(_ROA_CONSOLIDATED_NCI_NUMERATOR.search(text))
+    if wants_parent and wants_total_consol:
+        return "Conflicting ROA numerator wording specifies both parent-attributable and consolidated net income including noncontrolling interests."
+    if (
+        wants_total_consol
+        and flow_metric != "income_including_noncontrolling_interests"
+    ):
+        return "Requested ROA numerator including noncontrolling interests is not supported by the selected parent-attributable net income fact."
+    if wants_parent and flow_metric != "net_income":
+        return "Requested parent-attributable ROA numerator does not match the selected consolidated net income fact."
+    if wants_parent or wants_total_consol:
+        return None
+    flow_scaled = flow.value * flow.scale
+    competing = [
+        r
+        for r in rows
+        if r.document_id == flow.document_id
+        and r.company == flow.company
+        and r.period == flow.period
+        and r.statement == "income"
+        and r.currency == flow.currency
+        and getattr(r, "scope", None) == getattr(flow, "scope", None)
+        and getattr(r, "reporting_basis", None)
+        == getattr(flow, "reporting_basis", None)
+        and getattr(r, "restated", None) == getattr(flow, "restated", None)
+        and r.metric_normalized
+        in {"net_income", "income_including_noncontrolling_interests"}
+        and r.metric_normalized != flow_metric
+        and r.value.is_finite()
+        and r.scale > 0
+        and (r.value * r.scale) != flow_scaled
+    ]
+    if competing:
+        return (
+            "Ambiguous return on assets numerator: this filing reports both consolidated "
+            "net income (including noncontrolling interests) and net income attributable "
+            "to the parent for this period. Specify which numerator convention to use."
+        )
+    return None
+
+
+def _is_roa_ast(parsed_expr, facts_list: list[Fact]) -> bool:
+    if (
+        parsed_expr is not None
+        and getattr(parsed_expr, "op", None) == "margin"
+        and len(getattr(parsed_expr, "args", ())) == 2
+        and getattr(parsed_expr.args[1], "op", None) == "average"
+    ):
+        flows = [f for f in facts_list if f.statement == "income"]
+        stocks = [f for f in facts_list if f.statement == "balance"]
+        return (
+            len(flows) == 1
+            and len(stocks) == 2
+            and flows[0].metric_normalized
+            in {"net_income", "income_including_noncontrolling_interests"}
+            and all(s.metric_normalized == "total_assets" for s in stocks)
+        )
+    return False
+
+
+def _validate_average_balance_facts(
+    facts_list: list[Fact],
+    rows: list[Fact] | None = None,
+    text: str = "",
+    check_roa_numerator: bool = False,
+) -> str | None:
+    """Enforce annual continuity, positive non-dash average balances, and metadata alignment."""
+    flows = [f for f in facts_list if f.statement == "income"]
+    stocks = [f for f in facts_list if f.statement == "balance"]
+    if len(flows) != 1 or len(stocks) != 2:
+        return "Annual average-balance ratios require one income-statement flow and two annual balance-sheet stocks."
+    flow = flows[0]
+    if (
+        not flow.value.is_finite()
+        or flow.scale <= 0
+        or flow.period_end_date is None
+        or not _FY_LABEL.fullmatch(flow.period or "")
+    ):
+        return (
+            "Annual flow operand must be finite with valid fiscal-year date metadata."
+        )
+    flow_ptype = getattr(flow, "period_type", None)
+    if flow_ptype is not None and flow_ptype != "duration":
+        return "Annual flow operand must represent a duration period."
+    for s in stocks:
+        if (
+            not s.value.is_finite()
+            or s.scale <= 0
+            or s.value < 0
+            or s.period_end_date is None
+            or not _FY_LABEL.fullmatch(s.period or "")
+        ):
+            return "Positive annual balance-sheet endpoints with valid period-end dates are required."
+        if (s.raw_text or "").strip() in DASHES:
+            return "Ambiguous dash or missing balance-sheet value cannot be treated as zero."
+        stock_ptype = getattr(s, "period_type", None)
+        if stock_ptype is not None and stock_ptype != "instant":
+            return "Balance-sheet stock operands must represent instant periods."
+    opening, closing = sorted(stocks, key=lambda f: f.period_end_date)
+    if opening.period_end_date >= closing.period_end_date:
+        return "Opening and closing balance-sheet dates must be strictly increasing."
+    open_yr = int(_FY_LABEL.fullmatch(opening.period).group(1))
+    close_yr = int(_FY_LABEL.fullmatch(closing.period).group(1))
+    if close_yr != open_yr + 1 or closing.period != flow.period:
+        return "Opening and closing balances must be consecutive fiscal years aligned with the flow period."
+    if flow.period_end_date != closing.period_end_date:
+        return "Income-statement flow period-end date must match closing balance-sheet date."
+    gap_days = (closing.period_end_date - opening.period_end_date).days
+    if gap_days not in _ANNUAL_PERIOD_DAYS:
+        return f"Non-annual balance interval ({gap_days} days); expected 52/53-week or calendar annual period."
+    flow_start = getattr(flow, "period_start_date", None)
+    if flow_start is not None and flow_start != opening.period_end_date + timedelta(
+        days=1
+    ):
+        return "Annual flow start date does not immediately follow the opening balance date."
+    if sum(s.value * s.scale for s in stocks) <= 0:
+        return "Average balance-sheet denominator must be strictly positive."
+    if check_roa_numerator and rows is not None:
+        roa_err = _roa_numerator_ambiguity_error(text, flow, rows)
+        if roa_err:
+            return roa_err
+    return None
 
 
 @dataclass(frozen=True)
@@ -149,6 +296,16 @@ def _resolve_expression(
     if err:
         return Plan(clarification=err)
     facts_list = list(bound.values())
+    is_roa_shape = _is_roa_ast(parsed.expression, facts_list)
+    if parsed.family in AVERAGE_BALANCE_RATIO_FAMILIES or is_roa_shape:
+        avg_err = _validate_average_balance_facts(
+            facts_list,
+            rows=rows,
+            text=text,
+            check_roa_numerator=(parsed.family == "return_on_assets" or is_roa_shape),
+        )
+        if avg_err:
+            return Plan(clarification=avg_err)
     by_metric = {f.metric_normalized: f for f in facts_list}
     if (
         "current_debt" in by_metric
@@ -259,10 +416,18 @@ def resolve(question: str, parsed: Parsed, rows: list[Fact], company: str) -> Pl
     if problem:
         return Plan(clarification=problem)
     explicit = {STATEMENTS[m[0]] for m in STATEMENT.finditer(text)}
-    if len(explicit) > 1 and not (
-        parsed.family == "operating_cash_flow_ratio"
-        and explicit == {"cash_flow", "balance"}
-        and parsed.expression is not None
+    if (
+        len(explicit) > 1
+        and not (
+            parsed.family == "operating_cash_flow_ratio"
+            and explicit == {"cash_flow", "balance"}
+            and parsed.expression is not None
+        )
+        and not (
+            parsed.family in AVERAGE_BALANCE_RATIO_FAMILIES
+            and explicit == {"income", "balance"}
+            and parsed.expression is not None
+        )
     ):
         return Plan(clarification="Which single statement should I use?")
     if parsed.operation == "multi_hop" and parsed.expression is not None:

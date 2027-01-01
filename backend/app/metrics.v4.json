@@ -40,8 +40,14 @@
     "sales_and_other_operating_revenue": [],
     "eps_basic": ["total net earnings per share basic"],
     "eps_diluted": ["total net earnings per share diluted"],
-    "shares_basic": ["weighted average common shares outstanding basic"],
-    "shares_diluted": ["weighted average common shares outstanding diluted"]
+    "shares_basic": [
+      "weighted average common shares outstanding basic",
+      "weighted average basic shares"
+    ],
+    "shares_diluted": [
+      "weighted average common shares outstanding diluted",
+      "weighted average diluted shares"
+    ]
   },
   "balance": {
     "inventory": ["merchandise inventories"],
